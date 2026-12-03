@@ -228,3 +228,8 @@ body.privacy-protected {
         user-drag: none;
     }
 }
+
+.fields-inner-input:focus {
+    border: none !important;
+    outline: none !important;
+}

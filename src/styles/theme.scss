@@ -1,3 +1,5 @@
+@use "sass:list";
+
 /* ================= COLOR VARIABLES ================= */
 
 :root {
@@ -36,18 +38,18 @@
 /* ================= SCSS MAPS ================= */
 
 $colors: (
-    primary,
-    secondary,
-    tertiary,
-    forth,
-    success,
-    warning,
-    danger,
-    info,
-    white,
-    dark,
-    gray,
-    insta
+    "primary",
+    "secondary",
+    "tertiary",
+    "forth",
+    "success",
+    "warning",
+    "danger",
+    "info",
+    "white",
+    "dark",
+    "gray",
+    "insta"
 );
 
 $light-colors: (
@@ -203,26 +205,26 @@ $font-sizes: (
 
 @each $name, $values in $font-sizes {
     .#{$name}-text {
-        font-size: nth($values, 1) !important;
+        font-size: list.nth($values, 1) !important;
 
-        @if nth($values, 2) !=null {
-            line-height: nth($values, 2) !important;
+        @if list.nth($values, 2) !=null {
+            line-height: list.nth($values, 2) !important;
         }
 
-        @if index((largehead, largemid, large, head, title, mid), $name) {
+        @if list.index((largehead, largemid, large, headmini, head, title, mid), $name) {
             margin: 0 !important;
         }
 
         @media (max-width: 640px) {
-            @if nth($values, 3) !=null {
-                font-size: nth($values, 3) !important;
+            @if list.nth($values, 3) !=null {
+                font-size: list.nth($values, 3) !important;
             }
 
-            @if nth($values, 4) !=null {
-                line-height: nth($values, 4) !important;
+            @if list.nth($values, 4) !=null {
+                line-height: list.nth($values, 4) !important;
             }
 
-            @if index((largehead, largemid, large, head, title), $name) {
+            @if list.index((largehead, largemid, large, head, title), $name) {
                 margin: 0 !important;
             }
         }

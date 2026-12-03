@@ -1,8 +1,9 @@
 import React from 'react'
+import Container from '../../components/common/Container'
 
 const Dashboard = () => {
     return (
-        <div>Dashboard</div>
+        <Container version='v4'>Dashboard</Container>
     )
 }
 

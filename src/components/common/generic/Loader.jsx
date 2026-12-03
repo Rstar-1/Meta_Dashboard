@@ -1,5 +1,7 @@
 import React from "react";
 
+let hasCompletedOnce = false;
+
 const C = 440;
 const TICKS = 90;
 const BLADES = 180;
@@ -110,8 +112,10 @@ const Loader = React.memo(({
   completeLabel = "COMPLETE",
   subLabel = "POSITION",
   syntaxPrefix = "SYNTAX",
+  once = true,
   onComplete,
 }) => {
+  const shouldSkip = once && hasCompletedOnce;
   const id = React.useId().replace(/:/g, "");
   const [progress, setProgress] = React.useState(0);
   const [exiting, setExiting] = React.useState(false);
@@ -136,10 +140,18 @@ const Loader = React.memo(({
 
   const triggerExit = React.useCallback(() => {
     setExiting(true);
-    return setTimeout(() => callbackRef.current?.(), 800);
-  }, []);
+    return setTimeout(() => {
+      if (once) hasCompletedOnce = true;
+      callbackRef.current?.();
+    }, 800);
+  }, [once]);
 
   React.useEffect(() => {
+    if (shouldSkip) {
+      callbackRef.current?.();
+      return undefined;
+    }
+
     let raf, exitTimer, doneTimer;
     const start = performance.now();
 
@@ -148,7 +160,7 @@ const Loader = React.memo(({
       setProgress(ease(p) * 100);
       if (p < 1) {
         raf = requestAnimationFrame(step);
-      } else if (callbackRef.current) {
+      } else {
         exitTimer = setTimeout(() => { doneTimer = triggerExit(); }, 700);
       }
     };
@@ -159,7 +171,9 @@ const Loader = React.memo(({
       clearTimeout(exitTimer);
       clearTimeout(doneTimer);
     };
-  }, [duration, triggerExit]);
+  }, [duration, shouldSkip, triggerExit]);
+
+  if (shouldSkip) return null;
 
   const pct = Math.floor(progress);
   const done = progress >= 100;
