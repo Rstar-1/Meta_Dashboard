@@ -1,251 +1,121 @@
-/* ======================= Start-Color ======================= */
+/* ================= COLOR VARIABLES ================= */
 
 :root {
-    --primary: #031134e8 !important;
-    --secondary: #090e18 !important;
-    --tertiary: #ececec !important;
-    --forth: #fafafa !important;
-    --success: #4bb543 !important;
-    --successtext: #25771fbc !important;
-    --warning: #fb5711 !important;
-    --warningtext: #ff5722 !important;
-    --danger: #c21b1bdb !important;
-    --info: #2d88ca !important;
-    --white: #fff !important;
-    --dark: #0f1623 !important;
-    --gray: #585a63c0 !important;
-    --insta: linear-gradient(135deg,
-            #c13584 0%,
-            #e1306c 50%,
-            #f77737 100%) !important;
+    --primary: #031134e8;
+    --secondary: #090e18;
+    --tertiary: #ececec;
+    --forth: #fafafa;
+    --success: #4bb543;
+    --successtext: #25771fbc;
+    --warning: #fb5711;
+    --warningtext: #ff5722;
+    --danger: #c21b1bdb;
+    --info: #2d88ca;
+    --white: #fff;
+    --dark: #0f1623;
+    --gray: #585a63c0;
+    --insta: linear-gradient(135deg, #c13584, #e1306c 50%, #f77737);
 }
 
 .dark-mode {
-    --primary: #ffffff86 !important;
-    --secondary: #85a6e4 !important;
-    --tertiary: #8f9aaa !important;
-    --forth: #0f172a !important;
-    --success: #4bb543 !important;
-    --successtext: #4ade80 !important;
-    --warning: #ff5722 !important;
-    --warningtext: #fbbf24 !important;
-    --danger: #d91831 !important;
-    --info: #2196f3 !important;
-    --white: #0d111a !important;
-    --dark: #ffffff !important;
-    --gray: #c4c9cf !important;
+    --primary: #ffffff86;
+    --secondary: #85a6e4;
+    --tertiary: #8f9aaa;
+    --forth: #0f172a;
+    --success: #4bb543;
+    --successtext: #4ade80;
+    --warning: #ff5722;
+    --warningtext: #fbbf24;
+    --danger: #d91831;
+    --info: #2196f3;
+    --white: #0d111a;
+    --dark: #fff;
+    --gray: #c4c9cf;
+}
 
-    .bg-light-primary {
-        background: #e1e6ef !important;
+/* ================= SCSS MAPS ================= */
+
+$colors: (
+    primary,
+    secondary,
+    tertiary,
+    forth,
+    success,
+    warning,
+    danger,
+    info,
+    white,
+    dark,
+    gray,
+    insta
+);
+
+$light-colors: (
+    primary: #f3f5f8b6,
+    secondary: #faf1f1,
+    success: #4bb5432e,
+    warning: #faf0ed,
+    danger: rgba(255, 0, 0, .144),
+    info: #e0f2fe
+);
+
+$dark-light-colors: (
+    primary: #e1e6ef,
+    secondary: #2d2638,
+    success: #123d24,
+    warning: #3e2618,
+    danger: #eddadf,
+    info: #1e3a5f
+);
+
+/* ================= GENERATE CLASSES ================= */
+
+@each $color in $colors {
+    .bg-#{$color} {
+        background: var(--#{$color});
     }
 
-    .bg-light-secondary {
-        background: #2d2638 !important;
+    .text-#{$color} {
+        color: var(--#{$color});
     }
 
-    .bg-light-success {
-        background: #123d24 !important;
-    }
-
-    .bg-light-warning {
-        background: #3e2618 !important;
-    }
-
-    .bg-light-danger {
-        background: #eddadf !important;
-    }
-
-    .bg-light-info {
-        background: #1e3a5f !important;
+    .border-#{$color} {
+        border: 1px solid var(--#{$color});
     }
 }
 
-/* ======================= End-Color ======================= */
-
-/* ======================= Start-BgColor ======================= */
-
-.bg-primary {
-    background: var(--primary);
+@each $name, $value in $light-colors {
+    .bg-light-#{$name} {
+        background: $value !important;
+    }
 }
 
-.bg-secondary {
-    background: var(--secondary);
+.dark-mode {
+    @each $name, $value in $dark-light-colors {
+        .bg-light-#{$name} {
+            background: $value !important;
+        }
+    }
 }
 
-.bg-tertiary {
-    background: var(--tertiary);
-}
 
-.bg-forth {
-    background: var(--forth);
-}
+/* ================= APEXCHARTS ================= */
 
-.bg-success {
-    background: var(--success);
-}
-
-.bg-warning {
-    background: var(--warning);
-}
-
-.bg-danger {
-    background: var(--danger);
-}
-
-.bg-info {
-    background: var(--info);
-}
-
-.bg-white {
-    background: var(--white);
-}
-
-.bg-gray {
-    background: var(--gray);
-}
-
-.bg-dark {
-    background: var(--dark);
-}
-
-.bg-insta {
-    background: var(--insta);
-}
-
-.bg-light-primary {
-    background: #f3f5f8b6 !important;
-}
-
-.bg-light-secondary {
-    background: #faf1f1 !important;
-}
-
-.bg-light-success {
-    background: #4bb5432e !important;
-}
-
-.bg-light-warning {
-    background: #faf0ed !important;
-}
-
-.bg-light-danger {
-    background: rgba(255, 0, 0, 0.144) !important;
-}
-
-.bg-light-info {
-    background: #e0f2fe !important;
-}
-
-/* ======================= Start-BgColor ======================= */
-
-/* ======================= Start-TextColor ======================= */
-
-.text-primary {
-    color: var(--primary);
-}
-
-.text-secondary {
-    color: var(--secondary);
-}
-
-.text-tertiary {
-    color: var(--tertiary);
-}
-
-.text-forth {
-    color: var(--forth);
-}
-
-.text-success {
-    color: var(--success);
-}
-
-.text-warning {
-    color: var(--warning);
-}
-
-.text-danger {
-    color: var(--danger);
-}
-
-.text-info {
-    color: var(--info);
-}
-
-.text-white {
-    color: var(--white);
-}
-
-.text-gray {
-    color: var(--gray);
-}
-
-.text-dark {
-    color: var(--dark);
-}
-
-/* ======================= End-TextColor ======================= */
-
-/* ======================= Start-Border ======================= */
-
-.border-primary {
-    border: 1px solid var(--primary);
-}
-
-.border-secondary {
-    border: 1px solid var(--secondary);
-}
-
-.border-tertiary {
-    border: 1px solid var(--tertiary);
-}
-
-.border-forth {
-    border: 1px solid var(--forth);
-}
-
-.border-success {
-    border: 1px solid var(--success);
-}
-
-.border-warning {
-    border: 1px solid var(--warning);
-}
-
-.border-danger {
-    border: 1px solid var(--danger);
-}
-
-.border-info {
-    border: 1px solid var(--info);
-}
-
-.border-white {
-    border: 1px solid var(--white);
-}
-
-.border-gray {
-    border: 1px solid var(--gray);
-}
-
-.border-dark {
-    border: 1px solid var(--dark);
-}
-
-/* ======================= End-Border ======================= */
-
-/* ======================= Start-ApexCharts Themes ======================= */
-.apexcharts-legend-text {
+.apexcharts-legend-text,
+.apexcharts-text {
     color: var(--dark) !important;
 }
 
-.apexcharts-text {
-    fill: var(--dark);
+.apexcharts-text,
+.apexcharts-title-text,
+.apexcharts-datalabel-value {
+    fill: var(--dark) !important;
 }
 
 .apexcharts-xaxis-label,
 .apexcharts-yaxis-label,
-.apexcharts-yaxis-title text {
+.apexcharts-yaxis-title text,
+.apexcharts-datalabel-label {
     fill: var(--gray) !important;
 }
 
@@ -259,57 +129,25 @@
 }
 
 .dark-mode {
-    .apexcharts-canvas {
-        .apexcharts-legend-text {
-            color: var(--dark) !important;
-        }
+    .apexcharts-gridline {
+        stroke: rgba(255, 255, 255, .08) !important;
+    }
 
-        .apexcharts-text,
-        .apexcharts-title-text {
-            fill: var(--dark) !important;
-        }
+    .apexcharts-tooltip {
+        background: var(--white) !important;
+        border-color: var(--tertiary) !important;
+        color: var(--dark) !important;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, .4) !important;
+    }
 
-        .apexcharts-datalabel-label {
-            fill: var(--gray) !important;
-        }
-
-        .apexcharts-datalabel-value {
-            fill: var(--dark) !important;
-        }
-
-        .apexcharts-xaxis-label,
-        .apexcharts-yaxis-label,
-        .apexcharts-yaxis-title text {
-            fill: var(--gray) !important;
-        }
-
-        .apexcharts-gridline {
-            stroke: rgba(255, 255, 255, 0.08) !important;
-        }
-
-        .apexcharts-pie-area,
-        .apexcharts-donut-slice {
-            stroke: var(--white) !important;
-        }
-
-        .apexcharts-tooltip {
-            background: var(--white) !important;
-            border-color: var(--tertiary) !important;
-            color: var(--dark) !important;
-            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important;
-
-            .apexcharts-tooltip-title {
-                background: var(--tertiary) !important;
-                border-bottom-color: var(--tertiary) !important;
-                color: var(--dark) !important;
-            }
-        }
+    .apexcharts-tooltip-title {
+        background: var(--tertiary) !important;
+        border-bottom-color: var(--tertiary) !important;
+        color: var(--dark) !important;
     }
 }
 
-/* ======================= End-ApexCharts Themes ======================= */
-
-/* ======================= Start-FontFamily ======================= */
+/* ================= FONT FAMILY ================= */
 
 * {
     font-family: "Poppins", sans-serif !important;
@@ -330,12 +168,10 @@ input,
     }
 }
 
-/* ======================= End-FontFamily ======================= */
-
-/* ======================= Start-scrollbar ======================= */
+/* ================= SCROLLBAR ================= */
 
 ::-webkit-scrollbar {
-    width: 0px;
+    width: 0;
     height: 8px;
 }
 
@@ -344,133 +180,51 @@ input,
 }
 
 .newscroll::-webkit-scrollbar {
-    width: 0px;
+    width: 0;
 }
 
-/* ======================= End-scrollbar ======================= */
+/* ================= FONT SIZES ================= */
 
-/* ======================= Start-Fontsize ======================= */
-.largehead-text {
-    font-size: 130px !important;
-    margin: 0px !important;
-    line-height: 130px !important;
+$font-sizes: (
+    largehead: (130px, 130px, 42px, 48px),
+    largemid: (80px, 85px, 42px, 48px),
+    large: (52px, 60px, 32px, 43px),
+    head: (34px, 44px, 24px, 36px),
+    title: (23px, 30px, 20px, null),
+    mid: (17px, 22px, null, null),
+    headmini: (14px, 20px, null, null),
+    largepara: (24px, 30px, 20px, 28px),
+    headpara: (20px, 30px, 18px, 26px),
+    midpara: (17px, null, 15px, 21px),
+    para: (15px, 22px, 15px, null),
+    small: (13px, 20px, 13.5px, null),
+    mini: (11.5px, 16px, null, null)
+);
 
-    @media (max-width: 640px) {
-        font-size: 42px !important;
-        margin: 0px !important;
-        line-height: 48px !important;
+@each $name, $values in $font-sizes {
+    .#{$name}-text {
+        font-size: nth($values, 1) !important;
+
+        @if nth($values, 2) !=null {
+            line-height: nth($values, 2) !important;
+        }
+
+        @if index((largehead, largemid, large, head, title, mid), $name) {
+            margin: 0 !important;
+        }
+
+        @media (max-width: 640px) {
+            @if nth($values, 3) !=null {
+                font-size: nth($values, 3) !important;
+            }
+
+            @if nth($values, 4) !=null {
+                line-height: nth($values, 4) !important;
+            }
+
+            @if index((largehead, largemid, large, head, title), $name) {
+                margin: 0 !important;
+            }
+        }
     }
 }
-
-.largemid-text {
-    font-size: 80px !important;
-    margin: 0px !important;
-    line-height: 85px !important;
-
-    @media (max-width: 640px) {
-        font-size: 42px !important;
-        margin: 0px !important;
-        line-height: 48px !important;
-    }
-}
-
-.large-text {
-    font-size: 52px !important;
-    margin: 0px !important;
-    line-height: 60px !important;
-
-    @media (max-width: 640px) {
-        font-size: 32px !important;
-        margin: 0px !important;
-        line-height: 43px !important;
-    }
-}
-
-.head-text {
-    font-size: 34px !important;
-    line-height: 44px !important;
-    margin: 0px !important;
-
-    @media (max-width: 640px) {
-        font-size: 24px !important;
-        margin: 0px !important;
-        line-height: 36px !important;
-    }
-}
-
-.title-text {
-    font-size: 23px !important;
-    margin: 0px !important;
-    line-height: 30px !important;
-
-    @media (max-width: 640px) {
-        font-size: 20px !important;
-        margin: 0px !important;
-    }
-}
-
-.mid-text {
-    font-size: 17px !important;
-    line-height: 22px !important;
-    margin: 0px !important;
-}
-
-.headmini-text {
-    font-size: 14px !important;
-    line-height: 20px !important;
-    margin: 0px !important;
-}
-
-.largepara-text {
-    font-size: 24px !important;
-    line-height: 30px !important;
-
-    @media (max-width: 640px) {
-        font-size: 20px !important;
-        line-height: 28px !important;
-    }
-}
-
-.headpara-text {
-    font-size: 20px !important;
-    line-height: 30px !important;
-
-    @media (max-width: 640px) {
-        font-size: 18px !important;
-        line-height: 26px !important;
-    }
-}
-
-.midpara-text {
-    font-size: 17px !important;
-
-    @media (max-width: 640px) {
-        font-size: 15px !important;
-        line-height: 21px !important;
-    }
-}
-
-.para-text {
-    font-size: 15px !important;
-    line-height: 22px !important;
-
-    @media (max-width: 640px) {
-        font-size: 15px !important;
-    }
-}
-
-.small-text {
-    font-size: 13px !important;
-    line-height: 20px !important;
-
-    @media (max-width: 640px) {
-        font-size: 13.5px !important;
-    }
-}
-
-.mini-text {
-    font-size: 11.5px !important;
-    line-height: 16px !important;
-}
-
-/* ======================= End-Fontsize ======================= */
