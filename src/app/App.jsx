@@ -1,21 +1,12 @@
-import { BrowserRouter } from 'react-router-dom'
-
-import AppRoutes from '../routes/index'
-
-import ScrollToTop from '../components/common/generic/ScrollToTop'
-import Cursor from '../components/common/animation/Cursor'
-import { ToastContainer } from '../components/common/Toast'
+import { BrowserRouter } from "react-router-dom";
+import AppRoutes from "../routes/index";
 
 const App = () => {
-    return (
-        <BrowserRouter>
-            <ScrollToTop />
-            <Cursor />
-            <AppRoutes />
-            <ToastContainer />
-        </BrowserRouter>
-    )
-}
+  return (
+    <BrowserRouter>
+      <AppRoutes />
+    </BrowserRouter>
+  );
+};
 
-export default App
-
+export default App;

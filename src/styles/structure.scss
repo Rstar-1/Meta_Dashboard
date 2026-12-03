@@ -1,3 +1,5 @@
+@use "sass:list";
+
 /* ================= MARGIN AUTO UTILITIES ================= */
 
 .mx-auto {
@@ -196,7 +198,7 @@ $display-rules: (
 @mixin display-classes($prefix: "") {
   @each $name, $pair in $display-rules {
     .#{$prefix}#{$name} {
-      #{nth($pair, 1)}: #{nth($pair, 2)} !important;
+      #{list.nth($pair, 1)}: #{list.nth($pair, 2)} !important;
     }
   }
 
@@ -415,7 +417,7 @@ $overflow-classes: (
 @mixin overflow-classes($prefix: "") {
   @each $name, $pair in $overflow-classes {
     .#{$prefix}#{$name} {
-      #{nth($pair, 1)}: #{nth($pair, 2)} !important;
+      #{list.nth($pair, 1)}: #{list.nth($pair, 2)} !important;
     }
   }
 }
