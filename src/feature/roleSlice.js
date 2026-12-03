@@ -8,7 +8,26 @@ import {
   updateRoleApi,
   deleteRoleApi,
   bulkDeleteRolesApi,
+  roleApi,
+  useGetRolesQuery,
+  useLazyGetRolesQuery,
+  useGetRoleByIdQuery,
+  useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
+  useBulkDeleteRolesMutation,
 } from "../api/roleApi.js";
+
+export {
+  roleApi,
+  useGetRolesQuery,
+  useLazyGetRolesQuery,
+  useGetRoleByIdQuery,
+  useCreateRoleMutation,
+  useUpdateRoleMutation,
+  useDeleteRoleMutation,
+  useBulkDeleteRolesMutation,
+};
 
 export const normalizeRole = (r) => {
   if (!r || typeof r !== "object") return r;

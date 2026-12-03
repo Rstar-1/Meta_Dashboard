@@ -15,7 +15,11 @@ import {
     TABS,
 } from "../../utils/apiData";
 import { useCurrentUser } from "../../utils";
-import { useLeads } from "../../feature/leadSlice";
+import {
+    useLeads,
+    useGetLeadsQuery,
+    useGetLeadStatusCountsQuery,
+} from "../../feature/leadSlice";
 import { getLeadsApi } from "../../api/leadApi";
 
 const ITEMS_PER_PAGE = 5;
@@ -30,9 +34,9 @@ const SEVERITY_OPTIONS = [
 const Leads = () => {
     const { user: currentUser, isAdmin } = useCurrentUser();
     const {
-        leads,
-        total,
-        loading,
+        leads: reduxLeads,
+        total: reduxTotal,
+        loading: reduxLoading,
         getLeads,
         addLead,
         editLead,
@@ -63,8 +67,8 @@ const Leads = () => {
     const [isModalOpen, setIsModalOpen] = React.useState(false);
     const [editingLead, setEditingLead] = React.useState(null);
 
-    // Fetch leads according to Mongoose schema parameters (page, limit, isDeleted, search, isActive, severity)
-    const fetchLeadData = React.useCallback(() => {
+    // Dynamic query parameters for RTK Query caching
+    const leadQueryParams = React.useMemo(() => {
         const params = {
             page: currentPage,
             limit: ITEMS_PER_PAGE,
@@ -82,14 +86,37 @@ const Leads = () => {
             params.severity = severityFilter;
         }
 
-        getLeads(params);
-    }, [currentPage, activeTab, searchQuery, statusFilter, severityFilter, getLeads]);
+        return params;
+    }, [currentPage, activeTab, searchQuery, statusFilter, severityFilter]);
 
-    React.useEffect(() => {
-        fetchLeadData();
-    }, [fetchLeadData]);
+    // ⚡ RTK Query: Auto-cached, auto-invalidated on mutations
+    const {
+        data: rtkLeadsData,
+        isLoading: isRtkLoading,
+        isFetching: isRtkFetching,
+        refetch: refetchLeads,
+    } = useGetLeadsQuery(leadQueryParams);
 
-    const [statusCounts, setStatusCounts] = React.useState({
+    // ⚡ RTK Query: Dynamic status counts automatically invalidated
+    const {
+        data: rtkCountsData,
+        refetch: refetchCounts,
+    } = useGetLeadStatusCountsQuery();
+
+    // Data resolution prioritising RTK Query response with Redux fallback
+    const leads = rtkLeadsData?.leads || reduxLeads || [];
+    const total = rtkLeadsData?.total ?? reduxTotal ?? 0;
+    const loading = isRtkLoading || isRtkFetching || reduxLoading;
+
+    // Fetch leads fallback / manual trigger
+    const fetchLeadData = React.useCallback(() => {
+        refetchLeads();
+        try {
+            getLeads(leadQueryParams);
+        } catch { }
+    }, [refetchLeads, getLeads, leadQueryParams]);
+
+    const [localStatusCounts, setLocalStatusCounts] = React.useState({
         all: 0,
         active: 0,
         inactive: 0,
@@ -98,7 +125,10 @@ const Leads = () => {
         low: 0,
     });
 
+    const statusCounts = rtkCountsData || localStatusCounts;
+
     const fetchStatusCounts = React.useCallback(async () => {
+        refetchCounts();
         try {
             const [allRes, activeRes, inactiveRes, highRes, medRes, lowRes] = await Promise.all([
                 getLeadsApi({ isDeleted: false, page: 1, limit: 1 }),
@@ -121,7 +151,7 @@ const Leads = () => {
             const medCount = parseCount(medRes);
             const lowCount = parseCount(lowRes);
 
-            setStatusCounts({
+            setLocalStatusCounts({
                 all: allCount || (activeCount + inactiveCount),
                 active: activeCount,
                 inactive: inactiveCount,
@@ -132,7 +162,7 @@ const Leads = () => {
         } catch {
             // Gracefully maintain existing counts
         }
-    }, []);
+    }, [refetchCounts]);
 
     React.useEffect(() => {
         fetchStatusCounts();

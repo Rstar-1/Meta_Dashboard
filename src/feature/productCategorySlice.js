@@ -8,7 +8,26 @@ import {
   updateCategoryApi,
   deleteCategoryApi,
   bulkDeleteCategoriesApi,
+  productCategoryApi,
+  useGetCategoriesQuery,
+  useLazyGetCategoriesQuery,
+  useGetCategoryByIdQuery,
+  useCreateCategoryMutation,
+  useUpdateCategoryMutation,
+  useDeleteCategoryMutation,
+  useBulkDeleteCategoriesMutation,
 } from "../api/productCategoryApi.js";
+
+export {
+  productCategoryApi,
+  useGetCategoriesQuery,
+  useLazyGetCategoriesQuery,
+  useGetCategoryByIdQuery,
+  useCreateCategoryMutation,
+  useUpdateCategoryMutation,
+  useDeleteCategoryMutation,
+  useBulkDeleteCategoriesMutation,
+};
 
 export const normalizeCategory = (c) => {
   if (!c || typeof c !== "object") return c;

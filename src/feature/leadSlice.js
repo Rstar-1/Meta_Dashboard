@@ -2,6 +2,7 @@ import React from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import {
+  normalizeLead,
   getLeadsApi,
   getLeadByIdApi,
   createLeadApi,
@@ -11,92 +12,35 @@ import {
   deleteLeadApi,
   restoreLeadApi,
   bulkDeleteLeadsApi,
+  leadApi,
+  useGetLeadsQuery,
+  useLazyGetLeadsQuery,
+  useGetLeadByIdQuery,
+  useGetLeadStatusCountsQuery,
+  useCreateLeadMutation,
+  useUpdateLeadMutation,
+  useUpdateLeadSeverityMutation,
+  useUpdateLeadStatusMutation,
+  useDeleteLeadMutation,
+  useRestoreLeadMutation,
+  useBulkDeleteLeadsMutation,
 } from "../api/leadApi.js";
 
-/**
- * Normalizes lead document to match the Mongoose leadSchema:
- * { id: 'LED-001', name, mobile, email, location, description, severity: 'high'|'medium'|'low', isActive, isDeleted, createdBy, createdAt, updatedAt }
- */
-export const normalizeLead = (l) => {
-  if (!l || typeof l !== "object") return l;
-  const id = l.id || (l._id?.$oid ? l._id.$oid : l._id) || "";
-  const name = l.name || "";
-
-  // Created By population handling
-  const createdByObj =
-    typeof l.createdBy === "object" && l.createdBy !== null ? l.createdBy : {};
-  const creatorId =
-    createdByObj._id ||
-    createdByObj.id ||
-    (typeof l.createdBy === "string" ? l.createdBy : "");
-  const creatorName =
-    createdByObj.fullname ||
-    createdByObj.name ||
-    createdByObj.username ||
-    (typeof l.createdby === "string" ? l.createdby : "") ||
-    (typeof l.creatorName === "string" ? l.creatorName : "") ||
-    "Sales Rep";
-
-  const creatorMobile =
-    createdByObj.mobile ||
-    createdByObj.phone ||
-    createdByObj.email ||
-    "";
-  const creatorAvatar = createdByObj.avatar || createdByObj.image || "";
-
-  const createdbyData = {
-    _id: creatorId,
-    id: creatorId,
-    fullname: creatorName,
-    name: creatorName,
-    mobile: creatorMobile || createdByObj.email || "—",
-    phone: creatorMobile || createdByObj.email || "—",
-    email: createdByObj.email || "",
-    avatar: creatorAvatar,
-    image: creatorAvatar,
-    toString() {
-      return creatorName;
-    },
-    valueOf() {
-      return creatorName;
-    },
-  };
-
-  // Severity enum: ['high', 'medium', 'low'] default: 'low'
-  const rawSev = String(l.severity || "low").toLowerCase().trim();
-  const severity = ["high", "medium", "low"].includes(rawSev) ? rawSev : "low";
-  const severityLabel =
-    severity === "high" ? "High" : severity === "medium" ? "Medium" : "Low";
-
-  const isActive = l.isActive !== undefined ? Boolean(l.isActive) : true;
-  const isDeleted = Boolean(l.isDeleted);
-
-  return {
-    ...l,
-    _id: l._id || id,
-    id,
-    name,
-    mobile: l.mobile || "",
-    email: l.email ? String(l.email).toLowerCase().trim() : "",
-    location: l.location || "",
-    description: l.description || "",
-    severity,
-    severityLabel,
-    isActive,
-    status: isActive ? "Active" : "Inactive",
-    isDeleted,
-    createdBy: createdByObj._id ? createdByObj : l.createdBy,
-    createdby: createdbyData,
-    creatorName,
-    createdByName: creatorName,
-    creatorMobile,
-    creatorAvatar,
-    contact: l.mobile
-      ? `${l.mobile}${l.email ? ` • ${l.email}` : ""}`
-      : l.email || "—",
-    createdAt: l.createdAt?.$date || l.createdAt || new Date().toISOString(),
-    updatedAt: l.updatedAt?.$date || l.updatedAt || new Date().toISOString(),
-  };
+// Re-export RTK Query hooks and normalizer for unified feature access
+export {
+  normalizeLead,
+  leadApi,
+  useGetLeadsQuery,
+  useLazyGetLeadsQuery,
+  useGetLeadByIdQuery,
+  useGetLeadStatusCountsQuery,
+  useCreateLeadMutation,
+  useUpdateLeadMutation,
+  useUpdateLeadSeverityMutation,
+  useUpdateLeadStatusMutation,
+  useDeleteLeadMutation,
+  useRestoreLeadMutation,
+  useBulkDeleteLeadsMutation,
 };
 
 // Async Thunks
@@ -443,7 +387,7 @@ export const selectLeadsTotalPages = (state) => state.leads?.totalPages || 1;
 export const selectLeadsPagination = (state) => state.leads?.pagination || null;
 export const selectCurrentLead = (state) => state.leads?.currentLead || null;
 
-// Unified useLeads Hook
+// Unified useLeads Hook enhanced with RTK Query capabilities
 export const useLeads = () => {
   const dispatch = useDispatch();
   const leads = useSelector(selectLeads);
@@ -456,6 +400,15 @@ export const useLeads = () => {
   const pagination = useSelector(selectLeadsPagination);
   const currentLead = useSelector(selectCurrentLead);
 
+  // RTK Query Mutation Triggers
+  const [createLeadMutation] = useCreateLeadMutation();
+  const [updateLeadMutation] = useUpdateLeadMutation();
+  const [deleteLeadMutation] = useDeleteLeadMutation();
+  const [bulkDeleteLeadsMutation] = useBulkDeleteLeadsMutation();
+  const [changeSeverityMutation] = useUpdateLeadSeverityMutation();
+  const [toggleStatusMutation] = useUpdateLeadStatusMutation();
+  const [restoreMutation] = useRestoreLeadMutation();
+
   return {
     leads,
     currentLead,
@@ -467,60 +420,126 @@ export const useLeads = () => {
     totalPages,
     pagination,
     getLeads: React.useCallback(
-      (params) => dispatch(fetchLeads(params)),
+      (params) => dispatch(fetchLeads(params)).unwrap(),
       [dispatch]
     ),
     fetchLeads: React.useCallback(
-      (params) => dispatch(fetchLeads(params)),
+      (params) => dispatch(fetchLeads(params)).unwrap(),
       [dispatch]
     ),
     getLeadById: React.useCallback(
-      (id) => dispatch(fetchLeadById(id)),
+      (id) => dispatch(fetchLeadById(id)).unwrap(),
       [dispatch]
     ),
     addLead: React.useCallback(
-      (data) => dispatch(createLead(data)),
-      [dispatch]
+      async (data) => {
+        try {
+          return await createLeadMutation(data).unwrap();
+        } catch {
+          return await dispatch(createLead(data)).unwrap();
+        }
+      },
+      [createLeadMutation, dispatch]
     ),
     createLead: React.useCallback(
-      (data) => dispatch(createLead(data)),
-      [dispatch]
+      async (data) => {
+        try {
+          return await createLeadMutation(data).unwrap();
+        } catch {
+          return await dispatch(createLead(data)).unwrap();
+        }
+      },
+      [createLeadMutation, dispatch]
     ),
     editLead: React.useCallback(
-      (id, data) => dispatch(updateLead({ id, data })),
-      [dispatch]
+      async (id, data) => {
+        try {
+          return await updateLeadMutation({ id, data }).unwrap();
+        } catch {
+          return await dispatch(updateLead({ id, data })).unwrap();
+        }
+      },
+      [updateLeadMutation, dispatch]
     ),
     updateLead: React.useCallback(
-      (id, data) => dispatch(updateLead({ id, data })),
-      [dispatch]
+      async (id, data) => {
+        try {
+          return await updateLeadMutation({ id, data }).unwrap();
+        } catch {
+          return await dispatch(updateLead({ id, data })).unwrap();
+        }
+      },
+      [updateLeadMutation, dispatch]
     ),
     setLeadSeverity: React.useCallback(
-      (id, severity) => dispatch(changeLeadSeverity({ id, severity })),
-      [dispatch]
+      async (id, severity) => {
+        try {
+          return await changeSeverityMutation({ id, severity }).unwrap();
+        } catch {
+          return await dispatch(changeLeadSeverity({ id, severity })).unwrap();
+        }
+      },
+      [changeSeverityMutation, dispatch]
     ),
     setLeadStatus: React.useCallback(
-      (id, isActive) => dispatch(toggleLeadStatus({ id, isActive })),
-      [dispatch]
+      async (id, isActive) => {
+        try {
+          return await toggleStatusMutation({ id, isActive }).unwrap();
+        } catch {
+          return await dispatch(toggleLeadStatus({ id, isActive })).unwrap();
+        }
+      },
+      [toggleStatusMutation, dispatch]
     ),
     removeLead: React.useCallback(
-      (id, permanent = false) => dispatch(deleteLead({ id, permanent })),
-      [dispatch]
+      async (id, permanent = false) => {
+        try {
+          return await deleteLeadMutation({ id, permanent }).unwrap();
+        } catch {
+          return await dispatch(deleteLead({ id, permanent })).unwrap();
+        }
+      },
+      [deleteLeadMutation, dispatch]
     ),
     deleteLead: React.useCallback(
-      (id, permanent = false) => dispatch(deleteLead({ id, permanent })),
-      [dispatch]
+      async (id, permanent = false) => {
+        try {
+          return await deleteLeadMutation({ id, permanent }).unwrap();
+        } catch {
+          return await dispatch(deleteLead({ id, permanent })).unwrap();
+        }
+      },
+      [deleteLeadMutation, dispatch]
     ),
     restoreLead: React.useCallback(
-      (id) => dispatch(restoreLead(id)),
-      [dispatch]
+      async (id) => {
+        try {
+          return await restoreMutation(id).unwrap();
+        } catch {
+          return await dispatch(restoreLead(id)).unwrap();
+        }
+      },
+      [restoreMutation, dispatch]
     ),
     bulkRemoveLeads: React.useCallback(
-      (ids, permanent = false) => dispatch(bulkDeleteLeads({ ids, permanent })),
-      [dispatch]
+      async (ids, permanent = false) => {
+        try {
+          return await bulkDeleteLeadsMutation({ ids, permanent }).unwrap();
+        } catch {
+          return await dispatch(bulkDeleteLeads({ ids, permanent })).unwrap();
+        }
+      },
+      [bulkDeleteLeadsMutation, dispatch]
     ),
     bulkDeleteLeads: React.useCallback(
-      (ids, permanent = false) => dispatch(bulkDeleteLeads({ ids, permanent })),
-      [dispatch]
+      async (ids, permanent = false) => {
+        try {
+          return await bulkDeleteLeadsMutation({ ids, permanent }).unwrap();
+        } catch {
+          return await dispatch(bulkDeleteLeads({ ids, permanent })).unwrap();
+        }
+      },
+      [bulkDeleteLeadsMutation, dispatch]
     ),
     clearError: React.useCallback(
       () => dispatch(clearLeadError()),

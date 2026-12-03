@@ -1,4 +1,6 @@
 import { configureStore } from "@reduxjs/toolkit";
+import { setupListeners } from "@reduxjs/toolkit/query";
+import { apiSlice } from "../../api/apiSlice.js";
 import roleReducer from "../../feature/roleSlice";
 import authReducer from "../../feature/authSlice";
 import userReducer from "../../feature/userSlice";
@@ -29,9 +31,10 @@ export const saveState = () => {
   // Persistence hook if needed
 };
 
-export const createStore = (preloadedState) =>
-  configureStore({
+export const createStore = (preloadedState) => {
+  const storeInstance = configureStore({
     reducer: {
+      [apiSlice.reducerPath]: apiSlice.reducer,
       roles: roleReducer,
       auth: authReducer,
       users: userReducer,
@@ -45,9 +48,15 @@ export const createStore = (preloadedState) =>
       blogCategories: blogCategoryReducer,
       seo: seoReducer,
     },
+    middleware: (getDefaultMiddleware) =>
+      getDefaultMiddleware().concat(apiSlice.middleware),
     preloadedState: preloadedState !== undefined ? preloadedState : loadState(),
     devTools: import.meta.env?.DEV,
   });
+
+  setupListeners(storeInstance.dispatch);
+  return storeInstance;
+};
 
 export const store = createStore();
 

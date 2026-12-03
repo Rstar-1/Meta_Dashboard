@@ -8,7 +8,26 @@ import {
   updateBlogCategoryApi,
   deleteBlogCategoryApi,
   bulkDeleteBlogCategoriesApi,
+  blogCategoryApi,
+  useGetBlogCategoriesQuery,
+  useLazyGetBlogCategoriesQuery,
+  useGetBlogCategoryByIdQuery,
+  useCreateBlogCategoryMutation,
+  useUpdateBlogCategoryMutation,
+  useDeleteBlogCategoryMutation,
+  useBulkDeleteBlogCategoriesMutation,
 } from "../api/blogCategoryApi.js";
+
+export {
+  blogCategoryApi,
+  useGetBlogCategoriesQuery,
+  useLazyGetBlogCategoriesQuery,
+  useGetBlogCategoryByIdQuery,
+  useCreateBlogCategoryMutation,
+  useUpdateBlogCategoryMutation,
+  useDeleteBlogCategoryMutation,
+  useBulkDeleteBlogCategoriesMutation,
+};
 
 export const normalizeBlogCategory = (c) => {
   if (!c || typeof c !== "object") return c;

@@ -10,7 +10,30 @@ import {
   bulkDeleteBlogsApi,
   addBlogReviewApi,
   deleteBlogReviewApi,
+  blogApi,
+  useGetBlogsQuery,
+  useLazyGetBlogsQuery,
+  useGetBlogByIdQuery,
+  useCreateBlogMutation,
+  useUpdateBlogMutation,
+  useDeleteBlogMutation,
+  useBulkDeleteBlogsMutation,
+  useAddBlogReviewMutation,
+  useDeleteBlogReviewMutation,
 } from "../api/blogApi.js";
+
+export {
+  blogApi,
+  useGetBlogsQuery,
+  useLazyGetBlogsQuery,
+  useGetBlogByIdQuery,
+  useCreateBlogMutation,
+  useUpdateBlogMutation,
+  useDeleteBlogMutation,
+  useBulkDeleteBlogsMutation,
+  useAddBlogReviewMutation,
+  useDeleteBlogReviewMutation,
+};
 
 export const normalizeBlog = (b) => {
   if (!b || typeof b !== "object") return b;

@@ -10,7 +10,30 @@ import {
   bulkDeleteProductsApi,
   addProductReviewApi,
   deleteProductReviewApi,
+  productApi,
+  useGetProductsQuery,
+  useLazyGetProductsQuery,
+  useGetProductByIdQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+  useBulkDeleteProductsMutation,
+  useAddProductReviewMutation,
+  useDeleteProductReviewMutation,
 } from "../api/productApi.js";
+
+export {
+  productApi,
+  useGetProductsQuery,
+  useLazyGetProductsQuery,
+  useGetProductByIdQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+  useBulkDeleteProductsMutation,
+  useAddProductReviewMutation,
+  useDeleteProductReviewMutation,
+};
 
 export const normalizeProduct = (p) => {
   if (!p || typeof p !== "object") return p;

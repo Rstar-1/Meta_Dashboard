@@ -6,7 +6,26 @@ import {
   getUserByIdApi,
   updateUserApi,
   deleteUserApi,
+  userApi,
+  useGetUsersQuery,
+  useLazyGetUsersQuery,
+  useGetUserProfileQuery,
+  useGetUserByIdQuery,
+  useUpdateProfileMutation,
+  useUpdateUserMutation,
+  useDeleteUserMutation,
 } from "../api/userApi.js";
+
+export {
+  userApi,
+  useGetUsersQuery,
+  useLazyGetUsersQuery,
+  useGetUserProfileQuery,
+  useGetUserByIdQuery,
+  useUpdateProfileMutation,
+  useUpdateUserMutation,
+  useDeleteUserMutation,
+};
 
 export const normalizeUser = (u) => {
   if (!u || typeof u !== "object") return u;
