@@ -1,113 +1,185 @@
-import React, { useState, useCallback } from "react";
-import Button from "../common/Button";
-import Fields from "./Fields";
+import React from "react";
 
-const buildInitialValues = (fields = []) => {
-    const initial = {};
-    fields.forEach((field) => {
-        initial[field.name] = field.value ?? "";
-    });
-    return initial;
+import Fields from "./Fields";
+import Button from "../common/Button";
+import { isEquivalent, toFormData, validateFieldValue } from "./fieldsStyles";
+
+const TYPE_DEFAULTS = {
+  "range-datepicker": { fromDate: "", toDate: "" },
+  multiselect: [],
+  quantity: 1,
+  rating: 0,
+  checkbox: false,
+  radio: false,
+  switch: false,
+  dragfile: [],
+  "bulk-inputs": [{ name: "", value: "" }],
+  "bulk-input": [{ name: "", value: "" }],
 };
 
-const FormBuilder = React.memo(({
+const FormBuilder = React.memo(
+  ({
     fields = [],
+    values,
+    onChange,
     onSubmit,
-    submitText = "Submit",
+    submitType = "formdata",
+    col = "1",
+    smcol = "1",
+    submitText = "Save Changes",
     buttonVersion = "v2",
     buttonBg = "primary",
-    col = "1",
+    buttonClassName = "",
+    showButton = true,
+    showSubmitButton = true,
+    fieldClassName = "",
+    version = 1,
+    fieldVersion,
+    onBack,
+    backText = "Back",
+    isSubmitting = false,
+    buttonColor = "white",
     children,
-}) => {
-    const [values, setValues] = useState(() => buildInitialValues(fields));
-    const [errors, setErrors] = useState({});
+  }) => {
+    const activeVersion = fieldVersion || version;
 
-    const handleFieldChange = useCallback((field, val) => {
-        setValues((prev) => ({ ...prev, [field.name]: val }));
-        setErrors((prev) => {
-            if (!prev[field.name]) return prev;
-            const next = { ...prev };
-            delete next[field.name];
-            return next;
-        });
-        field.onChange?.(val);
-    }, []);
-
-    const handleSubmit = useCallback(
-        (e) => {
-            e.preventDefault();
-            const merged = {};
-            const nextErrors = {};
-
-            fields.forEach((field) => {
-                const currentVal =
-                    field.value !== undefined && values[field.name] === undefined
-                        ? field.value
-                        : values[field.name] ?? field.value ?? "";
-                merged[field.name] = currentVal;
-
-                if (field.validation?.required && !String(currentVal).trim()) {
-                    nextErrors[field.name] = `${field.label || field.name} is required`;
-                }
-            });
-
-            if (Object.keys(nextErrors).length > 0) {
-                setErrors(nextErrors);
-                return;
-            }
-
-            onSubmit?.(merged);
-        },
-        [fields, values, onSubmit]
+    const initialValues = React.useMemo(
+      () =>
+        fields.reduce((acc, f) => {
+          acc[f.name] = f.value ?? f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
+          return acc;
+        }, {}),
+      [fields],
     );
 
-    const gridColsClass = `grid-cols-${col || 1}`;
+    const fieldMap = React.useMemo(
+      () => Object.fromEntries(fields.map((f) => [f.name, f])),
+      [fields],
+    );
+
+    const [form, setForm] = React.useState(initialValues);
+    const [errors, setErrors] = React.useState({});
+    const formRef = React.useRef(form);
+
+    React.useEffect(() => {
+      formRef.current = form;
+    }, [form]);
+
+    React.useEffect(() => {
+      const overrides = {};
+      fields.forEach((f) => {
+        if (f.value !== undefined) overrides[f.name] = f.value;
+      });
+      if (values && typeof values === "object") {
+        Object.entries(values).forEach(([k, v]) => {
+          if (v !== undefined && overrides[k] === undefined) overrides[k] = v;
+        });
+      }
+
+      setForm((prev) => {
+        let changed = false;
+        const next = { ...prev };
+        Object.entries(overrides).forEach(([k, v]) => {
+          if (!isEquivalent(v, prev[k])) {
+            next[k] = v;
+            changed = true;
+          }
+        });
+        return changed ? next : prev;
+      });
+    }, [fields, values]);
+
+    const handleChange = React.useCallback(
+      (name, value) => {
+        const updated = { ...formRef.current, [name]: value };
+        formRef.current = updated;
+        setForm(updated);
+        onChange?.(name, value, updated);
+
+        const field = fieldMap[name];
+        if (field) {
+          field.onChange?.(value, updated);
+          setErrors((prev) => ({ ...prev, [name]: validateFieldValue(field, value, true) }));
+        }
+      },
+      [fieldMap, onChange],
+    );
+
+    const handleSubmit = React.useCallback(
+      (e) => {
+        e?.preventDefault?.();
+        const currentData = { ...formRef.current, ...(values && typeof values === "object" ? values : {}) };
+        fields.forEach((f) => {
+          if (f.value !== undefined) currentData[f.name] = f.value;
+        });
+
+        const newErrors = {};
+        fields.forEach((f) => {
+          const err = validateFieldValue(f, currentData[f.name], true);
+          if (err) newErrors[f.name] = err;
+        });
+
+        if (Object.keys(newErrors).length) {
+          setErrors(newErrors);
+          return;
+        }
+        onSubmit?.(submitType === "json" ? currentData : toFormData(currentData));
+      },
+      [fields, values, submitType, onSubmit],
+    );
 
     return (
-        <form onSubmit={handleSubmit} className="flex flex-column gap-12">
-            <div className={`${gridColsClass} gap-10`}>
-                {fields.map((field) => {
-                    const currentVal =
-                        values[field.name] !== undefined
-                            ? values[field.name]
-                            : field.value ?? "";
-
-                    return (
-                        <div key={field.name} className="flex flex-column gap-4">
-                            {field.label && (
-                                <label className="small-text font-600 text-dark">
-                                    {field.label}
-                                </label>
-                            )}
-                            <Fields
-                                type={field.type || "input"}
-                                placeholder={field.placeholder || ""}
-                                options={field.options || []}
-                                value={currentVal}
-                                onChange={(val) => handleFieldChange(field, val)}
-                            />
-                            {errors[field.name] && (
-                                <span className="mini-text text-danger">
-                                    {errors[field.name]}
-                                </span>
-                            )}
-                        </div>
-                    );
-                })}
-            </div>
-
-            {children}
-
-            <Button
-                type="submit"
-                version={buttonVersion}
-                bg={buttonBg}
-                text={submitText}
-                className="w-full"
+      <form onSubmit={handleSubmit} className="w-full">
+        <div className={`grid-cols-${col} sm-grid-cols-${smcol} gap-12 items-start`}>
+          {fields.map((field) => (
+            <Fields
+              key={field.name}
+              version={field.version || activeVersion}
+              {...field}
+              value={field.value !== undefined ? field.value : values?.[field.name] !== undefined ? values[field.name] : form[field.name]}
+              error={errors[field.name]}
+              onChange={(value) => handleChange(field.name, value)}
+              className={field.className || fieldClassName}
             />
-        </form>
+          ))}
+        </div>
+
+        {children}
+
+        {showButton && showSubmitButton && (
+          <div className={buttonClassName || "flex justify-center mt-20"}>
+            {onBack && (
+              <Button
+                type="button"
+                version={buttonVersion}
+                bg="forth"
+                color="dark"
+                text={backText}
+                icon="ChevronLeft"
+                iconPosition="left"
+                iconWidth="14"
+                iconHeight="14"
+                className="rounded-5 mr-12"
+                style={{ color: "var(--dark)" }}
+                onClick={onBack}
+                disabled={isSubmitting}
+              />
+            )}
+            <Button
+              type="submit"
+              version={buttonVersion}
+              bg={buttonBg}
+              color={buttonColor}
+              disabled={isSubmitting}
+            >
+              {submitText}
+            </Button>
+          </div>
+        )}
+      </form>
     );
-});
+  },
+);
 
 FormBuilder.displayName = "FormBuilder";
 

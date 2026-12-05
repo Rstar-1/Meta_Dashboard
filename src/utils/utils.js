@@ -924,3 +924,24 @@ export const isScopedItemVisible = (item, currentUser) => {
     creatorName === "admin"
   );
 };
+
+export const showToast = (message, type = "success") => {
+  if (typeof window === "undefined") return;
+  const detail = typeof message === "object" ? message : { message, type };
+  window.dispatchEvent(new CustomEvent("toast", { detail }));
+};
+
+export const resolveImagePath = (val) => {
+  const raw = typeof val === "string" ? val : getFirstValue(val, ["url", "src", "path", "secure_url", "preview"]);
+  return raw ? String(raw).trim() : "";
+};
+
+export const formatDate = (dateInput, format = "human") => {
+  if (!dateInput) return "";
+  const date = new Date(dateInput);
+  if (Number.isNaN(date.getTime())) return String(dateInput);
+  if (format === "datetime-long") {
+    return date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+};

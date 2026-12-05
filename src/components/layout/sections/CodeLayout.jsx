@@ -2,10 +2,11 @@ import React, { useState, useMemo, useCallback } from "react";
 import Container from "../../common/Container";
 import Icon from "../../common/Icon";
 import Button from "../../common/Button";
+import Image from "../../common/Image";
 import Modal from "../../common/Modal";
 import Tab from "../../common/Tab";
 import FormBuilder from "../../forms/FormBuilder";
-import { showToast } from "../../common/Toast";
+import { showToast } from "../../../utils";
 
 const LANG_MAP = {
     jsx: "jsx",
@@ -246,100 +247,39 @@ const TreeItem = React.memo(({
 });
 TreeItem.displayName = "TreeItem";
 
-const BUTTON_STATES = [
-    { label: "DEFAULT", text: "Button.jsx", style: { backgroundColor: "#2563eb", color: "#fff", border: "none" } },
-    { label: "FOCUSED", text: "Button.jsx", style: { backgroundColor: "#2563eb", color: "#fff", border: "2px solid #38bdf8", boxShadow: "0 0 0 3px rgba(56,189,248,0.35)" } },
-    { label: "SECONDARY", text: "Cancel", style: { backgroundColor: "transparent", color: "#2563eb", border: "1.5px solid #2563eb" } },
-    { label: "DISABLED", text: "Locked button", disabled: true, style: { backgroundColor: "#f1f5f9", color: "#94a3b8", border: "1px solid #e2e8f0", cursor: "not-allowed" } },
-];
+const DEFAULT_PREVIEW_IMAGE = "https://images.unsplash.com/photo-1518770660439-4636190af475?w=800";
 
-const INPUT_STATES = [
-    { label: "DEFAULT", placeholder: "you@example.com", border: "1px solid #cbd5e1" },
-    { label: "FOCUSED", defaultValue: "ada@lovelace.dev", border: "2px solid #3b82f6", boxShadow: "0 0 0 3px rgba(59,130,246,0.2)" },
-    { label: "ERROR", defaultValue: "ada@", border: "1.5px solid #ef4444", hint: "Enter a valid email address." },
-    { label: "DISABLED", defaultValue: "Locked field", border: "1px solid #e2e8f0", disabled: true, bg: "#f1f5f9", color: "#94a3b8" },
-];
-
-const PreviewLabel = ({ children }) => (
-    <div style={{ fontSize: "10px", fontWeight: 700, letterSpacing: "0.06em", color: "#64748b", textTransform: "uppercase", marginBottom: "8px" }}>
-        {children}
-    </div>
-);
-
-const ComponentPreview = React.memo(({ activeFile }) => {
-    if (activeFile === "Button.jsx") {
-        return (
-            <div className="flex flex-column gap-12">
-                {BUTTON_STATES.map((btn) => (
-                    <div key={btn.label}>
-                        <PreviewLabel>{btn.label}</PreviewLabel>
-                        <button
-                            disabled={btn.disabled}
-                            style={{ padding: "10px 22px", borderRadius: "8px", fontWeight: 600, fontSize: "14px", cursor: "pointer", ...btn.style }}
-                        >
-                            {btn.text}
-                        </button>
-                    </div>
-                ))}
-            </div>
-        );
-    }
-
-    if (activeFile === "Card.jsx") {
-        return (
-            <div className="flex flex-column gap-12">
-                <PreviewLabel>CARD COMPONENT PREVIEW</PreviewLabel>
-                <div className="bg-white p-20 rounded-10" style={{ border: "1px solid #e2e8f0", boxShadow: "0 4px 6px -1px rgba(0,0,0,0.04)" }}>
-                    <h4 className="mid-text font-600 text-dark mb-6">Feature Overview</h4>
-                    <p className="small-text text-gray mb-12">
-                        This modular card component dynamically adapts to slot headers, interactive controls, and nested badges.
-                    </p>
-                    <div className="flex justify-end">
-                        <Button version="v0" bg="secondary" color="white" text="Explore More" />
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
+const ComponentPreview = React.memo(({ activeFile, currentFile, project }) => {
+    const src = currentFile?.image || currentFile?.preview || project?.image || DEFAULT_PREVIEW_IMAGE;
     return (
-        <div className="flex flex-column gap-12">
-            {INPUT_STATES.map((field) => (
-                <div key={field.label}>
-                    <PreviewLabel>{field.label}</PreviewLabel>
-                    <label className="block small-text font-600 text-dark mb-6">Email address</label>
-                    <input
-                        type="text"
-                        placeholder={field.placeholder}
-                        defaultValue={field.defaultValue}
-                        disabled={field.disabled}
-                        className="w-full px-14"
-                        style={{
-                            height: "42px",
-                            borderRadius: "8px",
-                            border: field.border,
-                            boxShadow: field.boxShadow,
-                            backgroundColor: field.bg || "#ffffff",
-                            color: field.color || "#334155",
-                            cursor: field.disabled ? "not-allowed" : "text",
-                            boxSizing: "border-box",
-                            outline: "none",
-                        }}
-                    />
-                    {field.hint && (
-                        <span className="block mt-6 mini-text text-danger font-500">{field.hint}</span>
-                    )}
-                </div>
-            ))}
+        <div className="flex items-center justify-center h-full w-full">
+            <Image
+                src={src}
+                alt={activeFile || project?.name || "Preview"}
+                className="w-full rounded-5"
+                style={{ maxHeight: "100%", objectFit: "contain" }}
+            />
         </div>
     );
 });
 ComponentPreview.displayName = "ComponentPreview";
 
+const findFirstFileName = (items = []) => {
+    for (const item of items) {
+        if (item.type === "file") return item.name;
+        if (item.children?.length) {
+            const nested = findFirstFileName(item.children);
+            if (nested) return nested;
+        }
+    }
+    return "";
+};
+
 const CodeLayout = ({ initialFiles = [], project, title, onBack, renderPreview }) => {
+    const firstFile = useMemo(() => findFirstFileName(initialFiles), [initialFiles]);
     const [filesData, setFilesData] = useState(initialFiles);
-    const [activeFile, setActiveFile] = useState("");
-    const [openTabs, setOpenTabs] = useState([]);
+    const [activeFile, setActiveFile] = useState(firstFile);
+    const [openTabs, setOpenTabs] = useState(() => (firstFile ? [firstFile] : []));
     const [showCodeEditor, setShowCodeEditor] = useState(true);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [itemType, setItemType] = useState("file");
@@ -562,7 +502,7 @@ const CodeLayout = ({ initialFiles = [], project, title, onBack, renderPreview }
                                 version="icon"
                                 bg={showCodeEditor ? "secondary" : "gray"}
                                 color="white"
-                                icon={showCodeEditor ? "Code" : "Layers"}
+                                icon={showCodeEditor ? "Code" : "Image"}
                                 iconWidth="11"
                                 iconHeight="11"
                                 onClick={() => setShowCodeEditor((prev) => !prev)}
@@ -631,7 +571,7 @@ const CodeLayout = ({ initialFiles = [], project, title, onBack, renderPreview }
                         </div>
                     ) : (
                         <div className="overflow-auto h-full p-10">
-                            {renderPreview ? renderPreview(activeFile) : <ComponentPreview activeFile={activeFile} />}
+                            {renderPreview ? renderPreview(activeFile, currentFile) : <ComponentPreview activeFile={activeFile} currentFile={currentFile} project={project} />}
                         </div>
                     )}
                 </div>

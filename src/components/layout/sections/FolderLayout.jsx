@@ -56,6 +56,18 @@ const findItemById = (items = [], targetId) => {
     return null;
 };
 
+const getOpenFoldersMap = (list = []) =>
+    list.reduce((acc, item) => {
+        if (item.isOpen) acc[item.id] = true;
+        return acc;
+    }, {});
+
+const getInitialSidebarSelection = (list = [], preferredId) => {
+    if (preferredId && findItemById(list, preferredId)) return preferredId;
+    const firstOpen = list.find((item) => item.isOpen) || list[0];
+    return firstOpen?.children?.[0]?.id || firstOpen?.id || "";
+};
+
 const SidebarFolderItem = React.memo(
     ({ item, selectedId, isOpen, onSelect, onToggle }) => {
         const hasChildren = Boolean(item.children?.length);
@@ -67,11 +79,10 @@ const SidebarFolderItem = React.memo(
                         onSelect(item);
                         if (hasChildren) onToggle(item.id);
                     }}
-                    className={`flex items-center justify-between p-8 rounded-5 cursor-pointer ${
-                        selectedId === item.id
-                            ? "bg-forth text-primary font-600"
-                            : "text-gray font-500"
-                    }`}
+                    className={`flex items-center justify-between p-8 rounded-5 cursor-pointer ${selectedId === item.id
+                        ? "bg-forth text-primary font-600"
+                        : "text-gray font-500"
+                        }`}
                     style={{ transition: "background-color 0.15s ease" }}
                 >
                     <div className="flex items-center gap-8">
@@ -102,11 +113,10 @@ const SidebarFolderItem = React.memo(
                             <div
                                 key={sub.id}
                                 onClick={() => onSelect(sub)}
-                                className={`flex items-center gap-6 p-6 rounded-5 cursor-pointer ${
-                                    selectedId === sub.id
-                                        ? "bg-forth text-primary font-600"
-                                        : "text-gray"
-                                }`}
+                                className={`flex items-center gap-6 p-6 rounded-5 cursor-pointer ${selectedId === sub.id
+                                    ? "bg-forth text-primary font-600"
+                                    : "text-gray"
+                                    }`}
                             >
                                 <SidebarFolderIcon />
                                 <span className="mini-text">{sub.name}</span>
@@ -123,9 +133,8 @@ SidebarFolderItem.displayName = "SidebarFolderItem";
 const FolderCard = React.memo(({ folder, isSelected, onClick }) => (
     <div
         onClick={() => onClick(folder)}
-        className={`flex flex-column items-center justify-center p-10 rounded-5 cursor-pointer ${
-            isSelected ? "bg-forth" : "bg-transparent"
-        }`}
+        className={`flex flex-column items-center justify-center p-10 rounded-5 cursor-pointer ${isSelected ? "bg-forth" : "bg-transparent"
+            }`}
     >
         <FolderCardIcon size={76} />
         <p className="small-text font-500 text-dark mt-5 text-center line-clamp1">
@@ -154,19 +163,20 @@ const FolderLayout = ({
     settings: controlledSettings,
     onSettingChange,
 }) => {
-    const [selectedSidebarId, setSelectedSidebarId] = useState(
-        () => defaultSelectedSidebarId || sidebarItems[0]?.id || ""
-    );
     const [internalItemId, setInternalItemId] = useState(
         () => defaultSelectedItemId || items[0]?.id || ""
     );
-    const [searchQuery, setSearchQuery] = useState("");
-    const [openFolders, setOpenFolders] = useState(() =>
-        sidebarItems.reduce((acc, item) => {
-            if (item.isOpen) acc[item.id] = true;
-            return acc;
-        }, {})
+    const initialProject = useMemo(
+        () => items.find((item) => item.id === (selectedItemId ?? internalItemId)) || items[0] || null,
+        [items, selectedItemId, internalItemId]
     );
+    const initialSidebarList = initialProject?.sidebarItems?.length ? initialProject.sidebarItems : sidebarItems;
+
+    const [selectedSidebarId, setSelectedSidebarId] = useState(
+        () => getInitialSidebarSelection(initialSidebarList, defaultSelectedSidebarId)
+    );
+    const [searchQuery, setSearchQuery] = useState("");
+    const [openFolders, setOpenFolders] = useState(() => getOpenFoldersMap(initialSidebarList));
     const [internalSettings, setInternalSettings] = useState(() =>
         settingsList.reduce((acc, item, idx) => {
             acc[item.key] = item.defaultValue ?? idx === 0;
@@ -175,17 +185,25 @@ const FolderLayout = ({
     );
 
     const activeItemId = selectedItemId ?? internalItemId;
+    const activeProject = useMemo(
+        () => items.find((item) => item.id === activeItemId) || items[0] || null,
+        [items, activeItemId]
+    );
+    const effectiveSidebarItems = useMemo(
+        () => (activeProject?.sidebarItems?.length ? activeProject.sidebarItems : sidebarItems),
+        [activeProject, sidebarItems]
+    );
     const settingsValues = controlledSettings ?? internalSettings;
 
     const activeSidebarItem = useMemo(
         () =>
-            findItemById(sidebarItems, selectedSidebarId) ||
-            sidebarItems[0] || { id: "default", name: "Folder" },
-        [sidebarItems, selectedSidebarId]
+            findItemById(effectiveSidebarItems, selectedSidebarId) ||
+            effectiveSidebarItems[0] || { id: "default", name: activeProject?.name || "Folder" },
+        [effectiveSidebarItems, selectedSidebarId, activeProject]
     );
 
     const isChildItem = !activeSidebarItem?.children?.length;
-    const canOpenDetail = isChildItem && Boolean(onDetailClick);
+    const canOpenDetail = Boolean(onDetailClick);
     const activeInfo = activeSidebarItem?.info || defaultInfo;
 
     const filteredItems = useMemo(() => {
@@ -213,9 +231,12 @@ const FolderLayout = ({
     const handleCardClick = useCallback(
         (item) => {
             setInternalItemId(item.id);
+            const nextSidebar = item.sidebarItems?.length ? item.sidebarItems : sidebarItems;
+            setSelectedSidebarId(getInitialSidebarSelection(nextSidebar));
+            setOpenFolders(getOpenFoldersMap(nextSidebar));
             onItemClick?.(item);
         },
-        [onItemClick]
+        [sidebarItems, onItemClick]
     );
 
     const handleSearchChange = useCallback((val) => {
@@ -241,22 +262,22 @@ const FolderLayout = ({
         >
             <aside className="w-20 overflow-auto bg-forth h-full">
                 <div className="sticky top-0 left-0 p-9 flex items-center justify-between bg-white">
-                    <h5 className="headmini-text font-500 text-dark">
-                        {sidebarTitle}
+                    <h5 className="headmini-text font-500 text-dark line-clamp1">
+                        {activeProject?.name || sidebarTitle}
                     </h5>
                     <Button
                         version="icon"
                         bg="white"
                         color="gray"
-                        icon="Plus"
-                        iconWidth="11"
-                        iconHeight="11"
+                        icon="Display"
+                        iconWidth="13"
+                        iconHeight="13"
                         title={addTitle}
                         onClick={onAddClick}
                     />
                 </div>
                 <div className="grid-cols-1 gap-2 px-10 mt-5">
-                    {sidebarItems.map((item) => (
+                    {effectiveSidebarItems.map((item) => (
                         <SidebarFolderItem
                             key={item.id}
                             item={item}
@@ -294,9 +315,8 @@ const FolderLayout = ({
             <aside className="w-20 overflow-auto h-full bordl">
                 <div className="p-12">
                     <div
-                        className={`flex flex-column items-center py-12 ${
-                            canOpenDetail ? "cursor-pointer" : ""
-                        }`}
+                        className={`flex flex-column items-center py-12 ${canOpenDetail ? "cursor-pointer" : ""
+                            }`}
                         onClick={() => canOpenDetail && onDetailClick(activeSidebarItem)}
                         title={
                             canOpenDetail

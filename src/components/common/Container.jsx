@@ -13,7 +13,7 @@ const Container = React.memo(
   React.forwardRef(function Container(
     {
       children,
-      version = "v2",
+      version = "v4",
       className = "",
       style,
       as: Component = "section",

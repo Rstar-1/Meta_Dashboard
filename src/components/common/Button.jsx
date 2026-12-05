@@ -32,6 +32,13 @@ const Button = React.memo(
         iconPosition = "left",
         iconFill,
         iconStroke,
+        colorHover,
+        bgHover,
+        borderHover,
+        hoverColor,
+        hoverBg,
+        hoverBorder,
+        size,
         ...props
     }) => {
         const isOutline = variant === "outline";

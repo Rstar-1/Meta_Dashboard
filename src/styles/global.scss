@@ -233,3 +233,11 @@ body.privacy-protected {
     border: none !important;
     outline: none !important;
 }
+
+.fields-v4-input:focus {
+    border-top: none !important;
+    border-right: none !important;
+    border-left: none !important;
+    outline: none !important;
+    box-shadow: none !important;
+}

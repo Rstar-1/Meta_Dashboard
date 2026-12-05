@@ -849,6 +849,9 @@ p {
 
 input:focus {
   outline: 0px !important;
+}
+
+input:not(.fields-styled-input):not(.fields-inner-input):focus {
   border: 1px solid var(--primary) !important;
 }
 
