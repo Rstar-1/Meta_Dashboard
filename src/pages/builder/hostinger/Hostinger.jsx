@@ -1,19 +1,21 @@
 import { memo, useCallback, useMemo, useState } from "react";
-import MainLayout from "../../components/layout/sections/MainLayout";
-import Button from "../../components/common/Button";
-import Badge from "../../components/common/Badge";
-import Icon from "../../components/common/Icon";
-import Modal from "../../components/common/Modal";
-import Skeleton from "../../components/common/Skeleton";
-import Table from "../../components/common/Table";
-import { formatDate, showToast } from "../../utils";
+import { useLocation, useNavigate } from "react-router-dom";
+import MainLayout from "../../../components/layout/sections/MainLayout";
+import Button from "../../../components/common/Button";
+import Badge from "../../../components/common/Badge";
+import Icon from "../../../components/common/Icon";
+import Modal from "../../../components/common/Modal";
+import Skeleton from "../../../components/common/Skeleton";
+import Table from "../../../components/common/Table";
+import { formatDate, showToast } from "../../../utils";
 import {
   useControlHostingerVpsMutation,
   useGetHostingerOverviewQuery,
   useGetHostingerWebsiteAnalyticsQuery,
   useLazyGetHostingerDnsZoneQuery,
   useLazyGetHostingerVpsMetricsQuery,
-} from "../../api/endpoints/hostingerApi";
+} from "../../../api/endpoints/hostingerApi";
+import { useGetProjectsQuery } from "../../../api/endpoints/projectApi";
 
 const TILE_THEMES = ["bg-light-success text-success", "bg-light-warning text-warning", "bg-light-info text-info"];
 const SUB_FILTERS = [
@@ -128,26 +130,18 @@ const EntityListCard = memo(({ title, subtitle, action, items, emptyText, onItem
 ));
 EntityListCard.displayName = "EntityListCard";
 
-const getActiveHostingerToken = () => {
-  try {
-    const directToken = localStorage.getItem("hostinger_active_project_token");
-    if (directToken && directToken.trim()) return directToken.trim();
-    const rawList = localStorage.getItem("hostinger_projects_v1");
-    if (!rawList) return "";
-    const projects = JSON.parse(rawList);
-    if (!Array.isArray(projects) || projects.length === 0) return "";
-    const activeId = localStorage.getItem("hostinger_active_project_id");
-    const matched = activeId ? projects.find((p) => p?.id === activeId) : null;
-    const picked = matched || projects.find((p) => String(p?.hostingerToken || p?.token || "").trim());
-    return String(picked?.hostingerToken || picked?.token || "").trim();
-  } catch {
-    return "";
-  }
+const readSpecToken = (project) => {
+  const specs = Array.isArray(project?.specifications) ? project.specifications : [];
+  const exact = specs.find((s) => /^hostinger_token$/i.test(String(s?.name || "").trim()));
+  const fallback = specs.find((s) => /token/i.test(String(s?.name || "").trim()));
+  return String((exact || fallback)?.token || "")
+    .replace(/^HOSTINGER_TOKEN=/i, "")
+    .trim();
 };
 
-const SiteTelemetryView = memo(({ domain, token, websites, onSelectDomain, onBack }) => {
+const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDomain, onBack }) => {
   const { data: telemetryRes, isLoading, isFetching, error, refetch } = useGetHostingerWebsiteAnalyticsQuery(
-    { domain, token: token || undefined },
+    { domain, token: token || undefined, projectId: projectId || undefined },
     { skip: !domain }
   );
 
@@ -312,6 +306,8 @@ const VpsCard = memo(({ vm, pendingAction, onPower, onMetrics }) => {
 VpsCard.displayName = "VpsCard";
 
 const Hostinger = () => {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
   const [selectedSite, setSelectedSite] = useState(null);
   const [search, setSearch] = useState("");
@@ -319,16 +315,51 @@ const Hostinger = () => {
   const [subFilter, setSubFilter] = useState("all");
   const [modalMode, setModalMode] = useState(null);
   const [pendingVpsAction, setPendingVpsAction] = useState(null);
-  const activeToken = useMemo(() => getActiveHostingerToken(), []);
 
-  const { data: overviewRes, isLoading, isFetching, error, refetch } = useGetHostingerOverviewQuery({
-    token: activeToken || undefined,
-  });
+  const cameFromProjects = Boolean(location.state?.fromProjects);
+  const targetProjectId = String(location.state?.projectId || "").trim();
+  const stateProject = location.state?.project || null;
+
+  const { data: projectsRes, isLoading: isProjectsLoading, isFetching: isProjectsFetching } = useGetProjectsQuery(
+    { type: "hostinger", isActive: true, isDeleted: false, limit: 50 },
+    { skip: !cameFromProjects || !targetProjectId, refetchOnMountOrArgChange: true },
+  );
+  const hostingerProjects = useMemo(() => {
+    const raw = projectsRes?.data?.projects ?? (Array.isArray(projectsRes?.data) ? projectsRes.data : []);
+    return Array.isArray(raw) ? raw : [];
+  }, [projectsRes]);
+
+  const activeProject = useMemo(() => {
+    if (!cameFromProjects || !targetProjectId) return null;
+    if (hostingerProjects.length) {
+      const matched = hostingerProjects.find((p) => p.id === targetProjectId || p._id === targetProjectId);
+      if (matched) return matched;
+    }
+    if (isProjectsLoading || isProjectsFetching) {
+      if (stateProject && (stateProject.id === targetProjectId || stateProject._id === targetProjectId)) {
+        return stateProject;
+      }
+    }
+    return null;
+  }, [cameFromProjects, targetProjectId, hostingerProjects, isProjectsLoading, isProjectsFetching, stateProject]);
+
+  const activeProjectId = activeProject?.id || activeProject?._id || "";
+  const activeToken = useMemo(() => (activeProject ? readSpecToken(activeProject) : ""), [activeProject]);
+  const canLoadHostinger = Boolean(cameFromProjects && activeProjectId && activeToken);
+
+  const { data: overviewRes, isLoading: isOverviewLoading, isFetching, error, refetch } = useGetHostingerOverviewQuery(
+    {
+      token: activeToken || undefined,
+      projectId: activeProjectId || undefined,
+    },
+    { skip: !canLoadHostinger },
+  );
+  const isLoading = (cameFromProjects && isProjectsLoading) || isOverviewLoading;
   const [fetchDnsZone, dnsState] = useLazyGetHostingerDnsZoneQuery();
   const [fetchVpsMetrics, metricsState] = useLazyGetHostingerVpsMetricsQuery();
   const [controlVps] = useControlHostingerVpsMutation();
 
-  const overview = useMemo(() => overviewRes?.data || {}, [overviewRes]);
+  const overview = useMemo(() => (canLoadHostinger ? overviewRes?.data || {} : {}), [canLoadHostinger, overviewRes]);
   const summary = useMemo(() => overview.summary || {}, [overview.summary]);
   const websites = useMemo(() => (Array.isArray(overview.websites) ? overview.websites : []), [overview.websites]);
   const domains = useMemo(() => (Array.isArray(overview.domains) ? overview.domains : []), [overview.domains]);
@@ -373,19 +404,19 @@ const Hostinger = () => {
   const handleCloseAnalytics = useCallback(() => setSelectedSite(null), []);
   const handleTabChange = useCallback((tab) => { setSelectedSite(null); setActiveTab(tab); setPage(1); }, []);
   const handleSearchChange = useCallback((val) => { setSearch(typeof val === "string" ? val : val?.target?.value ?? ""); setPage(1); }, []);
-  const handleInspectDns = useCallback((domain) => { if (!domain) return; setModalMode({ type: "dns", target: domain }); fetchDnsZone({ domain, token: activeToken || undefined }); }, [fetchDnsZone, activeToken]);
-  const handleInspectVpsMetrics = useCallback((vm) => { setModalMode({ type: "vps", target: vm }); fetchVpsMetrics({ id: vm.id, token: activeToken || undefined }); }, [fetchVpsMetrics, activeToken]);
+  const handleInspectDns = useCallback((domain) => { if (!domain) return; setModalMode({ type: "dns", target: domain }); fetchDnsZone({ domain, token: activeToken || undefined, projectId: activeProjectId || undefined }); }, [fetchDnsZone, activeToken, activeProjectId]);
+  const handleInspectVpsMetrics = useCallback((vm) => { setModalMode({ type: "vps", target: vm }); fetchVpsMetrics({ id: vm.id, token: activeToken || undefined, projectId: activeProjectId || undefined }); }, [fetchVpsMetrics, activeToken, activeProjectId]);
   const handleVpsPower = useCallback(async (vm, action) => {
     setPendingVpsAction(`${vm.id}:${action}`);
     try {
-      await controlVps({ id: vm.id, action, token: activeToken || undefined }).unwrap();
+      await controlVps({ id: vm.id, action, token: activeToken || undefined, projectId: activeProjectId || undefined }).unwrap();
       showToast(`VPS ${vm.name || vm.id}: ${action} triggered`, "success");
     } catch (err) {
       showToast(err?.data?.message || `Failed to ${action} VPS`, "error");
     } finally {
       setPendingVpsAction(null);
     }
-  }, [controlVps, activeToken]);
+  }, [controlVps, activeToken, activeProjectId]);
   const handleClearFilters = useCallback(() => { setSearch(""); setSubFilter("all"); setPage(1); }, []);
   const closeModal = useCallback(() => setModalMode(null), []);
 
@@ -450,17 +481,18 @@ const Hostinger = () => {
   );
 
   const apiError = error?.data?.message || (typeof error?.data === "string" ? error.data : "");
-  const activeTable = !selectedSite ? viewData.tables[activeTab] : null;
+  const activeTable = canLoadHostinger && !selectedSite ? viewData.tables[activeTab] : null;
   const onWebsiteCardClick = useCallback((item) => handleOpenAnalytics(item.domain), [handleOpenAnalytics]);
 
   const quickAction = useMemo(
-    () => (
-      <div className="flex items-center gap-10">
-        <Badge variant="status" theme={apiError ? "danger" : overview.configured ? "success" : "warning"} text={apiError ? "Error" : overview.configured ? "Connected" : "Checking"} />
-        <Button version="v2" variant="outline" border="primary" color="primary" icon={isFetching ? "Loading" : "Refresh"} text={isFetching ? "Syncing..." : "Refresh"} onClick={handleRefresh} disabled={isFetching} />
-      </div>
-    ),
-    [apiError, overview.configured, isFetching, handleRefresh]
+    () =>
+      canLoadHostinger ? (
+        <div className="flex flex-wrap items-center gap-10">
+          <Badge variant="status" theme={apiError ? "danger" : overview.configured ? "success" : "warning"} text={apiError ? "Error" : overview.configured ? "Connected" : "Checking"} />
+          <Button version="v2" variant="outline" border="primary" color="primary" icon={isFetching ? "Loading" : "Refresh"} text={isFetching ? "Syncing..." : "Refresh"} onClick={handleRefresh} disabled={isFetching} />
+        </div>
+      ) : null,
+    [canLoadHostinger, apiError, overview.configured, isFetching, handleRefresh]
   );
 
   const customModal = useMemo(
@@ -525,75 +557,95 @@ const Hostinger = () => {
       customModal={customModal}
     >
       <div className="flex flex-column gap-12">
-        {apiError && (
-          <Card className="flex items-center justify-between gap-12" style={{ borderLeft: "4px solid var(--danger)" }}>
-            <div>
-              <p className="small-text font-600 text-danger">Hostinger Connection Issue</p>
-              <p className="mini-text text-gray mt-2">{apiError}</p>
-            </div>
-            <Button version="v2" variant="outline" bg="danger" text="Retry" onClick={handleRefresh} />
+        {!canLoadHostinger && !isLoading ? (
+          <Card className="p-20 text-center">
+            <h3 className="mid-text font-600 text-dark">No Hostinger Project Selected</h3>
+            <p className="small-text text-gray mt-4">
+              Select a Hostinger workspace card from Projects to view websites, domains, VPS nodes, and subscriptions.
+            </p>
+            <Button
+              version="v2"
+              bg="primary"
+              color="white"
+              icon="Builder"
+              text="Go to Projects"
+              onClick={() => navigate("/projects")}
+              className="mt-12"
+            />
           </Card>
-        )}
-
-        {selectedSite ? (
-          <SiteTelemetryView domain={selectedSite} token={activeToken} websites={websites} onSelectDomain={handleOpenAnalytics} onBack={handleCloseAnalytics} />
         ) : (
           <>
-            {activeTab === "overview" && (isLoading ? (
-              <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">{[1, 2, 3].map((n) => <Card key={n}><Skeleton height="120px" /></Card>)}</div>
+            {apiError && (
+              <Card className="flex items-center justify-between gap-12" style={{ borderLeft: "4px solid var(--danger)" }}>
+                <div>
+                  <p className="small-text font-600 text-danger">Hostinger Connection Issue</p>
+                  <p className="mini-text text-gray mt-2">{apiError}</p>
+                </div>
+                <Button version="v2" variant="outline" bg="danger" text="Retry" onClick={handleRefresh} />
+              </Card>
+            )}
+
+            {selectedSite ? (
+              <SiteTelemetryView domain={selectedSite} token={activeToken} projectId={activeProjectId} websites={websites} onSelectDomain={handleOpenAnalytics} onBack={handleCloseAnalytics} />
             ) : (
-              <div className="flex flex-column gap-12">
-                {Object.keys(sectionErrors).length > 0 && (
-                  <Card className="p-12 flex flex-wrap gap-12">
-                    {Object.entries(sectionErrors).map(([sec, msg]) => <span key={sec} className="mini-text text-warning"><strong className="capitalize">{sec}:</strong> {msg}</span>)}
+              <>
+                {activeTab === "overview" && (isLoading ? (
+                  <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">{[1, 2, 3].map((n) => <Card key={n}><Skeleton height="120px" /></Card>)}</div>
+                ) : (
+                  <div className="flex flex-column gap-12">
+                    {Object.keys(sectionErrors).length > 0 && (
+                      <Card className="p-12 flex flex-wrap gap-12">
+                        {Object.entries(sectionErrors).map(([sec, msg]) => <span key={sec} className="mini-text text-warning"><strong className="capitalize">{sec}:</strong> {msg}</span>)}
+                      </Card>
+                    )}
+
+                    <div className="grid-cols-3 md-grid-cols-3 sm-grid-cols-1 gap-12">
+                      {viewData.summary.map((s) => (
+                        <Card key={s.label} className="flex items-center justify-between gap-12 cursor-pointer" onClick={() => handleTabChange(s.tab)}>
+                          <div>
+                            <p className="mini-text text-gray">{s.label}</p>
+                            <h3 className="title-text font-700 text-dark mt-2">{s.val}</h3>
+                            <p className={`mini-text font-500 mt-2 ${s.cls}`}>{s.note}</p>
+                          </div>
+                          <div className={`icon-lg rounded-10 ${s.tile}`}><Icon name={s.icon} width="18" height="18" /></div>
+                        </Card>
+                      ))}
+                    </div>
+
+                    <div className="grid-cols-12 md-grid-cols-1 sm-grid-cols-1 gap-12 items-start">
+                      <div className="md-col-span-full sm-col-span-full" style={{ gridColumn: "span 7 / span 7" }}>
+                        <EntityListCard
+                          title="Websites"
+                          subtitle="Click any website to inspect live SSL, CDN, Cache, resource limits, and public_html files"
+                          action={<Button version="v0" variant="outline" bg="primary" text="View all" onClick={() => handleTabChange("websites")} />}
+                          items={viewData.sideWebsites}
+                          emptyText="No websites found."
+                          onItemClick={onWebsiteCardClick}
+                        />
+                      </div>
+                      <div className="md-col-span-full sm-col-span-full" style={{ gridColumn: "span 5 / span 5" }}>
+                        <EntityListCard
+                          title="Subscriptions"
+                          subtitle="Billing plans & renewals"
+                          action={<StatSelect value={subFilter} onChange={setSubFilter} options={SUB_FILTERS} />}
+                          items={viewData.sideSubs}
+                          emptyText="No subscriptions found."
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+
+                {activeTab === "vps" && (
+                  <Card>
+                    {filteredVps.length === 0 ? <p className="small-text text-gray text-center py-20">{sectionErrors.virtualMachines || "No VPS instances found."}</p> : (
+                      <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
+                        {filteredVps.map((vm) => <VpsCard key={vm.id} vm={vm} pendingAction={pendingVpsAction} onPower={handleVpsPower} onMetrics={handleInspectVpsMetrics} />)}
+                      </div>
+                    )}
                   </Card>
                 )}
-
-                <div className="grid-cols-3 md-grid-cols-3 sm-grid-cols-1 gap-12">
-                  {viewData.summary.map((s) => (
-                    <Card key={s.label} className="flex items-center justify-between gap-12 cursor-pointer" onClick={() => handleTabChange(s.tab)}>
-                      <div>
-                        <p className="mini-text text-gray">{s.label}</p>
-                        <h3 className="title-text font-700 text-dark mt-2">{s.val}</h3>
-                        <p className={`mini-text font-500 mt-2 ${s.cls}`}>{s.note}</p>
-                      </div>
-                      <div className={`icon-lg rounded-10 ${s.tile}`}><Icon name={s.icon} width="18" height="18" /></div>
-                    </Card>
-                  ))}
-                </div>
-
-                <div className="grid-cols-12 md-grid-cols-1 sm-grid-cols-1 gap-12 items-start">
-                  <div className="md-col-span-full sm-col-span-full" style={{ gridColumn: "span 7 / span 7" }}>
-                    <EntityListCard
-                      title="Websites"
-                      subtitle="Click any website to inspect live SSL, CDN, Cache, resource limits, and public_html files"
-                      action={<Button version="v0" variant="outline" bg="primary" text="View all" onClick={() => handleTabChange("websites")} />}
-                      items={viewData.sideWebsites}
-                      emptyText="No websites found."
-                      onItemClick={onWebsiteCardClick}
-                    />
-                  </div>
-                  <div className="md-col-span-full sm-col-span-full" style={{ gridColumn: "span 5 / span 5" }}>
-                    <EntityListCard
-                      title="Subscriptions"
-                      subtitle="Billing plans & renewals"
-                      action={<StatSelect value={subFilter} onChange={setSubFilter} options={SUB_FILTERS} />}
-                      items={viewData.sideSubs}
-                      emptyText="No subscriptions found."
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-
-            {activeTab === "vps" && (
-              <Card>
-                {filteredVps.length === 0 ? <p className="small-text text-gray text-center py-20">{sectionErrors.virtualMachines || "No VPS instances found."}</p> : (
-                  <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
-                    {filteredVps.map((vm) => <VpsCard key={vm.id} vm={vm} pendingAction={pendingVpsAction} onPower={handleVpsPower} onMetrics={handleInspectVpsMetrics} />)}
-                  </div>
-                )}
-              </Card>
+              </>
             )}
           </>
         )}

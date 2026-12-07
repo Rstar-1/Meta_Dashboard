@@ -13,7 +13,8 @@ const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
 const Profile = React.lazy(() => import("../pages/auth/Profile"));
 const Role = React.lazy(() => import("../pages/settings/Role"));
 const User = React.lazy(() => import("../pages/settings/User"));
-const Hostinger = React.lazy(() => import("../pages/builder/Hostinger"));
+const Hostinger = React.lazy(() => import("../pages/builder/hostinger/Hostinger"));
+const Github = React.lazy(() => import("../pages/builder/github/Github"));
 
 const AppRoutes = () => {
   const [loaderDone, setLoaderDone] = React.useState(false);
@@ -37,6 +38,7 @@ const AppRoutes = () => {
             <Route path="arc" element={<Architecture />} />
             <Route path="projects" element={<Projects />} />
             <Route path="hostinger" element={<Hostinger />} />
+            <Route path="github" element={<Github />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings/profile" element={<Profile />} />
             <Route path="users" element={<User />} />

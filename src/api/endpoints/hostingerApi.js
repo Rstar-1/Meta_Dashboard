@@ -2,56 +2,96 @@ import { apiSlice } from "../apiSlice.js";
 import axiosInstance from "../server/axiosInstance.js";
 import { handleRequest } from "../server/apiHandler.js";
 
+const buildHostingerHeaders = (token, projectId) => {
+  const headers = {};
+  const cleanToken = String(token || "").replace(/^HOSTINGER_TOKEN=/i, "").trim();
+  const cleanProject = String(projectId || "").trim();
+  if (cleanToken) headers["x-hostinger-token"] = cleanToken;
+  if (cleanProject) headers["x-project-id"] = cleanProject;
+  return Object.keys(headers).length ? headers : undefined;
+};
+
 /**
  * RTK Query Endpoints for Hostinger Cloud & Hosting Management
  */
 export const hostingerApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getHostingerOverview: builder.query({
-      query: (params = {}) => ({ url: "/api/hostinger/overview", method: "GET", params }),
+      query: ({ token, projectId, ...params } = {}) => ({
+        url: "/api/hostinger/overview",
+        method: "GET",
+        params,
+        headers: buildHostingerHeaders(token, projectId),
+      }),
       providesTags: [{ type: "Hostinger", id: "OVERVIEW" }],
     }),
     getHostingerDomains: builder.query({
-      query: () => ({ url: "/api/hostinger/domains", method: "GET" }),
+      query: ({ token, projectId } = {}) => ({
+        url: "/api/hostinger/domains",
+        method: "GET",
+        headers: buildHostingerHeaders(token, projectId),
+      }),
       providesTags: [{ type: "Hostinger", id: "DOMAINS" }],
     }),
     getHostingerDnsZone: builder.query({
-      query: (domain) => ({
-        url: `/api/hostinger/domains/${encodeURIComponent(domain)}/dns`,
-        method: "GET",
-      }),
+      query: (arg) => {
+        const domain = typeof arg === "string" ? arg : arg?.domain;
+        const token = typeof arg === "object" ? arg?.token : undefined;
+        const projectId = typeof arg === "object" ? arg?.projectId : undefined;
+        return {
+          url: `/api/hostinger/domains/${encodeURIComponent(domain)}/dns`,
+          method: "GET",
+          headers: buildHostingerHeaders(token, projectId),
+        };
+      },
     }),
     getHostingerWebsites: builder.query({
-      query: (params = {}) => ({ url: "/api/hostinger/websites", method: "GET", params }),
+      query: ({ token, projectId, ...params } = {}) => ({
+        url: "/api/hostinger/websites",
+        method: "GET",
+        params,
+        headers: buildHostingerHeaders(token, projectId),
+      }),
       providesTags: [{ type: "Hostinger", id: "WEBSITES" }],
     }),
     getHostingerWebsiteAnalytics: builder.query({
-      query: ({ domain, range = "7d" }) => ({
+      query: ({ domain, range = "7d", token, projectId }) => ({
         url: `/api/hostinger/websites/${encodeURIComponent(domain)}/analytics`,
         method: "GET",
         params: { range },
+        headers: buildHostingerHeaders(token, projectId),
       }),
       providesTags: (_res, _err, { domain }) => [{ type: "Hostinger", id: `ANALYTICS_${domain}` }],
     }),
     getHostingerSubscriptions: builder.query({
-      query: () => ({ url: "/api/hostinger/subscriptions", method: "GET" }),
+      query: ({ token, projectId } = {}) => ({
+        url: "/api/hostinger/subscriptions",
+        method: "GET",
+        headers: buildHostingerHeaders(token, projectId),
+      }),
       providesTags: [{ type: "Hostinger", id: "SUBSCRIPTIONS" }],
     }),
     getHostingerVpsList: builder.query({
-      query: () => ({ url: "/api/hostinger/vps", method: "GET" }),
+      query: ({ token, projectId } = {}) => ({
+        url: "/api/hostinger/vps",
+        method: "GET",
+        headers: buildHostingerHeaders(token, projectId),
+      }),
       providesTags: [{ type: "Hostinger", id: "VPS" }],
     }),
     getHostingerVpsMetrics: builder.query({
-      query: ({ id, ...params }) => ({
+      query: ({ id, token, projectId, ...params }) => ({
         url: `/api/hostinger/vps/${encodeURIComponent(id)}/metrics`,
         method: "GET",
         params,
+        headers: buildHostingerHeaders(token, projectId),
       }),
     }),
     controlHostingerVps: builder.mutation({
-      query: ({ id, action }) => ({
+      query: ({ id, action, token, projectId }) => ({
         url: `/api/hostinger/vps/${encodeURIComponent(id)}/${action}`,
         method: "POST",
+        headers: buildHostingerHeaders(token, projectId),
       }),
       invalidatesTags: [
         { type: "Hostinger", id: "OVERVIEW" },
@@ -77,29 +117,54 @@ export const {
 } = hostingerApi;
 
 // Classic Axios API helpers
-export const getHostingerOverviewApi = () =>
-  handleRequest(() => axiosInstance.get("/api/hostinger/overview"));
-export const getHostingerDomainsApi = () =>
-  handleRequest(() => axiosInstance.get("/api/hostinger/domains"));
-export const getHostingerDnsZoneApi = (domain) =>
-  handleRequest(() => axiosInstance.get(`/api/hostinger/domains/${encodeURIComponent(domain)}/dns`));
-export const getHostingerWebsitesApi = (params = {}) =>
-  handleRequest(() => axiosInstance.get("/api/hostinger/websites", { params }));
-export const getHostingerWebsiteAnalyticsApi = (domain, params = {}) =>
+export const getHostingerOverviewApi = (token, projectId) =>
   handleRequest(() =>
-    axiosInstance.get(`/api/hostinger/websites/${encodeURIComponent(domain)}/analytics`, { params })
+    axiosInstance.get("/api/hostinger/overview", { headers: buildHostingerHeaders(token, projectId) })
   );
-export const getHostingerSubscriptionsApi = () =>
-  handleRequest(() => axiosInstance.get("/api/hostinger/subscriptions"));
-export const getHostingerVpsListApi = () =>
-  handleRequest(() => axiosInstance.get("/api/hostinger/vps"));
-export const getHostingerVpsMetricsApi = (id, params = {}) =>
+export const getHostingerDomainsApi = (token, projectId) =>
   handleRequest(() =>
-    axiosInstance.get(`/api/hostinger/vps/${encodeURIComponent(id)}/metrics`, { params })
+    axiosInstance.get("/api/hostinger/domains", { headers: buildHostingerHeaders(token, projectId) })
   );
-export const controlHostingerVpsApi = (id, action) =>
+export const getHostingerDnsZoneApi = (domain, token, projectId) =>
   handleRequest(() =>
-    axiosInstance.post(`/api/hostinger/vps/${encodeURIComponent(id)}/${action}`)
+    axiosInstance.get(`/api/hostinger/domains/${encodeURIComponent(domain)}/dns`, {
+      headers: buildHostingerHeaders(token, projectId),
+    })
+  );
+export const getHostingerWebsitesApi = (params = {}, token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.get("/api/hostinger/websites", {
+      params,
+      headers: buildHostingerHeaders(token, projectId),
+    })
+  );
+export const getHostingerWebsiteAnalyticsApi = (domain, params = {}, token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.get(`/api/hostinger/websites/${encodeURIComponent(domain)}/analytics`, {
+      params,
+      headers: buildHostingerHeaders(token, projectId),
+    })
+  );
+export const getHostingerSubscriptionsApi = (token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.get("/api/hostinger/subscriptions", { headers: buildHostingerHeaders(token, projectId) })
+  );
+export const getHostingerVpsListApi = (token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.get("/api/hostinger/vps", { headers: buildHostingerHeaders(token, projectId) })
+  );
+export const getHostingerVpsMetricsApi = (id, params = {}, token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.get(`/api/hostinger/vps/${encodeURIComponent(id)}/metrics`, {
+      params,
+      headers: buildHostingerHeaders(token, projectId),
+    })
+  );
+export const controlHostingerVpsApi = (id, action, token, projectId) =>
+  handleRequest(() =>
+    axiosInstance.post(`/api/hostinger/vps/${encodeURIComponent(id)}/${action}`, null, {
+      headers: buildHostingerHeaders(token, projectId),
+    })
   );
 
 export default {

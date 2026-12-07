@@ -24,9 +24,11 @@ const formatSpecValue = (name = "", token = "") => {
   return val.length > 10 ? `${val.slice(0, 4)}••••${val.slice(-4)}` : "••••";
 };
 
-const extractHostingerToken = (project) => {
+const getSpecValue = (project, pattern, fallbackPattern) => {
   const specs = Array.isArray(project?.specifications) ? project.specifications : [];
-  const match = specs.find((s) => /hostinger_token/i.test(s?.name || "")) || specs.find((s) => /token/i.test(s?.name || ""));
+  const match =
+    specs.find((s) => pattern.test(s?.name || "")) ||
+    (fallbackPattern ? specs.find((s) => fallbackPattern.test(s?.name || "")) : null);
   return cleanTokenValue(match?.name, match?.token || "");
 };
 
@@ -38,6 +40,17 @@ const syncHostingerStorage = (project, token) => {
       localStorage.setItem("hostinger_active_project_token", token);
       localStorage.setItem("hostinger_projects_v1", JSON.stringify([{ id, title: project.title, hostingerToken: token, token }]));
     }
+  } catch {
+    /* ignore storage errors */
+  }
+};
+
+const syncGithubStorage = (project, token, owner, repo) => {
+  try {
+    localStorage.setItem("github_active_project_id", project.id || project._id);
+    localStorage.setItem("github_active_project_token", token || "");
+    localStorage.setItem("github_active_project_owner", owner || "");
+    localStorage.setItem("github_active_project_repo", repo || "");
   } catch {
     /* ignore storage errors */
   }
@@ -78,13 +91,28 @@ const Projects = () => {
         return showToast("Restore project from trash before opening", "info");
       }
       if (item.type === "hostinger") {
-        const token = extractHostingerToken(item);
+        const token = getSpecValue(item, /hostinger_token/i, /token/i);
         if (!token) {
           showToast("Add HOSTINGER_TOKEN in specifications to connect", "info");
           return openEdit?.(item);
         }
         syncHostingerStorage(item, token);
-        return navigate("/hostinger");
+        return navigate("/hostinger", {
+          state: { fromProjects: true, projectId: item.id || item._id, project: item },
+        });
+      }
+      if (item.type === "github") {
+        const token = getSpecValue(item, /github_token/i, /token/i);
+        const owner = getSpecValue(item, /github_owner/i);
+        const repo = getSpecValue(item, /github_repo/i);
+        if (!token && !owner) {
+          showToast("Add GITHUB_TOKEN or GITHUB_OWNER in specifications to connect", "info");
+          return openEdit?.(item);
+        }
+        syncGithubStorage(item, token, owner, repo);
+        return navigate("/github", {
+          state: { fromProjects: true, projectId: item.id || item._id, project: item },
+        });
       }
       openEdit?.(item);
     },
