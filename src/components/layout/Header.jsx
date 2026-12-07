@@ -2,8 +2,9 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { DEFAULT_PAGE } from "../../utils/apiData";
-import { resolveImagePath, showToast, useCurrentUser } from "../../utils";
+import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
 import { useAuth } from "../../feature/authSlice";
+import { useGetUserProfileQuery } from "../../feature/userSlice";
 import Container from "../common/Container";
 import Button from "../common/Button";
 import Icon from "../common/Icon";
@@ -18,11 +19,49 @@ const INITIAL_NOTIFICATIONS = [
 const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user: authUser, logout } = useAuth();
+  const { user: authUser, isAuthenticated, logout } = useAuth();
   const { user: syncedUser } = useCurrentUser();
   const [failedSrc, setFailedSrc] = React.useState(null);
 
-  const activeUser = syncedUser || authUser;
+  const hasToken = Boolean(
+    isAuthenticated ||
+    (typeof window !== "undefined" && localStorage.getItem("token") && localStorage.getItem("token") !== "null"),
+  );
+  const { data: profileRes } = useGetUserProfileQuery(undefined, { skip: !hasToken });
+
+  const remoteProfile = React.useMemo(() => {
+    const raw = profileRes?.data !== undefined ? profileRes.data : profileRes;
+    const obj = raw?.user && typeof raw.user === "object" ? raw.user : raw;
+    return obj && typeof obj === "object" && (obj._id || obj.id || obj.email || obj.fullname) ? obj : null;
+  }, [profileRes]);
+
+  React.useEffect(() => {
+    if (!remoteProfile) return;
+    const rImg = remoteProfile.image || remoteProfile.avatar || remoteProfile.profileImage || "";
+    const curImg = syncedUser?.image || syncedUser?.avatar || syncedUser?.profileImage || "";
+    if (rImg && !curImg && !syncedUser?._avatarCleared) {
+      setCurrentUser({ image: rImg, avatar: rImg });
+    }
+  }, [remoteProfile, syncedUser]);
+
+  const activeUser = React.useMemo(() => {
+    if (!authUser && !syncedUser && !remoteProfile) return null;
+    const base = { ...(remoteProfile || {}), ...(authUser || {}), ...(syncedUser || {}) };
+    const cleared = Boolean(syncedUser?._avatarCleared && !syncedUser?.image);
+    const resolvedImg = cleared
+      ? ""
+      : syncedUser?.image ||
+        syncedUser?.avatar ||
+        syncedUser?.profileImage ||
+        authUser?.image ||
+        authUser?.avatar ||
+        authUser?.profileImage ||
+        remoteProfile?.image ||
+        remoteProfile?.avatar ||
+        remoteProfile?.profileImage ||
+        "";
+    return { ...base, image: resolvedImg };
+  }, [authUser, syncedUser, remoteProfile]);
 
   const activeProfile = React.useMemo(() => {
     const name = (activeUser?.fullname || activeUser?.name || "").trim();

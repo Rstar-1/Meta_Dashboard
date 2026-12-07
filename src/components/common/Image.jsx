@@ -20,6 +20,7 @@ export const Image = React.memo(({
     preload = "none",
     poster,
     onError,
+    crossOrigin,
     fetchPriority,
     fetchpriority,
     ...props
@@ -69,7 +70,7 @@ export const Image = React.memo(({
             height={height}
             className={className}
             referrerPolicy="no-referrer"
-            crossOrigin="anonymous"
+            crossOrigin={crossOrigin}
             fetchPriority={fetchPriority}
             style={{ aspectRatio: computedRatio, objectFit: computedRatio ? "cover" : undefined, ...style }}
             onError={handleError}

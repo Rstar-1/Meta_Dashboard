@@ -15,8 +15,8 @@ const User = () => {
     const curEmail = String(currentUser.email || "").toLowerCase().trim();
     if (!curIds.length && !curEmail) return users;
 
-    const hasCurImage = currentUser.image !== undefined || currentUser.avatar !== undefined;
-    const curImg = currentUser.image ?? currentUser.avatar ?? "";
+    const curImg = currentUser.image || currentUser.avatar || currentUser.profileImage || "";
+    const cleared = Boolean(currentUser._avatarCleared && !curImg);
 
     return users.map((u) => {
       const uIds = [u._id, u.id].filter(Boolean).map(String);
@@ -24,14 +24,15 @@ const User = () => {
       const isSameUser =
         uIds.some((id) => curIds.includes(id)) || (curEmail && uEmail === curEmail);
       if (!isSameUser) return u;
+      const mergedImg = cleared ? "" : curImg || u.image || u.avatar || u.profileImage || "";
       return {
         ...u,
         fullname: currentUser.fullname || u.fullname,
         name: currentUser.fullname || currentUser.name || u.name,
         email: currentUser.email || u.email,
         mobile: currentUser.mobile || u.mobile,
-        image: hasCurImage ? curImg : u.image || u.avatar || "",
-        avatar: hasCurImage ? curImg : u.avatar || u.image || "",
+        image: mergedImg,
+        avatar: mergedImg,
       };
     });
   }, [users, currentUser]);

@@ -38,12 +38,35 @@ export const getNestedValue = (obj, path, fallback = undefined) => {
   return fallback;
 };
 
-export const fileToBase64 = (file) =>
+export const fileToBase64 = (file, maxSize = 512, quality = 0.82) =>
   new Promise((resolve, reject) => {
     if (!file || typeof file === "string") return resolve(file || "");
     const reader = new FileReader();
     reader.readAsDataURL(file);
-    reader.onload = () => resolve(reader.result);
+    reader.onload = () => {
+      const raw = reader.result;
+      if (!file.type?.startsWith("image/") || /svg|gif/i.test(file.type) || typeof document === "undefined") {
+        return resolve(raw);
+      }
+      const img = new window.Image();
+      img.onload = () => {
+        const { width, height } = img;
+        if (!width || !height || (width <= maxSize && height <= maxSize && raw.length < 180000)) {
+          return resolve(raw);
+        }
+        const scale = Math.min(1, maxSize / Math.max(width, height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(width * scale);
+        canvas.height = Math.round(height * scale);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(raw);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL("image/jpeg", quality);
+        resolve(compressed.length < raw.length ? compressed : raw);
+      };
+      img.onerror = () => resolve(raw);
+      img.src = raw;
+    };
     reader.onerror = (error) => reject(error);
   });
 
@@ -741,7 +764,7 @@ export const setCurrentUser = (userData) => {
       payload = payload.user;
     }
     const next = { ...prev, ...payload };
-    localStorage.setItem("user", JSON.stringify(next));
+    try { localStorage.setItem("user", JSON.stringify(next)); } catch { /* ignore storage quota */ }
     window.dispatchEvent(new Event("auth-user-changed"));
   } catch { /* ignore */ }
 };
@@ -932,18 +955,28 @@ export const showToast = (message, type = "success") => {
 };
 
 export const resolveImagePath = (val) => {
-  const raw = typeof val === "string" ? val : getFirstValue(val, ["url", "src", "path", "secure_url", "preview"]);
+  const item = Array.isArray(val) ? val[0] : val;
+  const raw = typeof item === "string"
+    ? item
+    : getFirstValue(item, ["url", "src", "path", "secure_url", "preview", "image", "avatar", "profileImage"]);
   const trimmed = raw ? String(raw).trim() : "";
   if (!trimmed) return "";
   if (/^(?:https?:\/\/|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
-  if (/^\/?uploads\//i.test(trimmed)) {
-    const apiBase = (
-      (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
-      "http://localhost:5000"
-    ).replace(/\/+$/, "");
-    return `${apiBase}/${trimmed.replace(/^\/+/, "")}`;
+
+  const normalized = trimmed.replace(/\\/g, "/");
+  const apiBase = (
+    (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+    "http://localhost:5000"
+  ).replace(/\/+$/, "");
+
+  const uploadsIdx = normalized.toLowerCase().indexOf("uploads/");
+  if (uploadsIdx !== -1) {
+    return `${apiBase}/${normalized.slice(uploadsIdx)}`;
   }
-  return trimmed;
+  if (!normalized.includes("/") && /\.(?:png|jpe?g|webp|gif|avif|svg)$/i.test(normalized)) {
+    return `${apiBase}/uploads/${normalized}`;
+  }
+  return normalized;
 };
 
 export const formatDate = (dateInput, format = "human") => {

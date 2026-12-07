@@ -128,9 +128,26 @@ const EntityListCard = memo(({ title, subtitle, action, items, emptyText, onItem
 ));
 EntityListCard.displayName = "EntityListCard";
 
-const SiteTelemetryView = memo(({ domain, websites, onSelectDomain, onBack }) => {
+const getActiveHostingerToken = () => {
+  try {
+    const directToken = localStorage.getItem("hostinger_active_project_token");
+    if (directToken && directToken.trim()) return directToken.trim();
+    const rawList = localStorage.getItem("hostinger_projects_v1");
+    if (!rawList) return "";
+    const projects = JSON.parse(rawList);
+    if (!Array.isArray(projects) || projects.length === 0) return "";
+    const activeId = localStorage.getItem("hostinger_active_project_id");
+    const matched = activeId ? projects.find((p) => p?.id === activeId) : null;
+    const picked = matched || projects.find((p) => String(p?.hostingerToken || p?.token || "").trim());
+    return String(picked?.hostingerToken || picked?.token || "").trim();
+  } catch {
+    return "";
+  }
+};
+
+const SiteTelemetryView = memo(({ domain, token, websites, onSelectDomain, onBack }) => {
   const { data: telemetryRes, isLoading, isFetching, error, refetch } = useGetHostingerWebsiteAnalyticsQuery(
-    { domain },
+    { domain, token: token || undefined },
     { skip: !domain }
   );
 
@@ -302,8 +319,11 @@ const Hostinger = () => {
   const [subFilter, setSubFilter] = useState("all");
   const [modalMode, setModalMode] = useState(null);
   const [pendingVpsAction, setPendingVpsAction] = useState(null);
+  const activeToken = useMemo(() => getActiveHostingerToken(), []);
 
-  const { data: overviewRes, isLoading, isFetching, error, refetch } = useGetHostingerOverviewQuery();
+  const { data: overviewRes, isLoading, isFetching, error, refetch } = useGetHostingerOverviewQuery({
+    token: activeToken || undefined,
+  });
   const [fetchDnsZone, dnsState] = useLazyGetHostingerDnsZoneQuery();
   const [fetchVpsMetrics, metricsState] = useLazyGetHostingerVpsMetricsQuery();
   const [controlVps] = useControlHostingerVpsMutation();
@@ -353,19 +373,19 @@ const Hostinger = () => {
   const handleCloseAnalytics = useCallback(() => setSelectedSite(null), []);
   const handleTabChange = useCallback((tab) => { setSelectedSite(null); setActiveTab(tab); setPage(1); }, []);
   const handleSearchChange = useCallback((val) => { setSearch(typeof val === "string" ? val : val?.target?.value ?? ""); setPage(1); }, []);
-  const handleInspectDns = useCallback((domain) => { if (!domain) return; setModalMode({ type: "dns", target: domain }); fetchDnsZone(domain); }, [fetchDnsZone]);
-  const handleInspectVpsMetrics = useCallback((vm) => { setModalMode({ type: "vps", target: vm }); fetchVpsMetrics({ id: vm.id }); }, [fetchVpsMetrics]);
+  const handleInspectDns = useCallback((domain) => { if (!domain) return; setModalMode({ type: "dns", target: domain }); fetchDnsZone({ domain, token: activeToken || undefined }); }, [fetchDnsZone, activeToken]);
+  const handleInspectVpsMetrics = useCallback((vm) => { setModalMode({ type: "vps", target: vm }); fetchVpsMetrics({ id: vm.id, token: activeToken || undefined }); }, [fetchVpsMetrics, activeToken]);
   const handleVpsPower = useCallback(async (vm, action) => {
     setPendingVpsAction(`${vm.id}:${action}`);
     try {
-      await controlVps({ id: vm.id, action }).unwrap();
+      await controlVps({ id: vm.id, action, token: activeToken || undefined }).unwrap();
       showToast(`VPS ${vm.name || vm.id}: ${action} triggered`, "success");
     } catch (err) {
       showToast(err?.data?.message || `Failed to ${action} VPS`, "error");
     } finally {
       setPendingVpsAction(null);
     }
-  }, [controlVps]);
+  }, [controlVps, activeToken]);
   const handleClearFilters = useCallback(() => { setSearch(""); setSubFilter("all"); setPage(1); }, []);
   const closeModal = useCallback(() => setModalMode(null), []);
 
@@ -516,7 +536,7 @@ const Hostinger = () => {
         )}
 
         {selectedSite ? (
-          <SiteTelemetryView domain={selectedSite} websites={websites} onSelectDomain={handleOpenAnalytics} onBack={handleCloseAnalytics} />
+          <SiteTelemetryView domain={selectedSite} token={activeToken} websites={websites} onSelectDomain={handleOpenAnalytics} onBack={handleCloseAnalytics} />
         ) : (
           <>
             {activeTab === "overview" && (isLoading ? (

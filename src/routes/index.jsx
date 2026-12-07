@@ -6,6 +6,7 @@ import Loader from "../components/common/generic/Loader";
 const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
 const Components = React.lazy(() => import("../pages/management/Components"));
 const Architecture = React.lazy(() => import("../pages/architecture/Architecture"));
+const Projects = React.lazy(() => import("../pages/overview/projects/Projects"));
 const Login = React.lazy(() => import("../pages/auth/Login"));
 const Register = React.lazy(() => import("../pages/auth/Register"));
 const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
@@ -34,6 +35,7 @@ const AppRoutes = () => {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="components" element={<Components />} />
             <Route path="arc" element={<Architecture />} />
+            <Route path="projects" element={<Projects />} />
             <Route path="hostinger" element={<Hostinger />} />
             <Route path="profile" element={<Profile />} />
             <Route path="settings/profile" element={<Profile />} />

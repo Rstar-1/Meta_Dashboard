@@ -191,6 +191,7 @@ export const apiSlice = createApi({
     "Order",
     "SEO",
     "Hostinger",
+    "Project",
   ],
   endpoints: () => ({}),
 });

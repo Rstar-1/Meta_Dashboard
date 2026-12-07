@@ -391,6 +391,12 @@ export const TABS = {
     { name: "All Users", value: "all", params: { isDeleted: false } },
     { name: "Trash", value: "trash", params: { isDeleted: true } },
   ],
+  projects: [
+    { name: "GitHub", value: "github", icon: "GitHub", params: { isDeleted: false } },
+    { name: "Hostinger", value: "hostinger", icon: "Rocket", params: { isDeleted: false } },
+    { name: "Social Media", value: "socialmedia", icon: "Paperclip", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", icon: "Trash", params: { isDeleted: true } },
+  ],
 };
 
 const commonTableColumns = [

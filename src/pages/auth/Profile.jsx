@@ -23,11 +23,12 @@ import {
     showToast,
 } from "../../utils";
 import { useRoles } from "../../feature/roleSlice";
-import { useUsers, setUsersDirectly } from "../../feature/userSlice";
+import { useUsers, setUsersDirectly, userApi } from "../../feature/userSlice";
 import { setAuthUser } from "../../feature/authSlice";
 
 const unwrapUserPayload = (res) => {
-    const data = res?.data !== undefined ? res.data : res;
+    let data = res?.data !== undefined ? res.data : res;
+    if (data?.data && typeof data.data === "object" && !Array.isArray(data.data)) data = data.data;
     if (data?.user && typeof data.user === "object") return data.user;
     return data;
 };
@@ -236,7 +237,6 @@ const AccountSection = React.memo(
                             alt={profile.fullname || "User Profile"}
                             className="w-full h-full object-cover bg-forth border-ec"
                             referrerPolicy="no-referrer"
-                            crossOrigin="anonymous"
                         />
                         <Button
                             icon='Upload'
@@ -1040,31 +1040,8 @@ const Profile = () => {
         return score;
     }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage]);
 
-    // Handle Photo Upload
-    const handlePhotoUpload = useCallback(async (e) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            try {
-                const base64 = await fileToBase64(file);
-                setPreviewImage(base64);
-                setProfile((prev) => ({ ...prev, image: base64 }));
-                showToast("Profile image selected. Click Update Account to save.", "info");
-            } catch {
-                showToast("Failed to process image file", "danger");
-            }
-        }
-    }, []);
-
-    // Handle Photo Delete
-    const handleDeletePhoto = useCallback(() => {
-        setPreviewImage("");
-        setProfile((prev) => ({ ...prev, image: "" }));
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        showToast("Profile image removed. Click Update Account to save.", "info");
-    }, []);
-
     const saveProfilePatch = useCallback(
-        async (patch, successMessage, failMessage) => {
+        async (patch, successMessage, failMessage, rawFile = null) => {
             setSaving(true);
             try {
                 const payload = {
@@ -1080,15 +1057,42 @@ const Profile = () => {
                     ...patch,
                 };
 
+                const buildFormData = (fileObj) => {
+                    const fd = new FormData();
+                    Object.entries(payload).forEach(([k, v]) => {
+                        if (k === "image" && fileObj) {
+                            fd.append("image", fileObj);
+                        } else if (Array.isArray(v) || (v && typeof v === "object")) {
+                            fd.append(k, JSON.stringify(v));
+                        } else if (v !== undefined) {
+                            fd.append(k, String(v));
+                        }
+                    });
+                    return fd;
+                };
+
                 let updated = null;
                 try {
                     const res = await updateProfileApi(payload);
                     updated = unwrapUserPayload(res);
                 } catch {
-                    const targetId = profile._id || profile.id;
-                    if (targetId) {
-                        const res = await updateUserApi(targetId, payload);
-                        updated = unwrapUserPayload(res);
+                    if (rawFile) {
+                        try {
+                            const fdRes = await updateProfileApi(buildFormData(rawFile));
+                            updated = unwrapUserPayload(fdRes);
+                        } catch {
+                            const targetId = profile._id || profile.id;
+                            if (targetId) {
+                                const res = await updateUserApi(targetId, payload);
+                                updated = unwrapUserPayload(res);
+                            }
+                        }
+                    } else {
+                        const targetId = profile._id || profile.id;
+                        if (targetId) {
+                            const res = await updateUserApi(targetId, payload);
+                            updated = unwrapUserPayload(res);
+                        }
                     }
                 }
 
@@ -1096,18 +1100,45 @@ const Profile = () => {
                     updated && typeof updated === "object" && (updated._id || updated.id || updated.email || updated.fullname)
                         ? updated
                         : null;
-                const merged = normalizeUserData({ ...profile, ...payload, ...(validUpdated || {}) });
+                const isClearingImg = patch?.image === "";
+                const resolvedImg = isClearingImg
+                    ? ""
+                    : validUpdated?.image || validUpdated?.avatar || payload.image || "";
+                const normalized = normalizeUserData({
+                    ...profile,
+                    ...payload,
+                    ...(validUpdated || {}),
+                    image: resolvedImg,
+                });
+                const merged = normalized
+                    ? {
+                        ...normalized,
+                        image: resolvedImg,
+                        avatar: resolvedImg,
+                        _avatarCleared: isClearingImg,
+                        rolename: normalized.roleName || profile.roleName || "Admin",
+                        role: String(normalized.roleName || profile.roleName || "Admin").toLowerCase(),
+                    }
+                    : null;
+
                 if (merged) {
                     setProfile(merged);
+                    setPreviewImage(isClearingImg ? "" : resolvedImg);
                     setCurrentUser(merged);
                     dispatch?.(setAuthUser(merged));
+                    dispatch?.(userApi.util.invalidateTags(["User", "Auth"]));
                     if (Array.isArray(users) && users.length > 0) {
-                        const mId = String(merged._id || merged.id || "");
+                        const mIds = [merged._id, merged.id].filter(Boolean).map(String);
+                        const mEmail = String(merged.email || "").toLowerCase().trim();
                         dispatch?.(
                             setUsersDirectly(
-                                users.map((u) =>
-                                    String(u._id || u.id || "") === mId ? { ...u, ...merged } : u
-                                )
+                                users.map((u) => {
+                                    const uIds = [u._id, u.id].filter(Boolean).map(String);
+                                    const uEmail = String(u.email || "").toLowerCase().trim();
+                                    const isSame =
+                                        uIds.some((id) => mIds.includes(id)) || (mEmail && uEmail === mEmail);
+                                    return isSame ? { ...u, ...merged, image: resolvedImg, avatar: resolvedImg } : u;
+                                })
                             )
                         );
                     }
@@ -1121,6 +1152,31 @@ const Profile = () => {
         },
         [profile, previewImage, normalizeUserData, dispatch, users]
     );
+
+    // Handle Photo Upload (auto-save and sync across Header & User directory)
+    const handlePhotoUpload = useCallback(
+        async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const base64 = await fileToBase64(file);
+                setPreviewImage(base64);
+                setProfile((prev) => ({ ...prev, image: base64 }));
+                await saveProfilePatch({ image: base64 }, "Profile photo updated!", "Failed to save profile photo", file);
+            } catch {
+                showToast("Failed to process image file", "danger");
+            }
+        },
+        [saveProfilePatch]
+    );
+
+    // Handle Photo Delete
+    const handleDeletePhoto = useCallback(async () => {
+        setPreviewImage("");
+        setProfile((prev) => ({ ...prev, image: "" }));
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        await saveProfilePatch({ image: "" }, "Profile photo removed!", "Failed to remove profile photo");
+    }, [saveProfilePatch]);
 
     // Update Account Information
     const handleUpdateAccount = useCallback(
