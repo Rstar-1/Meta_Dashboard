@@ -32,6 +32,21 @@ export const authApi = apiSlice.injectEndpoints({
     resetPassword: builder.mutation({
       query: (data) => ({ url: "/api/auth/reset-password", method: "POST", data }),
     }),
+    getOAuthUrl: builder.query({
+      query: ({ provider, redirectUri } = {}) => ({
+        url: `/api/auth/oauth/${encodeURIComponent(provider)}/url`,
+        method: "GET",
+        params: redirectUri ? { redirectUri } : undefined,
+      }),
+    }),
+    oauthCallback: builder.mutation({
+      query: ({ provider, ...data }) => ({
+        url: `/api/auth/oauth/${encodeURIComponent(provider)}/callback`,
+        method: "POST",
+        data,
+      }),
+      invalidatesTags: ["Auth", "User"],
+    }),
   }),
   overrideExisting: false,
 });
@@ -44,6 +59,8 @@ export const {
   useForgotPasswordMutation,
   useVerifyForgotOtpMutation,
   useResetPasswordMutation,
+  useLazyGetOAuthUrlQuery,
+  useOauthCallbackMutation,
 } = authApi;
 
 // Classic Axios API
@@ -71,6 +88,12 @@ export const verifyForgotOtpApi = (data) =>
 export const resetPasswordApi = (data) =>
   handleRequest(() => axiosInstance.post("/api/auth/reset-password", data));
 
+export const getOAuthUrlApi = (provider, params) =>
+  handleRequest(() => axiosInstance.get(`/api/auth/oauth/${encodeURIComponent(provider)}/url`, { params }));
+
+export const oauthCallbackApi = (provider, data) =>
+  handleRequest(() => axiosInstance.post(`/api/auth/oauth/${encodeURIComponent(provider)}/callback`, data));
+
 export default {
   register: registerApi,
   verifyOtp: verifyOtpApi,
@@ -79,5 +102,7 @@ export default {
   forgotPassword: forgotPasswordApi,
   verifyForgotOtp: verifyForgotOtpApi,
   resetPassword: resetPasswordApi,
+  getOAuthUrl: getOAuthUrlApi,
+  oauthCallback: oauthCallbackApi,
   authApi,
 };

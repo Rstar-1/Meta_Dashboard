@@ -9,7 +9,7 @@ import Icon from "../../common/Icon";
 import Table from "../../common/Table";
 import Modal from "../../common/Modal";
 import Skeleton from "../../common/Skeleton";
-import Fields from "../../forms/Fields";
+import FilterForm from "../../forms/sections/FilterForm";
 import FormBuilder from "../../forms/FormBuilder";
 import {
   STATUS_OPTIONS,
@@ -49,19 +49,19 @@ const GENERIC_PALETTE = [
 const ROLE_CONFIG_LIST = Array.isArray(ROLE_ACCESS_CONFIG)
   ? ROLE_ACCESS_CONFIG
   : Object.entries(ROLE_ACCESS_CONFIG || {}).map(([page, permissions]) => ({
-      page,
-      label: page,
-      permissions: Array.isArray(permissions) ? permissions : [],
-    }));
+    page,
+    label: page,
+    permissions: Array.isArray(permissions) ? permissions : [],
+  }));
 
 const getPublishedStatusField = (editingItem, userRole) =>
   isAdminOrDevAdmin(userRole)
     ? {
-        name: "isActive",
-        label: "Published Status",
-        type: "switch",
-        defaultValue: editingItem?.isActive !== undefined ? Boolean(editingItem.isActive) : true,
-      }
+      name: "isActive",
+      label: "Published Status",
+      type: "switch",
+      defaultValue: editingItem?.isActive !== undefined ? Boolean(editingItem.isActive) : true,
+    }
     : null;
 
 const sanitizeIsActive = (formData = {}, { userRole, isEditing = false } = {}) => {
@@ -138,14 +138,14 @@ const buildUserFormFields = ({ editingUser, roleOptions = [], userRole } = {}) =
     },
     ...(!editingUser
       ? [
-          {
-            name: "password",
-            label: "Password",
-            type: "password",
-            placeholder: "Create password",
-            validation: { required: true, minLength: 6 },
-          },
-        ]
+        {
+          name: "password",
+          label: "Password",
+          type: "password",
+          placeholder: "Create password",
+          validation: { required: true, minLength: 6 },
+        },
+      ]
       : []),
     {
       name: "role",
@@ -209,8 +209,22 @@ const PROJECT_DEFAULT_SPECS = {
   ],
   hostinger: [{ name: "HOSTINGER_TOKEN", token: "" }],
   socialmedia: [
-    { name: "META_ACCESS_TOKEN", token: "" },
-    { name: "IG_ACCOUNT_ID", token: "" },
+    { name: "YOUTUBE_CLIENT_ID", token: "" },
+    { name: "YOUTUBE_CLIENT_SECRET", token: "" },
+    { name: "YOUTUBE_REDIRECT_URI", token: "http://localhost:5000/api/social/youtube/oauth/callback" },
+    { name: "YOUTUBE_ACCESS_TOKEN", token: "" },
+    { name: "YOUTUBE_REFRESH_TOKEN", token: "" },
+    { name: "YOUTUBE_CHANNEL_ID", token: "" },
+    { name: "YOUTUBE_API_KEY", token: "" },
+    { name: "META_APP_ID", token: "" },
+    { name: "META_APP_SECRET", token: "" },
+    { name: "META_REDIRECT_URI", token: "http://localhost:5000/api/social/facebook/oauth/callback" },
+    { name: "META_GRAPH_VERSION", token: "v22.0" },
+    { name: "FACEBOOK_PAGE_ID", token: "" },
+    { name: "FACEBOOK_PAGE_ACCESS_TOKEN", token: "" },
+    { name: "INSTAGRAM_BUSINESS_ACCOUNT_ID", token: "" },
+    { name: "INSTAGRAM_ACCESS_TOKEN", token: "" },
+    { name: "INSTAGRAM_REDIRECT_URI", token: "http://localhost:5000/api/social/instagram/oauth/callback" },
   ],
 };
 
@@ -220,16 +234,23 @@ const PROJECT_TYPE_OPTIONS = [
   { label: "Social Media", value: "socialmedia" },
 ];
 
-const buildProjectFormFields = ({ editingProject, activeTab = "github", userRole } = {}) => {
-  const defaultType = PROJECT_TYPE_OPTIONS.some((o) => o.value === editingProject?.type)
+const SOCIAL_SPEC_TABS = [
+  { value: "youtube", label: "YouTube", icon: "YouTube", prefix: "YOUTUBE_", match: (name) => /^YOUTUBE_/i.test(String(name || "")) },
+  { value: "facebook", label: "Facebook", icon: "FacebookCircle", prefix: "FACEBOOK_", match: (name) => /^(?:META_|FACEBOOK_)/i.test(String(name || "")) },
+  { value: "instagram", label: "Instagram", icon: "Instagram", prefix: "INSTAGRAM_", match: (name) => /^INSTAGRAM_/i.test(String(name || "")) },
+];
+
+const buildProjectFormFields = ({ editingProject, activeTab = "github", selectedType, specsOverride, userRole } = {}) => {
+  const fallbackType = PROJECT_TYPE_OPTIONS.some((o) => o.value === editingProject?.type)
     ? editingProject.type
     : PROJECT_TYPE_OPTIONS.some((o) => o.value === activeTab)
       ? activeTab
       : "github";
+  const resolvedType = PROJECT_TYPE_OPTIONS.some((o) => o.value === selectedType) ? selectedType : fallbackType;
   const specs =
     Array.isArray(editingProject?.specifications) && editingProject.specifications.length > 0
       ? editingProject.specifications
-      : PROJECT_DEFAULT_SPECS[defaultType].map((s) => ({ ...s }));
+      : (PROJECT_DEFAULT_SPECS[resolvedType] || []).map((s) => ({ ...s }));
   const statusField = getPublishedStatusField(editingProject, userRole);
 
   return [
@@ -246,7 +267,7 @@ const buildProjectFormFields = ({ editingProject, activeTab = "github", userRole
       label: "Workspace Type",
       type: "select",
       options: PROJECT_TYPE_OPTIONS,
-      defaultValue: defaultType,
+      defaultValue: fallbackType,
       validation: { required: true },
     },
     {
@@ -267,20 +288,13 @@ const buildProjectFormFields = ({ editingProject, activeTab = "github", userRole
       secondInputLabel: "Token / Value",
       secondInputPlaceholder: "Paste token or value...",
       addText: "Add Specification",
+      tabs: resolvedType === "socialmedia" ? SOCIAL_SPEC_TABS : undefined,
       defaultValue: specs,
+      ...(Array.isArray(specsOverride) ? { value: specsOverride } : {}),
     },
     ...(statusField ? [{ ...statusField, label: "Active Status" }] : []),
   ];
 };
-
-const FilterForm = React.memo(({ fields = [] }) => (
-  <div className="grid-cols-4 sm-grid-cols-1 gap-12">
-    {fields.map((field, idx) =>
-      field ? <Fields key={field.name || field.id || idx} type="select" {...field} /> : null,
-    )}
-  </div>
-));
-FilterForm.displayName = "FilterForm";
 
 const EntityCard = React.memo(
   ({
@@ -303,12 +317,11 @@ const EntityCard = React.memo(
     return (
       <div
         onClick={onClick ? handleOpen : undefined}
-        className={`bg-white border-ec px-16 py-14 relative rounded-5 d-shadow ${
-          onClick ? "cursor-pointer" : ""
-        }`}
+        className={`bg-white px-16 py-14 relative rounded-5 ${onClick ? "cursor-pointer" : ""
+          }`}
       >
         <div className="flex items-center justify-between gap-8 mb-6">
-          <code className="mini-text text-primary font-600">{item.id || "ITEM"}</code>
+          <p className="mini-text text-gray font-600">{item.id || "ITEM"}</p>
           <Badge
             size="sm"
             variant="status"
@@ -316,7 +329,7 @@ const EntityCard = React.memo(
           />
         </div>
 
-        <h3 className="mid-text font-600 text-dark line-clamp1">{item.title || item.name}</h3>
+        <h3 className="mid-text font-600 text-dark capitalize line-clamp1">{item.title || item.name}</h3>
         {(item.description || defaultDescription) && (
           <p className="mini-text text-gray mt-2 line-clamp2">
             {item.description || defaultDescription}
@@ -329,10 +342,10 @@ const EntityCard = React.memo(
           className="flex items-center justify-between gap-8 bordh py-4 mt-12"
           onClick={stopActions}
         >
-          <span className="mini-text text-gray">
+          <p className="mini-text font-400 text-gray">
             {item.createdAt ? formatDate(item.createdAt) : ""}
-          </span>
-          <div className="flex items-center">
+          </p>
+          <div className="flex items-center gap-4">
             {isTrash && onRestore && (
               <Button
                 version="none"
@@ -340,7 +353,7 @@ const EntityCard = React.memo(
                 color="primary"
                 icon="Refresh"
                 title="Restore from trash"
-                className="w-max"
+                className="w-max p-1"
                 disabled={disabled}
                 onClick={handleRestore}
               />
@@ -352,7 +365,7 @@ const EntityCard = React.memo(
                 color="gray"
                 icon="Edit"
                 title="Edit item"
-                className="w-max"
+                className="w-max p-1"
                 disabled={disabled}
                 onClick={handleEdit}
               />
@@ -364,7 +377,7 @@ const EntityCard = React.memo(
                 color="gray"
                 icon="Trash"
                 title={isTrash ? "Delete permanently" : "Move to trash"}
-                className="w-max"
+                className="w-max p-1"
                 disabled={disabled}
                 onClick={handleDelete}
               />
@@ -471,14 +484,13 @@ const CategoryItem = React.memo(({ cat, selectedItem, onClick, isCollapsed }) =>
   return (
     <div
       onClick={onClick}
-      className={`flex items-center rounded-5 cursor-pointer ${
-        isCollapsed ? "justify-center py-4" : "justify-between p-12"
-      } ${isActive ? "bg-forth text-dark font-600" : "text-gray font-500"}`}
+      className={`flex items-center rounded-5 cursor-pointer ${isCollapsed ? "justify-center py-5" : "justify-between px-10 py-8"
+        } ${isActive ? "bg-forth text-dark font-600" : "text-gray font-500"}`}
       title={isCollapsed ? cat.name : ""}
     >
       <div className="flex items-center gap-8">
         <div
-          className={`${isCollapsed ? "icon-lg" : "icon"} rounded-5`}
+          className={`${isCollapsed ? "icon-lg" : "icon-md"} rounded-5`}
           style={{ backgroundColor: cat.color || "var(--primary)" }}
         >
           {cat.icon ? (
@@ -660,6 +672,8 @@ const MainLayout = React.memo(
   ({
     sidebarTitle,
     sidebarItems = [],
+    selectedSidebarItem,
+    onSidebarItemClick,
     showSidebar,
 
     headerIcon,
@@ -712,6 +726,8 @@ const MainLayout = React.memo(
     onDelete,
     onBulkDelete,
     transformPayload,
+    formFields,
+    addBtnText,
 
     showModal = true,
     showAddButton = true,
@@ -739,9 +755,9 @@ const MainLayout = React.memo(
         .trim();
       return Boolean(
         isAdmin ||
-          isAdminOrDevAdmin(currentRole || currentUser) ||
-          roleStr.includes("admin") ||
-          isFullAccess(currentUser?.permissions || currentUser?.pages),
+        isAdminOrDevAdmin(currentRole || currentUser) ||
+        roleStr.includes("admin") ||
+        isFullAccess(currentUser?.permissions || currentUser?.pages),
       );
     }, [currentRole, currentUser, isAdmin]);
 
@@ -819,6 +835,8 @@ const MainLayout = React.memo(
     );
     const [roleSelectedPages, setRoleSelectedPages] = React.useState(null);
     const [roleSelectedPermissions, setRoleSelectedPermissions] = React.useState(null);
+    const [projectSelectedType, setProjectSelectedType] = React.useState(null);
+    const [projectSpecsOverride, setProjectSpecsOverride] = React.useState(null);
 
     const sanitizedTabs = React.useMemo(() => {
       if (!Array.isArray(tabs)) return [];
@@ -872,11 +890,23 @@ const MainLayout = React.memo(
 
     const handleModalFormChange = React.useCallback(
       (name, value) => {
-        if (entityName !== "Role") return;
-        if (name === "pages") handleRolePagesChange(value);
-        else if (name === "permissions") handleRolePermissionsChange(value);
+        if (entityName === "Role") {
+          if (name === "pages") handleRolePagesChange(value);
+          else if (name === "permissions") handleRolePermissionsChange(value);
+          return;
+        }
+        if (entityName === "Project") {
+          if (name === "type") {
+            setProjectSelectedType(value);
+            if (!internalEditingItem?.specifications?.length) {
+              setProjectSpecsOverride((PROJECT_DEFAULT_SPECS[value] || []).map((s) => ({ ...s })));
+            }
+          } else if (name === "specifications" && projectSpecsOverride !== null) {
+            setProjectSpecsOverride(Array.isArray(value) ? value : []);
+          }
+        }
       },
-      [entityName, handleRolePagesChange, handleRolePermissionsChange],
+      [entityName, handleRolePagesChange, handleRolePermissionsChange, internalEditingItem, projectSpecsOverride],
     );
 
     const userSidebarItems = React.useMemo(() => {
@@ -1007,6 +1037,8 @@ const MainLayout = React.memo(
             buildProjectFormFields({
               editingProject: ctx.editingItem,
               activeTab,
+              selectedType: projectSelectedType,
+              specsOverride: projectSpecsOverride,
               userRole: activeRole,
             }),
         };
@@ -1018,7 +1050,7 @@ const MainLayout = React.memo(
         tableSubtitle:
           tableSubtitle || `Manage ${entityName.toLowerCase()} entries, details, and status updates`,
         searchPlaceholder: searchPlaceholder || `Search ${itemName || entityName.toLowerCase()}...`,
-        addBtnText: `Add ${entityName || "Item"}`,
+        addBtnText: addBtnText || `Add ${entityName || "Item"}`,
         headerIcon,
         headerTitle,
         headerSub,
@@ -1032,6 +1064,7 @@ const MainLayout = React.memo(
       tableTitle,
       tableSubtitle,
       searchPlaceholder,
+      addBtnText,
       headerIcon,
       headerTitle,
       headerSub,
@@ -1047,6 +1080,8 @@ const MainLayout = React.memo(
       roleSelectedPermissions,
       handleRolePagesChange,
       handleRolePermissionsChange,
+      projectSelectedType,
+      projectSpecsOverride,
     ]);
 
     const lastParamsRef = React.useRef("");
@@ -1080,7 +1115,7 @@ const MainLayout = React.memo(
             const matched = currentRoles.find(
               (r) =>
                 String(r.rolename || r.role || r.name || "").toLowerCase().trim() ===
-                  loggedInUserRoleKey || String(r._id) === String(loggedInUserRoleId),
+                loggedInUserRoleKey || String(r._id) === String(loggedInUserRoleId),
             );
             if (matched?._id || loggedInUserRoleId) {
               params.roleId = matched?._id || loggedInUserRoleId;
@@ -1098,10 +1133,10 @@ const MainLayout = React.memo(
           params.search = roleFilter;
         }
 
-        const paramsKey = `${entityName}:${JSON.stringify(params)}`;
+        const paramsKey = `${entityName}:${activeTab}:${JSON.stringify(params)}`;
         if (!force && lastParamsRef.current === paramsKey) return;
         lastParamsRef.current = paramsKey;
-        onFetchRef.current(params);
+        onFetchRef.current(params, { activeTab, entityName });
       },
       [
         activePage,
@@ -1124,11 +1159,26 @@ const MainLayout = React.memo(
       fetchData();
     }, [fetchData]);
 
-    const handleToggleSidebar = React.useCallback(() => setIsSidebarCollapsed((p) => !p), []);
+    React.useEffect(() => {
+      const handleSync = (e) => {
+        if (e.detail?.opened === "app") setIsSidebarCollapsed(true);
+      };
+      window.addEventListener("sidebar-toggle-sync", handleSync);
+      return () => window.removeEventListener("sidebar-toggle-sync", handleSync);
+    }, []);
+
+    const handleToggleSidebar = React.useCallback(() => {
+      const nextCollapsed = !isSidebarCollapsed;
+      setIsSidebarCollapsed(nextCollapsed);
+      if (!nextCollapsed && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("sidebar-toggle-sync", { detail: { opened: "mainlayout" } }));
+      }
+    }, [isSidebarCollapsed]);
     const handleToggleFilters = React.useCallback(() => setShowFilters((p) => !p), []);
 
     const handleSidebarClick = React.useCallback(
       (item) => {
+        if (onSidebarItemClick) return onSidebarItemClick(item);
         if (entityName !== "User" || !isPrivilegedUser) return;
         const targetCategory = item.name || "All Users";
         setUserCategory(targetCategory);
@@ -1137,7 +1187,7 @@ const MainLayout = React.memo(
         );
         setInternalPage(1);
       },
-      [entityName, isPrivilegedUser],
+      [onSidebarItemClick, entityName, isPrivilegedUser],
     );
 
     const handleSearchChange = React.useCallback(
@@ -1189,6 +1239,9 @@ const MainLayout = React.memo(
       if (entityName === "Role") {
         setRoleSelectedPages(["Full_Access"]);
         setRoleSelectedPermissions(["Full_Access"]);
+      } else if (entityName === "Project") {
+        setProjectSelectedType(null);
+        setProjectSpecsOverride(null);
       }
       setInternalIsModalOpen(true);
     }, [entityName]);
@@ -1200,12 +1253,19 @@ const MainLayout = React.memo(
       if (entityName === "Role") {
         setRoleSelectedPages(null);
         setRoleSelectedPermissions(null);
+      } else if (entityName === "Project") {
+        setProjectSelectedType(null);
+        setProjectSpecsOverride(null);
       }
     }, [entityName]);
 
     const handleEdit = React.useCallback(
       (row) => {
         setInternalEditingItem(row);
+        if (entityName === "Project") {
+          setProjectSelectedType(row?.type || null);
+          setProjectSpecsOverride(null);
+        }
         if (entityName === "Role" && row) {
           const rawPages = Array.isArray(row.pages) && row.pages.length ? row.pages : ["Full_Access"];
           setRoleSelectedPages(rawPages);
@@ -1419,7 +1479,7 @@ const MainLayout = React.memo(
 
     const canEditEntity = isPrivilegedUser || canPerformAction(activeRole, "edit", entityName);
     const canTrashEntity = isPrivilegedUser || canPerformAction(activeRole, "delete", entityName);
-    const hasCrudForm = Boolean(entityConfig.formFields);
+    const hasCrudForm = Boolean(entityConfig.formFields || formFields);
 
     const handleRetry = React.useCallback(() => fetchData(true), [fetchData]);
     const handleCardActionClick = React.useCallback(
@@ -1507,11 +1567,12 @@ const MainLayout = React.memo(
     }, [entityName, dynamicRoleOptions, roleFilter, statusFilter, handleStatusFilterChange, rolePermissionOptions, permissionFilter]);
 
     const resolvedFilterInputs = React.useMemo(() => {
-      if (filterFields?.length > 0) return <FilterForm fields={filterFields} />;
-      if (defaultRoleFilterFields) return <FilterForm fields={defaultRoleFilterFields} />;
+      if (filterFields?.length > 0) return <FilterForm fields={filterFields} className="sm-grid-cols-1" />;
+      if (defaultRoleFilterFields) return <FilterForm fields={defaultRoleFilterFields} className="sm-grid-cols-1" />;
       if (showStatusFilter) {
         return (
           <FilterForm
+            className="sm-grid-cols-1"
             fields={[
               {
                 type: "select",
@@ -1531,11 +1592,11 @@ const MainLayout = React.memo(
       controlledHasActiveFilters !== undefined
         ? controlledHasActiveFilters
         : String(activeTab).toLowerCase() !== "trash" &&
-          (statusFilter !== "all" ||
-            Boolean(activeSearch) ||
-            roleFilter !== "all" ||
-            permissionFilter !== "all" ||
-            (entityName === "User" && isPrivilegedUser && userRoleFilter !== "all"));
+        (statusFilter !== "all" ||
+          Boolean(activeSearch) ||
+          roleFilter !== "all" ||
+          permissionFilter !== "all" ||
+          (entityName === "User" && isPrivilegedUser && userRoleFilter !== "all"));
 
     const handleClearAllFilters = React.useCallback(() => {
       if (controlledOnClearAllFilters) return controlledOnClearAllFilters();
@@ -1553,10 +1614,12 @@ const MainLayout = React.memo(
       showToast(`${entityName} filters reset`, "info");
     }, [controlledOnClearAllFilters, onClearFilters, entityName, isPrivilegedUser]);
 
-    const resolvedFormFields = React.useMemo(
-      () => (internalIsModalOpen && entityConfig.formFields ? entityConfig.formFields({ editingItem: internalEditingItem }) : []),
-      [internalIsModalOpen, entityConfig, internalEditingItem],
-    );
+    const resolvedFormFields = React.useMemo(() => {
+      if (!internalIsModalOpen) return [];
+      if (entityConfig.formFields) return entityConfig.formFields({ editingItem: internalEditingItem });
+      if (typeof formFields === "function") return formFields({ editingItem: internalEditingItem, activeTab, entityName });
+      return Array.isArray(formFields) ? formFields : [];
+    }, [internalIsModalOpen, entityConfig, formFields, internalEditingItem, activeTab, entityName]);
 
     const resolvedData = React.useMemo(() => {
       let list = Array.isArray(data) ? data : [];
@@ -1618,7 +1681,7 @@ const MainLayout = React.memo(
             <MainLayoutSidebar
               sidebarTitle={entityConfig.sidebarTitle}
               items={resolvedSidebarItems}
-              selectedItem={userCategory}
+              selectedItem={selectedSidebarItem !== undefined ? selectedSidebarItem : userCategory}
               isCollapsed={isSidebarCollapsed}
               onToggleCollapse={handleToggleSidebar}
               onItemClick={handleSidebarClick}
@@ -1722,16 +1785,19 @@ const MainLayout = React.memo(
                   onClose={handleCloseModal}
                   title={
                     internalEditingItem
-                      ? `Edit ${entityName}: ${
-                          internalEditingItem.rolename ||
-                          internalEditingItem.fullname ||
-                          internalEditingItem.name ||
-                          internalEditingItem.title ||
-                          ""
-                        }`
+                      ? `Edit ${entityName}: ${internalEditingItem.rolename ||
+                      internalEditingItem.fullname ||
+                      internalEditingItem.productName ||
+                      internalEditingItem.blogName ||
+                      internalEditingItem.categoryName ||
+                      internalEditingItem.pageName ||
+                      internalEditingItem.name ||
+                      internalEditingItem.title ||
+                      ""
+                      }`
                       : `Add New ${entityName}`
                   }
-                  size={entityName === "Project" ? "md" : "sm"}
+                  size={entityName === "User" || entityName === "Role" ? "sm" : "md"}
                   type="sidebar"
                   placement="right"
                   footer={null}

@@ -7,13 +7,6 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Analytics",
-    path: "/analytic",
-    icon: "Zap",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
@@ -37,6 +30,14 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
+    title: "Location",
+    path: "/location",
+    category: "Overview",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
     title: "Management",
     path: "/management",
     category: "Overview",
@@ -45,32 +46,16 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Github",
-    path: "/github",
-    category: "Builder",
-    icon: "Code",
+    title: "Social",
+    path: "/social",
+    category: "Overview",
+    icon: "MapPin",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
-    title: "Social Media",
-    path: "/social-media",
-    category: "Builder",
-    icon: "Paperclip",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
-    title: "Hostinger",
-    path: "/hostinger",
-    category: "Builder",
-    icon: "Rocket",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Interactive location directory and regional territory map explorer",
   },
   {
     title: "System & Users",
-    path: "/users",
+    path: "/settings/users",
     category: "Settings",
     icon: "Customers",
     description:
@@ -78,7 +63,7 @@ export const DEFAULT_PAGE = [
   },
   {
     title: "Roles",
-    path: "/roles",
+    path: "/settings/roles",
     category: "Settings",
     icon: "Settings",
     description:
@@ -392,10 +377,58 @@ export const TABS = {
     { name: "Trash", value: "trash", params: { isDeleted: true } },
   ],
   projects: [
-    { name: "GitHub", value: "github", icon: "GitHub", params: { isDeleted: false } },
-    { name: "Hostinger", value: "hostinger", icon: "Rocket", params: { isDeleted: false } },
-    { name: "Social Media", value: "socialmedia", icon: "Paperclip", params: { isDeleted: false } },
-    { name: "Trash", value: "trash", icon: "Trash", params: { isDeleted: true } },
+    {
+      name: "GitHub",
+      value: "github",
+      icon: "GitHub",
+      params: { isDeleted: false },
+    },
+    {
+      name: "Hostinger",
+      value: "hostinger",
+      icon: "Rocket",
+      params: { isDeleted: false },
+    },
+    {
+      name: "Social Media",
+      value: "socialmedia",
+      icon: "Paperclip",
+      params: { isDeleted: false },
+    },
+    {
+      name: "Trash",
+      value: "trash",
+      icon: "Trash",
+      params: { isDeleted: true },
+    },
+  ],
+  products: [
+    { name: "All Products", value: "all", params: { isDeleted: false } },
+    { name: "Reviews", value: "reviews", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  productCategories: [
+    { name: "All Categories", value: "all", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  blogs: [
+    { name: "All Articles", value: "all", params: { isDeleted: false } },
+    { name: "Reviews", value: "reviews", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  blogCategories: [
+    { name: "All Categories", value: "all", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  seo: [
+    { name: "All Pages", value: "all", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  leads: [
+    { name: "Enquiry", value: "enquiry", params: { isDeleted: false } },
+    { name: "Manual", value: "manual", params: { isDeleted: false } },
+    { name: "Orders", value: "orders", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
   ],
 };
 
@@ -515,6 +548,653 @@ export const usersTableColumns = [
     accessor: "isOtpVerified",
     ui: "status",
     style: { minWidth: "90px" },
+  },
+  ...commonTableColumns,
+];
+
+export const enquiryLeadsColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Lead ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Lead Name",
+    accessor: "name",
+    ui: "text",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Mobile",
+    accessor: "mobile",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Email",
+    accessor: "email",
+    ui: "text",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Severity",
+    accessor: "severity",
+    ui: "severity",
+    style: { minWidth: "95px" },
+  },
+  {
+    header: "Description",
+    accessor: "description",
+    ui: "desc",
+    style: { minWidth: "160px" },
+  },
+  ...commonTableColumns,
+];
+
+export const manualLeadsColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Lead ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Lead Name",
+    accessor: "name",
+    ui: "text",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Mobile",
+    accessor: "mobile",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Email",
+    accessor: "email",
+    ui: "text",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Location",
+    accessor: "location",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Severity",
+    accessor: "severity",
+    ui: "severity",
+    style: { minWidth: "95px" },
+  },
+  {
+    header: "Description",
+    accessor: "description",
+    ui: "desc",
+    style: { minWidth: "160px" },
+  },
+  ...commonTableColumns,
+];
+
+export const ordersLeadsColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Order ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Products",
+    accessor: "products",
+    ui: "lead-products",
+    style: { minWidth: "180px" },
+  },
+  {
+    header: "Quantity",
+    accessor: "quantity",
+    ui: "code",
+    style: { minWidth: "80px" },
+  },
+  ...commonTableColumns,
+];
+
+export const leadsTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Lead ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Category",
+    accessor: "category",
+    ui: "lead-category",
+    style: { minWidth: "95px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Products",
+    accessor: "products",
+    ui: "lead-products",
+    style: { minWidth: "180px" },
+  },
+  {
+    header: "Quantity",
+    accessor: "quantity",
+    ui: "code",
+    style: { minWidth: "80px" },
+  },
+  {
+    header: "Lead Name",
+    accessor: "name",
+    ui: "text",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Mobile",
+    accessor: "mobile",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Email",
+    accessor: "email",
+    ui: "text",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Location",
+    accessor: "location",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Severity",
+    accessor: "severity",
+    ui: "severity",
+    style: { minWidth: "95px" },
+  },
+  {
+    header: "Description",
+    accessor: "description",
+    ui: "desc",
+    style: { minWidth: "160px" },
+  },
+  ...commonTableColumns,
+];
+
+leadsTableColumns.enquiry = enquiryLeadsColumns;
+leadsTableColumns.manual = manualLeadsColumns;
+leadsTableColumns.leads = manualLeadsColumns;
+leadsTableColumns.product = ordersLeadsColumns;
+leadsTableColumns.orders = ordersLeadsColumns;
+
+export const blogCategoriesTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Category ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "60px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "80px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Category Name",
+    accessor: "categoryName",
+    ui: "text",
+    style: { minWidth: "340px" },
+  },
+  {
+    header: "Blogs",
+    accessor: "count",
+    ui: "code",
+    style: { minWidth: "50px" },
+  },
+  ...commonTableColumns,
+];
+
+export const blogsTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Blog ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Blogs",
+    accessor: "blogName",
+    ui: "profile",
+    subKey: "description",
+    imageKey: "image",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Category",
+    accessor: "category",
+    ui: "badge",
+    style: { minWidth: "240px" },
+  },
+  {
+    header: "Tags",
+    accessor: "badges",
+    ui: "badge-list",
+    style: { minWidth: "180px" },
+  },
+  {
+    header: "Comments",
+    accessor: "comments",
+    ui: "code",
+    className: "text-center",
+    style: { minWidth: "60px" },
+  },
+  ...commonTableColumns,
+];
+
+export const reviewsTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Review ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "150px" },
+  },
+  {
+    header: "Product / Article",
+    accessor: "itemName",
+    ui: "profile",
+    subKey: "subText",
+    imageKey: "image",
+    style: { minWidth: "180px" },
+  },
+  {
+    header: "Rating",
+    accessor: "ratingDisplay",
+    ui: "code",
+    style: { minWidth: "110px" },
+  },
+  {
+    header: "Comment",
+    accessor: "comment",
+    ui: "desc",
+    style: { minWidth: "260px" },
+  },
+  {
+    header: "Status",
+    accessor: "isActive",
+    ui: "status",
+    style: { minWidth: "80px", maxWidth: "80px" },
+  },
+  {
+    header: "Date",
+    accessor: "createdAt",
+    ui: "date",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Actions",
+    accessor: "actions",
+    ui: "actions",
+    style: { minWidth: "110px" },
+  },
+];
+
+export const productCategoriesTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Category ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "80px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Product Category",
+    accessor: "categoryName",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "description",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Icon Name",
+    accessor: "iconName",
+    ui: "code",
+    className: "text-center",
+    style: { minWidth: "80px" },
+  },
+  {
+    header: "Products",
+    accessor: "count",
+    ui: "code",
+    className: "text-center",
+    style: { minWidth: "80px" },
+  },
+  ...commonTableColumns,
+];
+
+export const productsTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Product ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "200px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Product",
+    accessor: "productName",
+    ui: "profile",
+    subKey: "description",
+    imageKey: "image",
+    style: { minWidth: "240px" },
+  },
+  {
+    header: "Category",
+    accessor: "category",
+    ui: "badge",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "Price",
+    accessor: "price",
+    ui: "code",
+    style: { minWidth: "110px" },
+  },
+  {
+    header: "Stock",
+    accessor: "stock",
+    ui: "text",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Unit",
+    accessor: "unit",
+    ui: "badge",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Severity",
+    accessor: "severity",
+    ui: "severity",
+    style: { minWidth: "110px" },
+  },
+  ...commonTableColumns,
+];
+
+export const seoTableColumns = [
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "Page & Route",
+    accessor: "pageName",
+    ui: "profile",
+    subKey: "path",
+    style: { minWidth: "180px" },
+  },
+  {
+    header: "Page ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "100px" },
+  },
+  {
+    header: "Created By",
+    accessor: "createdby",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "200px" },
+  },
+  {
+    header: "Vendor",
+    accessor: "vendorBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  {
+    header: "Page Type",
+    accessor: "type",
+    ui: "badge",
+    style: { minWidth: "110px" },
+  },
+  {
+    header: "Meta Title",
+    accessor: "title",
+    ui: "text",
+    style: { minWidth: "250px" },
+  },
+  {
+    header: "Meta Description",
+    accessor: "description",
+    ui: "desc",
+    style: { minWidth: "280px" },
+  },
+  {
+    header: "Target Keyword",
+    accessor: "targetKeyword",
+    ui: "badge",
+    style: { minWidth: "170px" },
+  },
+  {
+    header: "Breadcrumbs",
+    accessor: "breadcrumbsText",
+    ui: "text",
+    style: { minWidth: "170px" },
+  },
+  {
+    header: "Score",
+    accessor: "seoScore",
+    ui: "code",
+    style: { minWidth: "90px" },
+  },
+  {
+    header: "Index Status",
+    accessor: "status",
+    ui: "status",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Canonical URL",
+    accessor: "canonical",
+    ui: "code",
+    style: { minWidth: "220px" },
+  },
+  {
+    header: "Last Crawled",
+    accessor: "lastCrawled",
+    ui: "date",
+    style: { minWidth: "120px" },
   },
   ...commonTableColumns,
 ];

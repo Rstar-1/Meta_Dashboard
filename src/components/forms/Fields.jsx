@@ -2,6 +2,7 @@ import React from "react";
 
 import Icon from "./../common/Icon";
 import Button from "./../common/Button";
+import Tab from "./../common/Tab";
 import { resolveImagePath } from "../../utils/imageResolver";
 import {
   MONTH_NAMES,
@@ -683,6 +684,7 @@ const BulkInputsField = React.memo(
     secondInputMin,
     secondInputPlaceholder = "",
     addText = "Add Item",
+    tabs = [],
     className = "",
     clsInput = "text-gray w-full mini-text",
     style = {},
@@ -713,6 +715,21 @@ const BulkInputsField = React.memo(
       });
     }, [value, firstInputName, secondInputName, secondInputType, defaultSecond]);
 
+    const [activeGroup, setActiveGroup] = React.useState("");
+
+    const hasTabs = Array.isArray(tabs) && tabs.length > 0;
+    const getTabVal = React.useCallback((t) => (t && typeof t === "object" ? t.value ?? t.key ?? t.name ?? t.label : t), []);
+
+    const currentGroup = React.useMemo(() => {
+      if (!hasTabs) return "";
+      return tabs.some((t) => getTabVal(t) === activeGroup) ? activeGroup : getTabVal(tabs[0]) || "";
+    }, [hasTabs, tabs, activeGroup, getTabVal]);
+
+    const currentTabCfg = React.useMemo(
+      () => (hasTabs ? tabs.find((t) => getTabVal(t) === currentGroup) || tabs[0] : null),
+      [hasTabs, tabs, currentGroup, getTabVal],
+    );
+
     const handleSpecChange = (idx, keyName, newVal) => {
       const updated = [...items];
       updated[idx] = { ...(updated[idx] || { [firstInputName]: "", [secondInputName]: defaultSecond }), [keyName]: newVal };
@@ -721,9 +738,20 @@ const BulkInputsField = React.memo(
 
     const handleSpecAdd = () => {
       const firstOpt = firstInputOptions?.[0];
-      const defaultFirst = firstInputType === "select" && firstOpt ? getOptionMeta(firstOpt).value ?? "" : "";
+      const defaultFirst = firstInputType === "select" && firstOpt ? getOptionMeta(firstOpt).value ?? "" : currentTabCfg?.prefix || "";
       onChange?.([...items, { [firstInputName]: defaultFirst, [secondInputName]: defaultSecond }]);
     };
+
+    const visibleEntries = React.useMemo(() => {
+      const allEntries = items.map((item, origIdx) => ({ item, origIdx }));
+      if (!hasTabs || !currentTabCfg) return allEntries;
+      return allEntries.filter(({ item }) => {
+        const keyVal = item?.[firstInputName];
+        if (typeof currentTabCfg.match === "function" && currentTabCfg.match(keyVal)) return true;
+        const matchedAny = tabs.some((t) => typeof t.match === "function" && t.match(keyVal));
+        return !matchedAny && getTabVal(currentTabCfg) === getTabVal(tabs[0]);
+      });
+    }, [items, hasTabs, currentTabCfg, tabs, firstInputName, getTabVal]);
 
     const renderCell = (cfg, itemVal, idx, width) => {
       if (cfg.type === "select") {
@@ -765,24 +793,27 @@ const BulkInputsField = React.memo(
 
     return (
       <div className={`border-tertiary rounded-5 bg-white p-14 ${className}`.trim()}>
+        {hasTabs && (
+          <Tab version="v1" tabs={tabs} activeTab={currentGroup} onChange={setActiveGroup} className="mb-12" />
+        )}
         <div className="grid-cols-1 gap-8 mb-12">
           <div className="flex items-center gap-8 mini-text text-gray font-600">
             <div className="w-50">{firstInputLabel}</div>
             <div className="w-50">{secondInputLabel}</div>
             <div style={{ width: 30 }} />
           </div>
-          {items.map((item, idx) => (
-            <div key={idx} className="flex items-center gap-8 relative" style={{ zIndex: items.length + 10 - idx }}>
+          {visibleEntries.map(({ item, origIdx }, viewIdx) => (
+            <div key={origIdx} className="flex items-center gap-8 relative" style={{ zIndex: visibleEntries.length + 10 - viewIdx }}>
               {renderCell(
                 { name: firstInputName, label: firstInputLabel, type: firstInputType, options: firstInputOptions, placeholder: firstInputPlaceholder },
                 item[firstInputName],
-                idx,
+                origIdx,
                 firstInputType === "select" ? "100%" : "50%",
               )}
               {renderCell(
                 { name: secondInputName, label: secondInputLabel, type: secondInputType, options: secondInputOptions, min: secondInputMin, placeholder: secondInputPlaceholder },
                 item[secondInputName],
-                idx,
+                origIdx,
                 "50%",
               )}
               <Button
@@ -790,7 +821,7 @@ const BulkInputsField = React.memo(
                 version="icon"
                 icon="Trash"
                 bg="white"
-                onClick={() => onChange?.(items.filter((_, i) => i !== idx))}
+                onClick={() => onChange?.(items.filter((_, i) => i !== origIdx))}
                 style={{ color: "var(--danger)" }}
                 title="Remove Item"
               />
@@ -1412,6 +1443,7 @@ const Fields = React.memo(
               secondInputMin={props.secondInputMin}
               secondInputPlaceholder={props.secondInputPlaceholder}
               addText={props.addText}
+              tabs={props.tabs}
               clsInput={clsInput}
               className={className}
               style={commonProps.style}

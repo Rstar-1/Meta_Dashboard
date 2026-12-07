@@ -117,10 +117,13 @@ const AvatarThumb = React.memo(({ src, alt, letter, bg, style = { width: 40, hei
 AvatarThumb.displayName = "AvatarThumb";
 
 const ProfileCell = React.memo(({ col, row }) => {
-    const rawVal = getNestedValue(row, col.accessor);
-    const obj = rawVal && typeof rawVal === "object" ? rawVal : {};
     const isCreator = ["createdby", "createdBy", "creator", "author"].includes(col.accessor) || ["Created By", "Author"].includes(col.header);
     const isVendor = ["vendorBy", "VendorBy"].includes(col.accessor) || col.header === "Vendor";
+    const rawVal =
+        getNestedValue(row, col.accessor) ??
+        (isCreator ? row?.createdBy || row?.createdby || row?.creator || row?.author : undefined) ??
+        (isVendor ? row?.vendorBy || row?.VendorBy || row?.vendor : undefined);
+    const obj = rawVal && typeof rawVal === "object" ? rawVal : {};
 
     if (isVendor && (!rawVal || (!obj._id && !obj.id && !obj.fullname && !obj.name && !obj.email && !obj.mobile))) {
         return <span className="text-gray mini-text font-400">—</span>;

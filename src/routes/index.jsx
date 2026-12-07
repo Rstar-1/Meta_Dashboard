@@ -5,8 +5,10 @@ import Loader from "../components/common/generic/Loader";
 
 const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
 const Components = React.lazy(() => import("../pages/management/Components"));
-const Architecture = React.lazy(() => import("../pages/architecture/Architecture"));
+const Architecture = React.lazy(() => import("../pages/overview/architecture/Architecture"));
 const Projects = React.lazy(() => import("../pages/overview/projects/Projects"));
+const Management = React.lazy(() => import("../pages/overview/management/Management"));
+const Location = React.lazy(() => import("../pages/overview/location/Location"));
 const Login = React.lazy(() => import("../pages/auth/Login"));
 const Register = React.lazy(() => import("../pages/auth/Register"));
 const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
@@ -15,6 +17,7 @@ const Role = React.lazy(() => import("../pages/settings/Role"));
 const User = React.lazy(() => import("../pages/settings/User"));
 const Hostinger = React.lazy(() => import("../pages/builder/hostinger/Hostinger"));
 const Github = React.lazy(() => import("../pages/builder/github/Github"));
+const Social = React.lazy(() => import("../pages/builder/social/Social"));
 
 const AppRoutes = () => {
   const [loaderDone, setLoaderDone] = React.useState(false);
@@ -37,13 +40,13 @@ const AppRoutes = () => {
             <Route path="components" element={<Components />} />
             <Route path="arc" element={<Architecture />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="management" element={<Management />} />
+            <Route path="location" element={<Location />} />
             <Route path="hostinger" element={<Hostinger />} />
             <Route path="github" element={<Github />} />
-            <Route path="profile" element={<Profile />} />
+            <Route path="social" element={<Social />} />
             <Route path="settings/profile" element={<Profile />} />
-            <Route path="users" element={<User />} />
             <Route path="settings/users" element={<User />} />
-            <Route path="roles" element={<Role />} />
             <Route path="settings/roles" element={<Role />} />
           </Route>
 

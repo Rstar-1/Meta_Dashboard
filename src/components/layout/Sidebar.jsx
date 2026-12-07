@@ -251,16 +251,32 @@ const Sidebar = ({
         [menuItems]
     );
 
-    const handleToggle = React.useCallback(
-        () =>
-            setIsCollapsed((prev) => {
-                const next = !prev;
-                if (next) setSearchQuery("");
-                return next;
-            }),
-        [setIsCollapsed]
-    );
-    const handleExpand = React.useCallback(() => setIsCollapsed(false), [setIsCollapsed]);
+    React.useEffect(() => {
+        const handleSync = (e) => {
+            if (e.detail?.opened === "mainlayout") {
+                setIsCollapsed(true);
+                setSearchQuery("");
+            }
+        };
+        window.addEventListener("sidebar-toggle-sync", handleSync);
+        return () => window.removeEventListener("sidebar-toggle-sync", handleSync);
+    }, [setIsCollapsed]);
+
+    const handleToggle = React.useCallback(() => {
+        const next = !isCollapsed;
+        if (next) setSearchQuery("");
+        setIsCollapsed(next);
+        if (!next && typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("sidebar-toggle-sync", { detail: { opened: "app" } }));
+        }
+    }, [isCollapsed, setIsCollapsed]);
+
+    const handleExpand = React.useCallback(() => {
+        setIsCollapsed(false);
+        if (typeof window !== "undefined") {
+            window.dispatchEvent(new CustomEvent("sidebar-toggle-sync", { detail: { opened: "app" } }));
+        }
+    }, [setIsCollapsed]);
     const handleSearchChange = React.useCallback((val) => setSearchQuery(val), []);
 
     const effectiveSearchQuery = isCollapsed ? "" : searchQuery;

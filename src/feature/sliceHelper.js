@@ -5,6 +5,18 @@ import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 const capitalize = (str = "") =>
   str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
 
+const LIST_FALLBACK_KEYS = [
+  "items",
+  "categories",
+  "data",
+  "results",
+  "docs",
+  "records",
+  "list",
+];
+
+const unwrapPayload = (res) => (res?.data !== undefined && !Array.isArray(res) ? res.data : res);
+
 export const createEntitySlice = ({
   name,
   itemKey,
@@ -18,27 +30,33 @@ export const createEntitySlice = ({
   const itemsProp = itemKey || plural || name;
 
   const extractList = (res) => {
-    const payload = res?.data !== undefined ? res.data : res;
+    const outer = res || {};
+    const payload = unwrapPayload(res);
     if (Array.isArray(payload)) {
+      const total = Number(outer?.total ?? outer?.pagination?.total ?? payload.length);
+      const page = Number(outer?.page ?? outer?.pagination?.page ?? 1);
+      const limit = Number(outer?.limit ?? outer?.pagination?.limit ?? 10);
+      const totalPages = Number(
+        outer?.totalPages ?? outer?.pagination?.totalPages ?? (Math.ceil(total / limit) || 1)
+      );
       return {
         items: payload.map(normalizer),
-        total: payload.length,
-        page: 1,
-        limit: 10,
-        totalPages: 1,
-        pagination: null,
+        total,
+        page,
+        limit,
+        totalPages,
+        pagination: { total, page, limit, totalPages },
       };
     }
-    const list = Array.isArray(payload?.[itemsProp])
-      ? payload[itemsProp]
-      : Array.isArray(payload?.data)
-      ? payload.data
-      : [];
-    const total = Number(payload?.total ?? payload?.pagination?.total ?? list.length);
-    const page = Number(payload?.page ?? payload?.pagination?.page ?? 1);
-    const limit = Number(payload?.limit ?? payload?.pagination?.limit ?? 10);
+    const source = payload && typeof payload === "object" ? payload : {};
+    const listKey = [itemsProp, ...LIST_FALLBACK_KEYS].find((k) => Array.isArray(source[k]))
+      || Object.keys(source).find((k) => Array.isArray(source[k]));
+    const list = listKey ? source[listKey] : [];
+    const total = Number(source.total ?? source.pagination?.total ?? outer?.total ?? outer?.pagination?.total ?? list.length);
+    const page = Number(source.page ?? source.pagination?.page ?? outer?.page ?? outer?.pagination?.page ?? 1);
+    const limit = Number(source.limit ?? source.pagination?.limit ?? outer?.limit ?? outer?.pagination?.limit ?? 10);
     const totalPages = Number(
-      payload?.totalPages ?? payload?.pagination?.totalPages ?? (Math.ceil(total / limit) || 1)
+      source.totalPages ?? source.pagination?.totalPages ?? outer?.totalPages ?? outer?.pagination?.totalPages ?? (Math.ceil(total / limit) || 1)
     );
     return {
       items: list.map(normalizer),

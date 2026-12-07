@@ -457,13 +457,11 @@ $overflow-classes: (
 }
 
 .filter-3 {
-  background: -webkit-gradient(
-    linear,
-    left top,
-    left bottom,
-    color-stop(0%, var(--primary2)),
-    color-stop(100%, var(--white))
-  ) !important;
+  background: -webkit-gradient(linear,
+      left top,
+      left bottom,
+      color-stop(0%, var(--primary2)),
+      color-stop(100%, var(--white))) !important;
 }
 
 $brightness-levels: (
@@ -506,6 +504,7 @@ $brightness-levels: (
 @mixin width-classes($prefix: "") {
   @for $i from 1 through 19 {
     $pct: $i * 5;
+
     .#{$prefix}w-#{$pct} {
       width: #{$pct}#{"%"} !important;
     }
@@ -547,11 +546,13 @@ $brightness-levels: (
 /* ================= HEIGHT UTILITIES ================= */
 
 @mixin height-classes($prefix: "") {
-  @if $prefix == "" {
+  @if $prefix =="" {
     .h-100px {
       height: 100px !important;
     }
-  } @else {
+  }
+
+  @else {
     .#{$prefix}h-100 {
       height: 100px !important;
     }
@@ -559,6 +560,7 @@ $brightness-levels: (
 
   @for $i from 3 through 17 {
     $px: $i * 50;
+
     .#{$prefix}h-#{$px} {
       height: #{$px}px !important;
     }
@@ -602,6 +604,7 @@ $brightness-levels: (
 @mixin font-weight-classes($prefix: "") {
   @for $i from 1 through 9 {
     $w: $i * 100;
+
     .#{$prefix}font-#{$w} {
       font-weight: $w !important;
     }
@@ -814,6 +817,14 @@ p {
 .icon {
   width: 25px !important;
   height: 25px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon-md {
+  width: 30px !important;
+  height: 30px !important;
   display: flex;
   align-items: center;
   justify-content: center;

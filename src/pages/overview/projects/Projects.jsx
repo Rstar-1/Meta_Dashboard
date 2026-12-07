@@ -1,6 +1,8 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import MainLayout from "../../../components/layout/sections/MainLayout";
+import Accordion from "../../../components/common/Accordion";
+import Badge from "../../../components/common/Badge";
 import Icon from "../../../components/common/Icon";
 import { TABS } from "../../../utils/apiData";
 import { showToast } from "../../../utils";
@@ -67,9 +69,10 @@ const Projects = () => {
       const name = String(row?.name || "").trim();
       const token = cleanTokenValue(name, row?.token);
       if (!name && !token) continue;
-      if (!name || !token) {
-        throw new Error("Each specification requires both a variable name and token/value");
+      if (!name && token) {
+        throw new Error("Specification variable name is required when a token/value is entered");
       }
+      if (!token) continue;
       specifications.push({ name, token });
     }
 
@@ -114,6 +117,16 @@ const Projects = () => {
           state: { fromProjects: true, projectId: item.id || item._id, project: item },
         });
       }
+      if (item.type === "socialmedia") {
+        const hasCreds = (item.specifications || []).some((s) => s?.name && s?.token);
+        if (!hasCreds) {
+          showToast("Add YouTube / Meta / Instagram credentials in specifications to connect", "info");
+          return openEdit?.(item);
+        }
+        return navigate("/social-media", {
+          state: { fromProjects: true, projectId: item.id || item._id, project: item },
+        });
+      }
       openEdit?.(item);
     },
     [navigate],
@@ -121,36 +134,43 @@ const Projects = () => {
 
   const renderCardBody = React.useCallback((item) => {
     const specs = (item.specifications || []).filter((s) => s?.name && s?.token);
-    return (
-      <div className="bg-forth rounded-5 p-10 mt-12">
-        <div className="flex items-center justify-between gap-8">
-          <span className="mini-text text-gray flex items-center gap-6">
-            <Icon name="Lock" width="12" height="12" />
-            <span>{specs.length ? `${specs.length} Credential${specs.length > 1 ? "s" : ""}` : "No credentials set"}</span>
-          </span>
-          <span
-            className="px-10 py-4 rounded-20 mini-text font-600"
-            style={{
-              backgroundColor: specs.length ? "#dcfce7" : "#fef3c7",
-              color: specs.length ? "#15803d" : "#b45309",
-              lineHeight: 1.2,
-            }}
-          >
-            {specs.length ? "Token Ready" : "Add Token"}
-          </span>
-        </div>
-
-        {specs.length > 0 && (
-          <div className="flex flex-column gap-4 mt-8 pt-8 bordt">
-            {specs.slice(0, 3).map((spec, idx) => (
+    const hasSpecs = specs.length > 0;
+    const accordionItems = [
+      {
+        id: `specs-${item._id || item.id || "item"}`,
+        title: (
+          <div className="flex items-center justify-between gap-8 w-full">
+            <div className="flex items-center gap-6">
+              <Icon name="Lock" width="12" height="12" />
+              <p className="mini-text text-gray">
+                {hasSpecs ? `${specs.length} Credential${specs.length > 1 ? "s" : ""}` : "No credentials set"}
+              </p>
+            </div>
+            <Badge
+              size="sm"
+              theme={hasSpecs ? "success" : "warning"}
+              text={hasSpecs ? "Token Ready" : "Add Token"}
+            />
+          </div>
+        ),
+        content: hasSpecs ? (
+          <div className="grid-cols-1 gap-4">
+            {specs.map((spec, idx) => (
               <div key={spec._id || `${spec.name}-${idx}`} className="flex items-center justify-between gap-8 mini-text">
-                <code className="text-gray line-clamp1">{spec.name}</code>
-                <code className="text-dark font-500">{formatSpecValue(spec.name, spec.token)}</code>
+                <p className="text-gray mini-text line-clamp1">{spec.name}</p>
+                <p className="text-dark mini-text font-500">{formatSpecValue(spec.name, spec.token)}</p>
               </div>
             ))}
-            {specs.length > 3 && <span className="mini-text text-primary">+{specs.length - 3} more variables</span>}
           </div>
-        )}
+        ) : (
+          <p className="mini-text text-gray">Click Edit to add credentials and API tokens.</p>
+        ),
+      },
+    ];
+
+    return (
+      <div className="bg-forth rounded-5 px-10 py-4 mt-12" onClick={(e) => e.stopPropagation()}>
+        <Accordion version="v2" compact items={accordionItems} />
       </div>
     );
   }, []);

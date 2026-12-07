@@ -190,9 +190,11 @@ export const apiSlice = createApi({
     "Campaign",
     "Order",
     "SEO",
+    "Review",
     "Hostinger",
     "Github",
     "Project",
+    "Social",
   ],
   endpoints: () => ({}),
 });

@@ -1,9 +1,9 @@
 import React, { useState, useCallback } from "react";
 
-import FolderLayout from "../../components/layout/sections/FolderLayout";
-import CodeLayout from "../../components/layout/sections/CodeLayout";
+import FolderLayout from "../../../components/layout/sections/FolderLayout";
+import CodeLayout from "../../../components/layout/sections/CodeLayout";
 
-import { APPDATA, SETTINGS_LIST } from "../../utils/apiData";
+import { APPDATA, SETTINGS_LIST } from "../../../utils/apiData";
 import INITIAL_FILES_DATA from "./codeData.json";
 
 const Architecture = () => {

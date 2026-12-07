@@ -51,15 +51,15 @@ const Header = () => {
     const resolvedImg = cleared
       ? ""
       : syncedUser?.image ||
-        syncedUser?.avatar ||
-        syncedUser?.profileImage ||
-        authUser?.image ||
-        authUser?.avatar ||
-        authUser?.profileImage ||
-        remoteProfile?.image ||
-        remoteProfile?.avatar ||
-        remoteProfile?.profileImage ||
-        "";
+      syncedUser?.avatar ||
+      syncedUser?.profileImage ||
+      authUser?.image ||
+      authUser?.avatar ||
+      authUser?.profileImage ||
+      remoteProfile?.image ||
+      remoteProfile?.avatar ||
+      remoteProfile?.profileImage ||
+      "";
     return { ...base, image: resolvedImg };
   }, [authUser, syncedUser, remoteProfile]);
 
@@ -190,7 +190,7 @@ const Header = () => {
     <Container version='v0' Component='header' className="w-full bg-white sticky top-0 z-888 bordb">
       <div className="flex items-center justify-between px-12 py-8">
         <div className="flex items-center gap-12">
-          {pathname !== "/dashboard" && (
+          {pathname !== "/dashboard" ? (
             <Button
               version="icon"
               icon="ChevronLeft"
@@ -199,9 +199,16 @@ const Header = () => {
               bg="primary"
               className='p-10'
             />
+          ) : (
+            <Button
+              version="icon"
+              icon="Box"
+              bg="primary"
+              className='p-10'
+            />
           )}
           <div>
-            <h2 className="headmini-text text-secondary font-500">{pageTitle}</h2>
+            <h2 className="mid-text text-secondary font-500">{pageTitle}</h2>
             <p className="mini-text text-gray text-muted font-400">Lorem Ipsum</p>
           </div>
         </div>

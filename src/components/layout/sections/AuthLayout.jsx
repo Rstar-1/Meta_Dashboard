@@ -80,7 +80,7 @@ const AuthLayout = React.memo(
 
             <div className="mt-24">{children}</div>
 
-            {footer && <div className="mt-20">{footer}</div>}
+            {footer && <div className="mt-7">{footer}</div>}
           </div>
         </div>
       </div>
