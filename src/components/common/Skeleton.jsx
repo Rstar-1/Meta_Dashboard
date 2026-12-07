@@ -44,7 +44,7 @@ BaseSkeleton.displayName = "BaseSkeleton";
 const SkeletonCard = React.memo(({ theme, width, height, imageHeight, className = "", style = {} }) => (
     <div
         className={`rounded-5 p-12 border-ec ${className}`}
-        style={{ background: (THEMES[theme] || THEMES.light).card, width: width || "100%", height: height || "auto", ...style }}
+        style={{ background: (THEMES[theme] || THEMES.light).card, width: width || "100%", height: "auto", boxSizing: "border-box", ...style }}
     >
         <BaseSkeleton height={imageHeight || height || "180px"} borderRadius="6px" />
         <div className="mt-12 flex flex-column gap-8">

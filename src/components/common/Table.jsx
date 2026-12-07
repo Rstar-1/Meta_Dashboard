@@ -128,7 +128,7 @@ const ProfileCell = React.memo(({ col, row }) => {
 
     const isOnlyImage = col.onlyImage === true || col.imageOnly === true || col.ui === "image" || col.ui === "img" ||
         (!isCreator && !isVendor && (col.accessor === "image" || String(col.header || "").toLowerCase().includes("image")));
-    const scope = isCreator ? [obj] : [rawVal, obj, row];
+    const scope = isCreator ? [obj] : isOnlyImage || (rawVal && typeof rawVal === "object") ? [rawVal, obj, row] : [obj, row];
     const name = getFirstValue([rawVal, obj, !isCreator && !isVendor ? row : null], ["fullname", "name", "username", col.nameKey, "createdByName", "pageName", "sectionName", "title"]);
     const subText = getFirstValue([obj, !isCreator && !isVendor ? row : null], [col.subKey, col.emailKey, "mobile", "phone", "email", "sub", "path", "sku", "author"]);
 

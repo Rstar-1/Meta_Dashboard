@@ -244,8 +244,32 @@ export const createEntitySlice = ({
       [`get${capSingular}ById`]: React.useCallback((id) => dispatch(fetchByIdThunk(id)).unwrap(), [dispatch]),
       [`add${capSingular}`]: React.useCallback((data) => dispatch(createThunk(data)).unwrap(), [dispatch]),
       [`edit${capSingular}`]: React.useCallback((id, data) => dispatch(updateThunk({ id, data })).unwrap(), [dispatch]),
-      [`remove${capSingular}`]: React.useCallback((id, permanent = false) => dispatch(deleteThunk({ id, permanent })).unwrap(), [dispatch]),
-      [`bulkRemove${capPlural}`]: React.useCallback((ids, permanent = false) => dispatch(bulkDeleteThunk({ ids, permanent })).unwrap(), [dispatch]),
+      [`remove${capSingular}`]: React.useCallback(
+        (idOrArg, arg2 = false, arg3) => {
+          const id = typeof idOrArg === "object" ? idOrArg?._id || idOrArg?.id : idOrArg;
+          const permanent =
+            typeof arg2 === "boolean"
+              ? arg2
+              : Boolean(
+                  arg3?.permanent ??
+                    arg3?.force ??
+                    (typeof arg2 === "object" ? arg2?.permanent ?? arg2?.force : false) ??
+                    idOrArg?.permanent
+                );
+          return dispatch(deleteThunk({ id, permanent })).unwrap();
+        },
+        [dispatch]
+      ),
+      [`bulkRemove${capPlural}`]: React.useCallback(
+        (arg, permanent = false) => {
+          const ids = Array.isArray(arg) ? arg : arg?.ids || [];
+          const isPermanent = Boolean(
+            permanent || (!Array.isArray(arg) && (arg?.permanent || arg?.force))
+          );
+          return dispatch(bulkDeleteThunk({ ids, permanent: isPermanent })).unwrap();
+        },
+        [dispatch]
+      ),
       clearError: React.useCallback(() => dispatch(slice.actions[clearErrorKey]()), [dispatch]),
       dispatch,
     };

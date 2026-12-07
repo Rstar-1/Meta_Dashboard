@@ -161,8 +161,13 @@ export const createCrudApi = (url) => ({
         isForm ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
       );
     }),
-  delete: (id) =>
-    handleRequest(() => axiosInstance.delete(`${url}/${id}`)),
+  delete: (id, permanent = false) =>
+    handleRequest(() =>
+      axiosInstance.delete(
+        `${url}/${id}`,
+        permanent ? { params: { permanent: true }, data: { permanent: true } } : undefined
+      )
+    ),
   bulkDelete: (data) =>
     handleRequest(() => axiosInstance.post(`${url}/bulk-delete`, data)),
 });
@@ -185,6 +190,7 @@ export const apiSlice = createApi({
     "Campaign",
     "Order",
     "SEO",
+    "Hostinger",
   ],
   endpoints: () => ({}),
 });

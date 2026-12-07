@@ -22,6 +22,32 @@ const ProgressBar = React.memo(({ activeStep, numSteps, percent, className = "" 
 ));
 ProgressBar.displayName = "ProgressBar";
 
+const SegmentedBar = React.memo(({ activeStep, numSteps, percent, className = "" }) => (
+    <div className={`w-full ${className}`.trim()}>
+        <div className="flex items-center gap-6 w-full">
+            {Array.from({ length: numSteps }, (_, i) => (
+                <div
+                    key={i}
+                    style={{
+                        flex: 1,
+                        height: 3,
+                        borderRadius: 999,
+                        backgroundColor: i < activeStep ? "var(--primary)" : "#e2e8f0",
+                        transition: "background-color 0.25s ease",
+                    }}
+                />
+            ))}
+        </div>
+        <div className="flex items-center justify-between mt-8">
+            <p className="mini-text text-gray font-500">
+                Step <span className="text-dark font-600">{activeStep}</span> of {numSteps}
+            </p>
+            <span className="mini-text text-gray font-500">{percent}% completed</span>
+        </div>
+    </div>
+));
+SegmentedBar.displayName = "SegmentedBar";
+
 const Steps = React.memo(({
     currentStep = 1,
     steps = [],
@@ -35,7 +61,7 @@ const Steps = React.memo(({
 }) => {
     const numSteps = steps.length;
     const activeStep = Math.min(numSteps, Math.max(1, Number(currentStep) || 1));
-    const isV2 = String(version).includes("2");
+    const normVersion = String(version).toLowerCase();
     const shouldShowPercent = showPercentage ?? showPercent;
     const isClickable = Boolean(onChange || onStepClick);
 
@@ -66,7 +92,8 @@ const Steps = React.memo(({
     );
 
     if (!numSteps) return null;
-    if (isV2) return <ProgressBar activeStep={activeStep} numSteps={numSteps} percent={percent} className={className} />;
+    if (normVersion.includes("3")) return <SegmentedBar activeStep={activeStep} numSteps={numSteps} percent={percent} className={className} />;
+    if (normVersion.includes("2")) return <ProgressBar activeStep={activeStep} numSteps={numSteps} percent={percent} className={className} />;
 
     return (
         <div className={`w-full ${className}`}>

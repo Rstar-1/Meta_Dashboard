@@ -2,16 +2,13 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { DEFAULT_PAGE } from "../../utils/apiData";
-import { showToast } from "../../utils";
+import { resolveImagePath, showToast, useCurrentUser } from "../../utils";
+import { useAuth } from "../../feature/authSlice";
+import Container from "../common/Container";
 import Button from "../common/Button";
 import Icon from "../common/Icon";
+import Image from "../common/Image";
 import Dropdown from "../common/Dropdown";
-
-const USER_PROFILE = {
-  name: "Be Confidency",
-  email: "helloconfidenc@gmail.com",
-  initials: "Be",
-};
 
 const INITIAL_NOTIFICATIONS = [
   { id: "n1", title: "New build deployed", time: "2m ago", unread: true },
@@ -21,6 +18,27 @@ const INITIAL_NOTIFICATIONS = [
 const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
+  const { user: authUser, logout } = useAuth();
+  const { user: syncedUser } = useCurrentUser();
+  const [failedSrc, setFailedSrc] = React.useState(null);
+
+  const activeUser = syncedUser || authUser;
+
+  const activeProfile = React.useMemo(() => {
+    const name = (activeUser?.fullname || activeUser?.name || "").trim();
+    const subtext = activeUser?.mobile || activeUser?.email || "";
+    const image = resolveImagePath(
+      activeUser?.image || activeUser?.avatar || activeUser?.profileImage || "",
+    );
+    const parts = name ? name.split(/\s+/) : [];
+    const initials =
+      parts.length > 1
+        ? `${parts[0][0]}${parts[1][0]}`.toUpperCase()
+        : name.slice(0, 2).toUpperCase();
+    return { name, subtext, image, initials };
+  }, [activeUser]);
+
+  const showAvatarImg = Boolean(activeProfile.image) && failedSrc !== activeProfile.image;
 
   const [isDarkMode, setIsDarkMode] = React.useState(
     () => document.body.classList.contains("dark-mode"),
@@ -72,6 +90,11 @@ const Header = () => {
   const profileMenuItems = React.useMemo(
     () => [
       {
+        label: "Profile",
+        icon: <Icon name="Users" width="14" height="14" />,
+        onClick: () => navigate("/profile"),
+      },
+      {
         label: "Help",
         icon: <Icon name="Help" width="14" height="14" />,
         onClick: () => showToast({ title: "Help", message: "Dashboard support & shortcuts.", type: "info" }),
@@ -86,10 +109,14 @@ const Header = () => {
         label: "Logout",
         icon: <Icon name="Logout" width="14" height="14" />,
         danger: true,
-        onClick: () => showToast({ title: "Signed out", message: "You have been logged out.", type: "info" }),
+        onClick: async () => {
+          await logout();
+          showToast({ title: "Signed out", message: "You have been logged out.", type: "info" });
+          navigate("/login");
+        },
       },
     ],
-    [isDarkMode, toggleDarkMode],
+    [isDarkMode, toggleDarkMode, logout, navigate],
   );
 
   const notificationItems = React.useMemo(
@@ -108,21 +135,21 @@ const Header = () => {
       })),
       ...(unreadCount > 0
         ? [
-            { divider: true },
-            {
-              label: "Mark all as read",
-              icon: <Icon name="Check" width="14" height="14" />,
-              onClick: markAllRead,
-            },
-          ]
+          { divider: true },
+          {
+            label: "Mark all as read",
+            icon: <Icon name="Check" width="14" height="14" />,
+            onClick: markAllRead,
+          },
+        ]
         : []),
     ],
     [notifications, unreadCount, markAllRead],
   );
 
   return (
-    <header className="w-full bg-white sticky top-0 z-888 bordb">
-      <div className="flex items-center justify-between p-12">
+    <Container version='v0' Component='header' className="w-full bg-white sticky top-0 z-888 bordb">
+      <div className="flex items-center justify-between px-12 py-8">
         <div className="flex items-center gap-12">
           {pathname !== "/dashboard" && (
             <Button
@@ -131,45 +158,35 @@ const Header = () => {
               onClick={() => navigate(-1)}
               variant="outline"
               bg="primary"
+              className='p-10'
             />
           )}
-          <h2 className="mid-text text-secondary font-500">{pageTitle}</h2>
+          <div>
+            <h2 className="headmini-text text-secondary font-500">{pageTitle}</h2>
+            <p className="mini-text text-gray text-muted font-400">Lorem Ipsum</p>
+          </div>
         </div>
 
         <div className="flex items-center gap-12">
           <div className="relative">
-            <button
-              type="button"
+            <Button
+              icon="Bell"
+              version='icon'
+              bg='transparent'
+              color='gray'
+              border='gray'
               onClick={() => toggleMenu("notifications")}
               aria-label="Notifications"
-              className="relative flex items-center justify-center bg-white cursor-pointer"
-              style={{
-                width: "36px",
-                height: "36px",
-                borderRadius: "8px",
-                border: "1px solid #e2e8f0",
-              }}
-            >
-              <Icon name="Bell" width="16" height="16" stroke="var(--dark)" strokeWidth="2" />
-              {unreadCount > 0 && (
-                <span
-                  className="flex items-center justify-center text-white font-600 rounded-full"
-                  style={{
-                    position: "absolute",
-                    top: "4px",
-                    right: "4px",
-                    minWidth: "15px",
-                    height: "15px",
-                    padding: "0 3px",
-                    fontSize: "10px",
-                    lineHeight: 1,
-                    backgroundColor: "#ef4444",
-                  }}
-                >
-                  {unreadCount}
-                </span>
-              )}
-            </button>
+              className='p-11'
+            />
+            {unreadCount > 0 && (
+              <p
+                className="flex items-center justify-center bg-warning rounded-20 mini-text absolute text-white"
+                style={{ top: '-8px', right: '-8px', width: '20px', height: '20px' }}
+              >
+                {unreadCount}
+              </p>
+            )}
             <Dropdown
               isOpen={openMenu === "notifications"}
               onClose={closeMenu}
@@ -179,40 +196,45 @@ const Header = () => {
             />
           </div>
 
-          <div className="relative">
+          <div className="relative bg-forth p-5 rounded-5">
             <div
               onClick={() => toggleMenu("profile")}
               className="flex items-center gap-10 cursor-pointer"
-              style={{ userSelect: "none" }}
             >
               <div
-                className="flex items-center justify-center font-600 small-text"
-                style={{
-                  width: "36px",
-                  height: "36px",
-                  borderRadius: "8px",
-                  backgroundColor: "#eeeeef",
-                  color: "#4338ca",
-                  flexShrink: 0,
-                }}
+                className="icon-lg rounded-5 overflow-hidden"
               >
-                {USER_PROFILE.initials}
+                {showAvatarImg ? (
+                  <Image
+                    src={activeProfile.image}
+                    alt={activeProfile.name || "User"}
+                    className="w-full h-full object-cover"
+                    onError={() => setFailedSrc(activeProfile.image)}
+                  />
+                ) : (
+                  activeProfile.initials || <Icon name="Users" width="16" height="16" stroke="#4338ca" />
+                )}
               </div>
-              <div className="flex flex-column text-left">
-                <p className="small-text font-600 text-dark" style={{ lineHeight: "1.25" }}>
-                  {USER_PROFILE.name}
-                </p>
-                <p className="mini-text text-gray" style={{ lineHeight: "1.25" }}>
-                  {USER_PROFILE.email}
-                </p>
-              </div>
+              {(activeProfile.name || activeProfile.subtext) && (
+                <div className="">
+                  {activeProfile.name && (
+                    <h5 className="headmini-text font-500 text-dark">
+                      {activeProfile.name}
+                    </h5>
+                  )}
+                  {activeProfile.subtext && (
+                    <p className="mini-text text-gray font-400">
+                      {activeProfile.subtext}
+                    </p>
+                  )}
+                </div>
+              )}
               <Icon
                 name="ChevronDown"
                 width="14"
                 height="14"
                 stroke="var(--dark)"
                 style={{
-                  marginLeft: "4px",
                   transform: openMenu === "profile" ? "rotate(180deg)" : "rotate(0deg)",
                   transition: "transform 0.2s ease",
                 }}
@@ -228,7 +250,7 @@ const Header = () => {
           </div>
         </div>
       </div>
-    </header>
+    </Container>
   );
 };
 

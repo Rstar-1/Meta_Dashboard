@@ -1,12 +1,7 @@
 import React from "react";
-import { getFirstValue } from "../../utils";
+import { resolveImagePath } from "../../utils";
 
 const isVideoSrc = (url) => typeof url === "string" && /\.(mp4|webm|ogg)($|\?|#)/i.test(url);
-
-const resolveImagePath = (val) => {
-    const raw = typeof val === "string" ? val : getFirstValue(val, ["url", "src", "path", "secure_url"]);
-    return raw ? String(raw).trim() : "";
-};
 
 const DEFAULT_FALLBACK =
     "data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 300'%3E%3Crect width='100%25' height='100%25' fill='%23f8fafc'/%3E%3C/svg%3E";

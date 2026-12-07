@@ -299,6 +299,7 @@ export const getInputStyle = (
   version = "v1",
   { error, isFocused, outline = true, border = false } = {},
 ) => ({
+  boxSizing: "border-box",
   padding: "0px",
   fontSize: "13px",
   outline: "none",

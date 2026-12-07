@@ -293,9 +293,13 @@ const StepsSection = React.memo(() => {
     const handleNext = React.useCallback(() => setStep((s) => Math.min(DEMO_STEPS.length, s + 1)), []);
 
     return (
-        <div className="flex flex-column gap-14 mt-10">
-            <Steps steps={DEMO_STEPS} currentStep={step} onChange={handleStepChange} showPercent />
-            <Steps version="v2" steps={DEMO_STEPS} currentStep={step} />
+        <div className="grid-cols-1 gap-12 mt-10">
+            <div className="py-30">
+                <Steps steps={DEMO_STEPS} currentStep={step} onChange={handleStepChange} showPercent />
+            </div>
+            <div className="py-30">
+                <Steps version="v2" steps={DEMO_STEPS} currentStep={step} />
+            </div>
             <div className="flex items-center gap-8">
                 <Button text="Previous" version="v2" variant="outline" bg="primary" disabled={step <= 1} onClick={handlePrev} />
                 <Button text="Next" version="v2" bg="primary" disabled={step >= DEMO_STEPS.length} onClick={handleNext} />

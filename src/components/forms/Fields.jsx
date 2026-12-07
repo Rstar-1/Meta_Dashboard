@@ -436,7 +436,7 @@ const DatePickerField = React.memo(({ isRange, value, onChange, version, error, 
 });
 DatePickerField.displayName = "DatePickerField";
 
-const OtpGroup = React.memo(({ count = 6, value = "", onChange, version = "v1", error = false }) => {
+const OtpGroup = React.memo(({ count = 6, value = "", onChange, version = "v1", error = false, align = "center" }) => {
   const [focusedIdx, setFocusedIdx] = React.useState(-1);
   const otpRefs = React.useRef([]);
   const otpArray = React.useMemo(
@@ -476,7 +476,7 @@ const OtpGroup = React.memo(({ count = 6, value = "", onChange, version = "v1", 
   };
 
   return (
-    <div className="flex items-center justify-center gap-12 w-full" style={{ padding: "8px 0" }}>
+    <div className={`flex items-center ${align === "left" ? "justify-start" : "justify-center"} gap-12 w-full`} style={{ padding: "8px 0" }}>
       {Array.from({ length: count }).map((_, index) => (
         <input
           key={index}
@@ -1026,6 +1026,7 @@ const Fields = React.memo(
     border,
     position = "x",
     outline = true,
+    align = "center",
     style,
     className = "",
     wrapperClassName = "",
@@ -1348,7 +1349,7 @@ const Fields = React.memo(
         }
 
         case "otp":
-          return <OtpGroup count={otpCount || length || 6} value={value} onChange={onChange} version={version} error={Boolean(error)} />;
+          return <OtpGroup count={otpCount || length || 6} value={value} onChange={onChange} version={version} error={Boolean(error)} align={align} />;
 
         case "slider":
         case "range": {
@@ -1445,13 +1446,13 @@ const Fields = React.memo(
     return (
       <div className={computedWrapperClass} style={computedWrapperStyle}>
         {label && (
-          <label className={`mini-text font-500 text-gray mb-4 block ${type === "otp" ? "text-center" : ""}`}>
+          <label className={`mini-text font-500 text-gray mb-4 block ${type === "otp" && align !== "left" ? "text-center" : ""}`}>
             {label}
           </label>
         )}
         {renderField()}
         {error && (
-          <small className={`text-danger mt-4 mini-text ${type === "otp" ? "text-center block w-full" : ""}`}>
+          <small className={`text-danger mt-4 mini-text ${type === "otp" && align !== "left" ? "text-center block w-full" : ""}`}>
             {error}
           </small>
         )}

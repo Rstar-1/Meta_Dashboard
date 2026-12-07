@@ -27,14 +27,14 @@ const Layout = () => {
 
             {/* Main Page Area */}
             <div
-                className="w-full h-100 overflow-auto"
+                className="w-full h-100 flex flex-column overflow-hidden"
                 style={{
                     minWidth: 0,
                     transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
                 }}
             >
                 <Header />
-                <main key={location.key} className="overflow-auto">
+                <main key={location.key} className="overflow-auto bg-forth" style={{ flex: 1, minHeight: 0 }}>
                     <React.Suspense fallback={null}>
                         <Outlet />
                     </React.Suspense>

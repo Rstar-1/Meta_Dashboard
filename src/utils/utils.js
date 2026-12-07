@@ -116,7 +116,7 @@ export const getCachedRoles = () => {
     const raw =
       typeof window !== "undefined" && localStorage.getItem("cachedRoles");
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch { /* ignore */ }
   return [];
 };
 
@@ -125,7 +125,7 @@ export const setCachedRoles = (roles) => {
     if (typeof window !== "undefined") {
       localStorage.setItem("cachedRoles", JSON.stringify(roles));
     }
-  } catch {}
+  } catch { /* ignore */ }
 };
 
 export const isFullAccess = (list) => {
@@ -244,7 +244,7 @@ export const getRoleConfig = (roleOrUser, list = []) => {
         }
       }
     }
-  } catch {}
+  } catch { /* ignore */ }
 
   // 4. Check cached backend roles from Redux / localStorage
   try {
@@ -270,7 +270,7 @@ export const getRoleConfig = (roleOrUser, list = []) => {
         };
       }
     }
-  } catch {}
+  } catch { /* ignore */ }
 
   // 5. Check static fallback list
   const roles = Array.isArray(list) ? list : [];
@@ -690,7 +690,7 @@ export const getCurrentUser = () => {
               }
             }
           }
-        } catch {}
+        } catch { /* ignore */ }
 
         try {
           const rawToken = localStorage.getItem("token");
@@ -711,11 +711,11 @@ export const getCurrentUser = () => {
               }
             }
           }
-        } catch {}
+        } catch { /* ignore */ }
       }
       return u;
     }
-  } catch {}
+  } catch { /* ignore */ }
   return null;
 };
 
@@ -743,7 +743,7 @@ export const setCurrentUser = (userData) => {
     const next = { ...prev, ...payload };
     localStorage.setItem("user", JSON.stringify(next));
     window.dispatchEvent(new Event("auth-user-changed"));
-  } catch {}
+  } catch { /* ignore */ }
 };
 
 export const getCurrentRole = () =>
@@ -760,12 +760,12 @@ export const isAdminOrDevAdmin = (roleOrUser) => {
     try {
       const stored = JSON.parse(localStorage.getItem("user") || "null");
       r = stored?.role || stored?.rolename || "";
-    } catch {}
+    } catch { /* ignore */ }
   }
   if (!r) {
     try {
       r = getCurrentRole?.() || getCurrentUser?.()?.role;
-    } catch {}
+    } catch { /* ignore */ }
   }
   if (!r) return false;
   const low = String(r || "")
@@ -933,7 +933,17 @@ export const showToast = (message, type = "success") => {
 
 export const resolveImagePath = (val) => {
   const raw = typeof val === "string" ? val : getFirstValue(val, ["url", "src", "path", "secure_url", "preview"]);
-  return raw ? String(raw).trim() : "";
+  const trimmed = raw ? String(raw).trim() : "";
+  if (!trimmed) return "";
+  if (/^(?:https?:\/\/|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
+  if (/^\/?uploads\//i.test(trimmed)) {
+    const apiBase = (
+      (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+      "http://localhost:5000"
+    ).replace(/\/+$/, "");
+    return `${apiBase}/${trimmed.replace(/^\/+/, "")}`;
+  }
+  return trimmed;
 };
 
 export const formatDate = (dateInput, format = "human") => {
@@ -944,4 +954,52 @@ export const formatDate = (dateInput, format = "human") => {
     return date.toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" });
   }
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+};
+
+const ensureUrl = (val, base) => {
+  const clean = String(val || "").trim();
+  if (!clean) return "#";
+  if (/^https?:\/\//i.test(clean)) return clean;
+  return base ? `${base}${clean.replace(/^@/, "")}` : `https://${clean}`;
+};
+
+export const SOCIAL_HANDLES_CONFIG = [
+  { key: "instagram", label: "Instagram", icon: "Instagram", bgClass: "bg-danger", getHref: (v) => ensureUrl(v, "https://instagram.com/") },
+  { key: "whatsapp", label: "WhatsApp", icon: "WhatsApp", bgClass: "bg-success", getHref: (v) => (/^https?:\/\//i.test(v) ? v : `https://wa.me/${v.replace(/\D/g, "")}`) },
+  { key: "facebook", label: "Facebook", icon: "FacebookCircle", bgClass: "bg-primary", getHref: (v) => ensureUrl(v, "https://facebook.com/") },
+  { key: "youtube", label: "YouTube", icon: "YouTube", bgClass: "bg-danger", getHref: (v) => ensureUrl(v, "https://youtube.com/") },
+  { key: "linkedin", label: "LinkedIn", icon: "LinkedIn", bgClass: "bg-info", getHref: (v) => ensureUrl(v, "https://linkedin.com/in/") },
+  { key: "twitter", label: "Twitter / X", icon: "Twitter", bgClass: "bg-dark", getHref: (v) => ensureUrl(v, "https://x.com/") },
+];
+
+export const parseSocialArray = (social) => {
+  const result = { website: "", gst: "", instagram: "", whatsapp: "", facebook: "", youtube: "", linkedin: "", twitter: "" };
+  const list = Array.isArray(social) ? social : [];
+  list.forEach((entry) => {
+    if (!entry || typeof entry !== "object") return;
+    Object.entries(entry).forEach(([k, v]) => {
+      if (v != null && k in result) result[k] = String(v);
+    });
+  });
+  return result;
+};
+
+export const formatSocialArray = (socialObj = {}) =>
+  Object.entries(socialObj)
+    .filter(([, val]) => Boolean(String(val || "").trim()))
+    .map(([key, val]) => ({ [key]: String(val).trim() }));
+
+export const maskContact = (value = "") => {
+  const str = String(value || "").trim();
+  if (!str) return "";
+  if (str.includes("@")) {
+    const [name, domain] = str.split("@");
+    return `${name.slice(0, 2)}${"•".repeat(Math.max(3, name.length - 2))}@${domain}`;
+  }
+  const digits = str.replace(/\D/g, "");
+  if (digits.length >= 10) {
+    const local = digits.slice(-10);
+    return `+91 ${local.slice(0, 2)}${"•".repeat(5)}${local.slice(-3)}`;
+  }
+  return str;
 };

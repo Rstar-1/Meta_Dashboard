@@ -323,3 +323,103 @@ export const AVATAR_PALETTE = [
   "#06b6d4",
   "#6366f1",
 ];
+
+export const ROLE_ACCESS_CONFIG = {
+  Full_Access: ["Full_Access"],
+  Dashboard: ["view_dashboard"],
+  Profile: ["view_profile"],
+  Domain: ["view_domain"],
+  "Products Category": ["view_product_categories", "edit_product_categories", "trash_product_categories"],
+  "Blogs Category": ["view_blog_categories", "edit_blog_categories", "trash_blog_categories"],
+  Products: ["view_products", "edit_products", "trash_products"],
+  Blogs: ["view_blogs", "edit_blogs", "trash_blogs"],
+  SEO: ["view_seo", "edit_seo", "trash_seo"],
+  Leads: ["view_leads", "edit_leads", "trash_leads"],
+  "System Users": ["view_systemuser", "edit_systemuser", "trash_systemuser"],
+  Roles: ["view_roles", "edit_roles", "trash_roles"],
+};
+
+export const getPermissionsForPages = (pages = []) =>
+  Array.from(new Set(pages.flatMap((p) => ROLE_ACCESS_CONFIG[p] || [])));
+
+export const STATUS_OPTIONS = [
+  { label: "All Status", value: "all" },
+  { label: "Active", value: "Active" },
+  { label: "Inactive", value: "Inactive" },
+];
+
+export const TABS = {
+  roles: [
+    { name: "All Roles", value: "all", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+  users: [
+    { name: "All Users", value: "all", params: { isDeleted: false } },
+    { name: "Trash", value: "trash", params: { isDeleted: true } },
+  ],
+};
+
+const commonTableColumns = [
+  {
+    header: "Status",
+    accessor: "isActive",
+    ui: "status",
+    style: { minWidth: "80px", maxWidth: "80px" },
+  },
+  {
+    header: "Created Date",
+    accessor: "createdAt",
+    ui: "date",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Updated Date",
+    accessor: "updatedAt",
+    ui: "date",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Actions",
+    accessor: "actions",
+    ui: "actions",
+    allowAllRoleActions: true,
+    canView: true,
+    canEdit: true,
+    canDelete: true,
+    style: { minWidth: "130px" },
+  },
+];
+
+export const rolesTableColumns = [
+  { header: "", accessor: "checkbox", ui: "checkbox", style: { minWidth: "40px", maxWidth: "40px" } },
+  { header: "Role ID", accessor: "id", ui: "code", style: { minWidth: "80px" } },
+  { header: "Role Name", accessor: "rolename", ui: "badge", style: { minWidth: "125px", maxWidth: "125px" } },
+  { header: "Permissions", accessor: "permissions", ui: "badge-list", style: { minWidth: "300px", maxWidth: "300px" } },
+  { header: "Pages", accessor: "pages", ui: "badge-list", style: { minWidth: "300px", maxWidth: "300px" } },
+  {
+    header: "Users Assigned",
+    accessor: "usersassigned",
+    ui: "code",
+    className: "text-center",
+    style: { minWidth: "110px", maxWidth: "110px" },
+  },
+  ...commonTableColumns,
+];
+
+export const usersTableColumns = [
+  { header: "", accessor: "checkbox", ui: "checkbox", style: { minWidth: "40px" } },
+  { header: "User ID", accessor: "id", ui: "code", style: { minWidth: "80px" } },
+  {
+    header: "Name",
+    accessor: "fullname",
+    ui: "profile",
+    imageKey: "image",
+    subKey: "mobile",
+    style: { minWidth: "160px" },
+  },
+  { header: "Email", accessor: "email", ui: "text", style: { minWidth: "200px" } },
+  { header: "Role", accessor: "rolename", ui: "badge", style: { minWidth: "120px" } },
+  { header: "Last Active", accessor: "lastActive", ui: "date", style: { minWidth: "140px" } },
+  { header: "OTP Verified", accessor: "isOtpVerified", ui: "status", style: { minWidth: "90px" } },
+  ...commonTableColumns,
+];
