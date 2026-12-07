@@ -21,30 +21,6 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Github",
-    path: "/github",
-    category: "Builder",
-    icon: "Code",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
-    title: "Social Media",
-    path: "/social-media",
-    category: "Builder",
-    icon: "Paperclip",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
-    title: "Hostinger",
-    path: "/hostinger",
-    category: "Builder",
-    icon: "Rocket",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
     title: "Architecture",
     path: "/arc",
     category: "Overview",
@@ -65,6 +41,30 @@ export const DEFAULT_PAGE = [
     path: "/management",
     category: "Overview",
     icon: "File",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Github",
+    path: "/github",
+    category: "Builder",
+    icon: "Code",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Social Media",
+    path: "/social-media",
+    category: "Builder",
+    icon: "Paperclip",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Hostinger",
+    path: "/hostinger",
+    category: "Builder",
+    icon: "Rocket",
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
@@ -123,7 +123,16 @@ const createSidebarItems = (projectId, projectName, category, sections) => {
     id: `${prefix}-sec-${sIdx + 1}`,
     name: sec.name,
     isOpen: Boolean(sec.isOpen ?? sIdx === 0),
-    files: sec.files || createInfoTree(projectName, category, sec.name, sec.children.map((c) => (typeof c === "string" ? c : c.name)).join(", ")),
+    files:
+      sec.files ||
+      createInfoTree(
+        projectName,
+        category,
+        sec.name,
+        sec.children
+          .map((c) => (typeof c === "string" ? c : c.name))
+          .join(", "),
+      ),
     info: [
       ...baseInfo,
       { label: "Type", value: "Folder" },
@@ -136,7 +145,9 @@ const createSidebarItems = (projectId, projectName, category, sections) => {
       return {
         id: item.id || `${prefix}-file-${sIdx + 1}-${cIdx + 1}`,
         name: item.name,
-        files: item.files || createInfoTree(projectName, category, sec.name, item.name),
+        files:
+          item.files ||
+          createInfoTree(projectName, category, sec.name, item.name),
         info: item.info || [
           ...baseInfo,
           { label: "Section", value: sec.name },
@@ -177,10 +188,25 @@ const CLIENT_PROJECTS = [
 export const APPDATA = [
   createProject("PRJ-001", "Generic", "Sections", [
     { name: "Common", children: ["Header", "Footer", "Components"] },
-    { name: "Sections", children: ["HeroBanner", "Banner", "AboutUs", "Product", "Blogs", "Testimonial"] },
+    {
+      name: "Sections",
+      children: [
+        "HeroBanner",
+        "Banner",
+        "AboutUs",
+        "Product",
+        "Blogs",
+        "Testimonial",
+      ],
+    },
   ]),
   ...CLIENT_PROJECTS.map(([name, category], idx) =>
-    createProject(`PRJ-${String(idx + 2).padStart(3, "0")}`, name, category, CLIENT_SECTIONS),
+    createProject(
+      `PRJ-${String(idx + 2).padStart(3, "0")}`,
+      name,
+      category,
+      CLIENT_SECTIONS,
+    ),
   ),
 ];
 
@@ -329,8 +355,16 @@ export const ROLE_ACCESS_CONFIG = {
   Dashboard: ["view_dashboard"],
   Profile: ["view_profile"],
   Domain: ["view_domain"],
-  "Products Category": ["view_product_categories", "edit_product_categories", "trash_product_categories"],
-  "Blogs Category": ["view_blog_categories", "edit_blog_categories", "trash_blog_categories"],
+  "Products Category": [
+    "view_product_categories",
+    "edit_product_categories",
+    "trash_product_categories",
+  ],
+  "Blogs Category": [
+    "view_blog_categories",
+    "edit_blog_categories",
+    "trash_blog_categories",
+  ],
   Products: ["view_products", "edit_products", "trash_products"],
   Blogs: ["view_blogs", "edit_blogs", "trash_blogs"],
   SEO: ["view_seo", "edit_seo", "trash_seo"],
@@ -391,11 +425,36 @@ const commonTableColumns = [
 ];
 
 export const rolesTableColumns = [
-  { header: "", accessor: "checkbox", ui: "checkbox", style: { minWidth: "40px", maxWidth: "40px" } },
-  { header: "Role ID", accessor: "id", ui: "code", style: { minWidth: "80px" } },
-  { header: "Role Name", accessor: "rolename", ui: "badge", style: { minWidth: "125px", maxWidth: "125px" } },
-  { header: "Permissions", accessor: "permissions", ui: "badge-list", style: { minWidth: "300px", maxWidth: "300px" } },
-  { header: "Pages", accessor: "pages", ui: "badge-list", style: { minWidth: "300px", maxWidth: "300px" } },
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px", maxWidth: "40px" },
+  },
+  {
+    header: "Role ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "80px" },
+  },
+  {
+    header: "Role Name",
+    accessor: "rolename",
+    ui: "badge",
+    style: { minWidth: "125px", maxWidth: "125px" },
+  },
+  {
+    header: "Permissions",
+    accessor: "permissions",
+    ui: "badge-list",
+    style: { minWidth: "300px", maxWidth: "300px" },
+  },
+  {
+    header: "Pages",
+    accessor: "pages",
+    ui: "badge-list",
+    style: { minWidth: "300px", maxWidth: "300px" },
+  },
   {
     header: "Users Assigned",
     accessor: "usersassigned",
@@ -407,8 +466,18 @@ export const rolesTableColumns = [
 ];
 
 export const usersTableColumns = [
-  { header: "", accessor: "checkbox", ui: "checkbox", style: { minWidth: "40px" } },
-  { header: "User ID", accessor: "id", ui: "code", style: { minWidth: "80px" } },
+  {
+    header: "",
+    accessor: "checkbox",
+    ui: "checkbox",
+    style: { minWidth: "40px" },
+  },
+  {
+    header: "User ID",
+    accessor: "id",
+    ui: "code",
+    style: { minWidth: "80px" },
+  },
   {
     header: "Name",
     accessor: "fullname",
@@ -417,9 +486,29 @@ export const usersTableColumns = [
     subKey: "mobile",
     style: { minWidth: "160px" },
   },
-  { header: "Email", accessor: "email", ui: "text", style: { minWidth: "200px" } },
-  { header: "Role", accessor: "rolename", ui: "badge", style: { minWidth: "120px" } },
-  { header: "Last Active", accessor: "lastActive", ui: "date", style: { minWidth: "140px" } },
-  { header: "OTP Verified", accessor: "isOtpVerified", ui: "status", style: { minWidth: "90px" } },
+  {
+    header: "Email",
+    accessor: "email",
+    ui: "text",
+    style: { minWidth: "200px" },
+  },
+  {
+    header: "Role",
+    accessor: "rolename",
+    ui: "badge",
+    style: { minWidth: "120px" },
+  },
+  {
+    header: "Last Active",
+    accessor: "lastActive",
+    ui: "date",
+    style: { minWidth: "140px" },
+  },
+  {
+    header: "OTP Verified",
+    accessor: "isOtpVerified",
+    ui: "status",
+    style: { minWidth: "90px" },
+  },
   ...commonTableColumns,
 ];
