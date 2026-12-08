@@ -494,7 +494,14 @@ const CategoryItem = React.memo(({ cat, selectedItem, onClick, isCollapsed }) =>
           style={{ backgroundColor: cat.color || "var(--primary)" }}
         >
           {cat.icon ? (
-            <Icon name={cat.icon} width="14" height="14" stroke="#ffffff" strokeWidth="2.5" />
+            <Icon
+              name={cat.icon}
+              width="14"
+              height="14"
+              stroke="#ffffff"
+              strokeWidth="2.5"
+              {...(cat.iconFill ? { fill: cat.iconFill } : {})}
+            />
           ) : (
             <p className="small-text text-white font-400">{cat.name?.charAt(0)?.toUpperCase()}</p>
           )}
@@ -573,9 +580,11 @@ const MainLayoutHeader = React.memo(
     hasActiveFilters,
     onClearAllFilters,
     showFilters,
+    showFilterBar = true,
     onToggleFilters,
   }) => {
     const showFilterControls =
+      showFilterBar &&
       showTabControls &&
       activeTab !== "Analytic" &&
       (filterDescription || filterInputs || hasActiveFilters);
@@ -717,6 +726,7 @@ const MainLayout = React.memo(
     onCardEmptyAction,
 
     filterFields,
+    showFilterBar = true,
     showStatusFilter = true,
     onClearFilters,
 
@@ -1707,6 +1717,7 @@ const MainLayout = React.memo(
               hasActiveFilters={hasActiveFilters}
               onClearAllFilters={handleClearAllFilters}
               showFilters={showFilters}
+              showFilterBar={showFilterBar}
               onToggleFilters={handleToggleFilters}
             />
 

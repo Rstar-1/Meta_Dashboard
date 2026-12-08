@@ -53,11 +53,70 @@ export const socialApi = apiSlice.injectEndpoints({
       providesTags: [{ type: "Social", id: "POSTS" }],
     }),
     getSocialOAuthUrl: builder.query({
-      query: ({ platform, projectId } = {}) => ({
+      query: ({ platform, projectId, handle, clientProfile, redirectUri } = {}) => ({
         url: `/api/social/${encodeURIComponent(platform)}/oauth/url`,
         method: "GET",
+        params: {
+          ...(handle ? { handle } : {}),
+          ...(clientProfile ? { clientProfile } : {}),
+          ...(redirectUri ? { redirectUri } : {}),
+        },
         headers: buildSocialHeaders({ projectId }),
       }),
+    }),
+    getSocialConnections: builder.query({
+      query: ({ platform, projectId } = {}) => ({
+        url: "/api/social/connections",
+        method: "GET",
+        params: platform && platform !== "all" ? { platform } : undefined,
+        headers: buildSocialHeaders({ projectId }),
+      }),
+      providesTags: [{ type: "Social", id: "CONNECTIONS" }],
+    }),
+    connectSocialOAuthCallback: builder.mutation({
+      query: ({ platform, projectId, ...data }) => ({
+        url: `/api/social/${encodeURIComponent(platform)}/oauth/callback`,
+        method: "POST",
+        data,
+        headers: buildSocialHeaders({ projectId }),
+      }),
+      invalidatesTags: [
+        { type: "Social", id: "OVERVIEW" },
+        { type: "Social", id: "CONNECTIONS" },
+      ],
+    }),
+    disconnectSocialConnection: builder.mutation({
+      query: ({ id, projectId }) => ({
+        url: `/api/social/connections/${encodeURIComponent(id)}`,
+        method: "DELETE",
+        headers: buildSocialHeaders({ projectId }),
+      }),
+      invalidatesTags: [
+        { type: "Social", id: "OVERVIEW" },
+        { type: "Social", id: "CONNECTIONS" },
+      ],
+    }),
+    generateSocialAiContent: builder.mutation({
+      query: ({ projectId, ...data }) => ({
+        url: "/api/social/ai/generate",
+        method: "POST",
+        data,
+        headers: buildSocialHeaders({ projectId }),
+      }),
+    }),
+    saveSocialCredentials: builder.mutation({
+      query: ({ projectId, ...data }) => ({
+        url: "/api/social/credentials",
+        method: "POST",
+        data,
+        headers: buildSocialHeaders({ projectId }),
+      }),
+      invalidatesTags: [
+        { type: "Social", id: "OVERVIEW" },
+        { type: "Social", id: "CONNECTIONS" },
+        { type: "Social", id: "FEED" },
+        { type: "Social", id: "ANALYTICS" },
+      ],
     }),
     createSocialPost: builder.mutation({
       query: ({ projectId, youtubeToken, facebookToken, instagramToken, ...data }) => ({
@@ -129,6 +188,11 @@ export const {
   useGetSocialAnalyticsQuery,
   useGetSocialPostsQuery,
   useLazyGetSocialOAuthUrlQuery,
+  useGetSocialConnectionsQuery,
+  useConnectSocialOAuthCallbackMutation,
+  useDisconnectSocialConnectionMutation,
+  useSaveSocialCredentialsMutation,
+  useGenerateSocialAiContentMutation,
   useCreateSocialPostMutation,
   useUpdateSocialPostMutation,
   useApproveSocialPostMutation,

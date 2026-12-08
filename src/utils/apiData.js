@@ -1,3 +1,4 @@
+// Admin Sidebar
 export const DEFAULT_PAGE = [
   {
     title: "Dashboard",
@@ -10,6 +11,13 @@ export const DEFAULT_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Location",
+    path: "/location",
+    icon: "Map",
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
@@ -30,25 +38,33 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Location",
-    path: "/location",
-    category: "Overview",
+    title: "HR Management",
+    path: "/hr-management",
+    category: "Management",
     icon: "Map",
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Management",
+    title: "Ecommerce",
     path: "/management",
-    category: "Overview",
+    category: "Management",
     icon: "File",
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Social",
+    title: "Accounts",
+    path: "/accounts",
+    category: "Management",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "Social Media",
     path: "/social",
-    category: "Overview",
+    category: "Management",
     icon: "MapPin",
     description:
       "Interactive location directory and regional territory map explorer",
@@ -66,6 +82,297 @@ export const DEFAULT_PAGE = [
     path: "/settings/roles",
     category: "Settings",
     icon: "Settings",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+];
+
+// Vendor Sidebar
+export const VENDOR_PAGE = [
+  {
+    title: "Dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Location",
+    path: "/location",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Leads",
+    path: "/leads",
+    icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Products",
+    path: "/product-category",
+    category: "Category",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Blogs",
+    path: "/blog-category",
+    category: "Category",
+    icon: "File",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Products",
+    path: "/products",
+    category: "Management",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Blogs",
+    path: "/blogs",
+    category: "Management",
+    icon: "File",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "SEO",
+    path: "/seo",
+    category: "Management",
+    icon: "File",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Domain",
+    path: "/domain",
+    category: "Settings",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "System & Users",
+    path: "/settings/users",
+    category: "Settings",
+    icon: "Customers",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+];
+
+// Manager Sidebar
+export const MANAGER_PAGE = [
+  {
+    title: "Dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Location",
+    path: "/location",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Social",
+    path: "/social",
+    category: "Overview",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "CMS",
+    path: "/cms",
+    category: "Overview",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "Whatsapp",
+    path: "/whatsapp",
+    category: "Campaign",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "Gmail",
+    path: "/gmail",
+    category: "Campaign",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "SMS",
+    path: "/sms",
+    category: "Campaign",
+    icon: "MapPin",
+    description:
+      "Interactive location directory and regional territory map explorer",
+  },
+  {
+    title: "Domain",
+    path: "/domain",
+    category: "Settings",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "System & Users",
+    path: "/settings/users",
+    category: "Settings",
+    icon: "Customers",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+];
+
+// HR Sidebar
+export const HR_PAGE = [
+  {
+    title: "Dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Location",
+    path: "/location",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Company",
+    path: "/company",
+    category: "Management",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Employes",
+    path: "/employes",
+    category: "Management",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Domain",
+    path: "/domain",
+    category: "Settings",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "System & Users",
+    path: "/settings/users",
+    category: "Settings",
+    icon: "Customers",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+];
+
+// Accountant Sidebar
+export const ACCOUNTANT_PAGE = [
+  {
+    title: "Dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Location",
+    path: "/location",
+    icon: "Map",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Profit & Loss",
+    path: "/monitoring",
+    category: "Management",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Accounts",
+    path: "/accounts",
+    category: "Management",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Invoice",
+    path: "/invoice",
+    category: "Management",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "Domain",
+    path: "/domain",
+    category: "Settings",
+    icon: "Globe",
+    description:
+      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+  },
+  {
+    title: "System & Users",
+    path: "/settings/users",
+    category: "Settings",
+    icon: "Customers",
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },

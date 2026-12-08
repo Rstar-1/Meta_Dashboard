@@ -29,7 +29,7 @@ import {
   getQuantityStyle,
 } from "./fieldsStyles";
 
-const TEXT_INPUT_TYPES = new Set(["text", "input", "number", "email", "tel"]);
+const TEXT_INPUT_TYPES = new Set(["text", "input", "number", "email", "tel", "date", "datetime-local"]);
 
 const useOutsideDismiss = (ref, isOpen, onClose, broadcastId) => {
   React.useEffect(() => {

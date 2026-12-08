@@ -2,7 +2,7 @@ import axios from "axios";
 
 const axiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://localhost:5000",
-  timeout: 30000,
+  timeout: 120000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -27,8 +27,18 @@ axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem("token");
-      localStorage.removeItem("appState");
+      const msg = String(error.response?.data?.message || "").toLowerCase();
+      const url = String(error.config?.url || "").toLowerCase();
+      const isUpstreamSocialError =
+        msg.includes("youtube") ||
+        msg.includes("meta") ||
+        msg.includes("facebook") ||
+        msg.includes("instagram") ||
+        (url.includes("/social/") && !msg.includes("token") && !msg.includes("authorization"));
+      if (!isUpstreamSocialError) {
+        localStorage.removeItem("token");
+        localStorage.removeItem("appState");
+      }
     }
 
     return Promise.reject(error);
