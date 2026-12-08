@@ -31,6 +31,27 @@ const LOGIN_FIELDS = [
 ];
 
 const OAUTH_PROVIDER_KEY = "meta_oauth_provider";
+const OAUTH_POPUP_NAME = "meta_oauth_login";
+const OAUTH_CHANNEL_NAME = "meta_oauth_channel";
+
+const notifyParentOAuth = (message) => {
+  let delivered = false;
+  if (window.opener && window.opener !== window) {
+    window.opener.postMessage(message, window.location.origin);
+    delivered = true;
+  }
+  if (typeof BroadcastChannel !== "undefined" && (delivered || window.name === OAUTH_POPUP_NAME)) {
+    try {
+      const ch = new BroadcastChannel(OAUTH_CHANNEL_NAME);
+      ch.postMessage(message);
+      ch.close();
+      delivered = true;
+    } catch {
+      /* ignore BroadcastChannel errors */
+    }
+  }
+  return delivered;
+};
 
 const resolveProviderFromState = (rawState, queryProvider) => {
   if (queryProvider) return queryProvider;
@@ -103,9 +124,9 @@ const Login = () => {
   );
 
   useEffect(() => {
-    const onMessage = (event) => {
-      if (event.origin !== window.location.origin || !event.data) return;
-      const { type, token, user, provider, code, state, error } = event.data;
+    const handlePayload = (payload) => {
+      if (!payload) return;
+      const { type, token, user, provider, code, state, error } = payload;
       if (type === "META_OAUTH_SUCCESS" && token) {
         completeOAuthSession({ token, user });
         sessionStorage.removeItem(OAUTH_PROVIDER_KEY);
@@ -114,11 +135,27 @@ const Login = () => {
       } else if (type === "META_OAUTH_CODE" && code) {
         finalizeOAuthCode({ provider: provider || "facebook", code, state });
       } else if (type === "META_OAUTH_ERROR") {
+        setOauthPending("");
         showToast(error || "Meta OAuth authentication cancelled", "danger");
       }
     };
+
+    const onMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      handlePayload(event.data);
+    };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+
+    let channel = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      channel = new BroadcastChannel(OAUTH_CHANNEL_NAME);
+      channel.onmessage = (event) => handlePayload(event.data);
+    }
+
+    return () => {
+      window.removeEventListener("message", onMessage);
+      if (channel) channel.close();
+    };
   }, [completeOAuthSession, finalizeOAuthCode, navigate]);
 
   useEffect(() => {
@@ -127,10 +164,10 @@ const Login = () => {
     const code = searchParams.get("code");
     const state = searchParams.get("state");
     const provider = resolveProviderFromState(state, searchParams.get("provider"));
+    const isPopup = Boolean((window.opener && window.opener !== window) || window.name === OAUTH_POPUP_NAME);
 
     if (oauthError) {
-      if (window.opener && window.opener !== window) {
-        window.opener.postMessage({ type: "META_OAUTH_ERROR", error: oauthError }, window.location.origin);
+      if (isPopup && notifyParentOAuth({ type: "META_OAUTH_ERROR", error: oauthError })) {
         window.close();
         return;
       }
@@ -151,8 +188,7 @@ const Login = () => {
           parsedUser = null;
         }
       }
-      if (window.opener && window.opener !== window) {
-        window.opener.postMessage({ type: "META_OAUTH_SUCCESS", token, user: parsedUser }, window.location.origin);
+      if (isPopup && notifyParentOAuth({ type: "META_OAUTH_SUCCESS", token, user: parsedUser })) {
         window.close();
         return;
       }
@@ -166,8 +202,7 @@ const Login = () => {
     }
 
     if (code) {
-      if (window.opener && window.opener !== window) {
-        window.opener.postMessage({ type: "META_OAUTH_CODE", provider, code, state }, window.location.origin);
+      if (isPopup && notifyParentOAuth({ type: "META_OAUTH_CODE", provider, code, state })) {
         window.close();
         return;
       }
