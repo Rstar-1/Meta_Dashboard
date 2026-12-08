@@ -5,7 +5,6 @@ import Loader from "../components/common/generic/Loader";
 
 const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
 const Components = React.lazy(() => import("../pages/management/Components"));
-const Architecture = React.lazy(() => import("../pages/overview/architecture/Architecture"));
 const Projects = React.lazy(() => import("../pages/overview/projects/Projects"));
 const Management = React.lazy(() => import("../pages/overview/management/Management"));
 const Location = React.lazy(() => import("../pages/overview/location/Location"));
@@ -38,7 +37,6 @@ const AppRoutes = () => {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="components" element={<Components />} />
-            <Route path="arc" element={<Architecture />} />
             <Route path="projects" element={<Projects />} />
             <Route path="management" element={<Management />} />
             <Route path="location" element={<Location />} />

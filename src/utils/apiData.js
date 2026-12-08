@@ -22,14 +22,6 @@ export const DEFAULT_PAGE = [
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
   {
-    title: "Architecture",
-    path: "/arc",
-    category: "Overview",
-    icon: "Box",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
     title: "Projects",
     path: "/projects",
     category: "Overview",
@@ -378,136 +370,30 @@ export const ACCOUNTANT_PAGE = [
   },
 ];
 
-const createInfoTree = (projectName, category, sectionName, label) => [
-  {
-    id: "src",
-    name: "src",
-    type: "folder",
-    defaultOpen: true,
-    children: [
-      {
-        id: "components",
-        name: "components",
-        type: "folder",
-        defaultOpen: true,
-        children: [
-          {
-            id: "Info.txt",
-            name: "Info.txt",
-            type: "file",
-            path: "src / components / Info.txt",
-            code: `Project: ${projectName}\nCategory: ${category}\nSection: ${sectionName}\nItem: ${label}\n`,
-          },
-        ],
-      },
-    ],
-  },
-];
-
-const createSidebarItems = (projectId, projectName, category, sections) => {
-  const prefix = projectId.toLowerCase();
-  const baseInfo = [
-    { label: "Project", value: projectName },
-    { label: "Category", value: category },
-  ];
-
-  return sections.map((sec, sIdx) => ({
-    id: `${prefix}-sec-${sIdx + 1}`,
-    name: sec.name,
-    isOpen: Boolean(sec.isOpen ?? sIdx === 0),
-    files:
-      sec.files ||
-      createInfoTree(
-        projectName,
-        category,
-        sec.name,
-        sec.children
-          .map((c) => (typeof c === "string" ? c : c.name))
-          .join(", "),
-      ),
-    info: [
-      ...baseInfo,
-      { label: "Type", value: "Folder" },
-      { label: "Items", value: `${sec.children.length} Files` },
-      { label: "Created By", value: "Admin" },
-      { label: "Modified", value: "Sep 17, 2020 4:25" },
-    ],
-    children: sec.children.map((child, cIdx) => {
-      const item = typeof child === "string" ? { name: child } : child;
-      return {
-        id: item.id || `${prefix}-file-${sIdx + 1}-${cIdx + 1}`,
-        name: item.name,
-        files:
-          item.files ||
-          createInfoTree(projectName, category, sec.name, item.name),
-        info: item.info || [
-          ...baseInfo,
-          { label: "Section", value: sec.name },
-          { label: "Type", value: "File" },
-          { label: "Created By", value: "Admin" },
-          { label: "Modified", value: "Sep 17, 2020 4:25" },
-          { label: "Created", value: "Sep 10, 2020 2:25" },
-        ],
-      };
-    }),
-  }));
+const ROLE_SIDEBAR_PAGES = {
+  admin: DEFAULT_PAGE,
+  vendor: VENDOR_PAGE,
+  manager: MANAGER_PAGE,
+  hr: HR_PAGE,
+  accountant: ACCOUNTANT_PAGE,
 };
 
-const createProject = (id, name, category, sections) => ({
-  id,
-  name,
-  category,
-  sidebarItems: createSidebarItems(id, name, category, sections),
-});
-
-const CLIENT_SECTIONS = [
-  { name: "Information", children: ["Overview", "Components"] },
-  { name: "Updates", children: ["15-02-2026", "17-02-2026", "21-02-2026"] },
-];
-
-const CLIENT_PROJECTS = [
-  ["Inra Click", "Company"],
-  ["Krishi Engineering", "Metal"],
-  ["Jubliant Metal", "Metal"],
-  ["United Brothers", "Carpet"],
-  ["Shri Hari", "Hospital"],
-  ["Real Rainwear", "Raincoat"],
-  ["Petset Pro", "Pet"],
-  ["Mayur Computers", "Printer"],
-  ["Ashmita Vinyls", "PVC"],
-];
-
-export const APPDATA = [
-  createProject("PRJ-001", "Generic", "Sections", [
-    { name: "Common", children: ["Header", "Footer", "Components"] },
-    {
-      name: "Sections",
-      children: [
-        "HeroBanner",
-        "Banner",
-        "AboutUs",
-        "Product",
-        "Blogs",
-        "Testimonial",
-      ],
-    },
-  ]),
-  ...CLIENT_PROJECTS.map(([name, category], idx) =>
-    createProject(
-      `PRJ-${String(idx + 2).padStart(3, "0")}`,
-      name,
-      category,
-      CLIENT_SECTIONS,
-    ),
-  ),
-];
-
-export const SIDEBAR_ITEMS = APPDATA[0]?.sidebarItems || [];
-
-export const SETTINGS_LIST = [
-  { key: "completed", label: "Completed", defaultValue: true },
-  { key: "active", label: "Active", defaultValue: false },
-];
+export const getSidebarPages = (role = "vendor") => {
+  const raw = typeof role === "object" ? role?.role || role?.rolename || role?.name : role;
+  const low = String(raw || "vendor").toLowerCase().trim();
+  const resolved =
+    low === "admin" ||
+    low === "dev admin" ||
+    low === "dev_admin" ||
+    low === "devadmin" ||
+    low === "developer" ||
+    low === "superadmin" ||
+    low.includes("admin") ||
+    low.includes("dev")
+      ? "admin"
+      : low;
+  return [...(ROLE_SIDEBAR_PAGES[resolved] || VENDOR_PAGE)];
+};
 
 export const ICON_NAMES = [
   "Home",

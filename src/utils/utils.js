@@ -336,7 +336,6 @@ const PAGE_ROUTES = {
   "/overview/products": "Products",
   "/overview/blogs": "Blogs",
   "/overview/seo": "SEO",
-  "/architecture": "Architecture",
   "/campaign": "Campaign",
   "/campaign/whatsapp": "Whatsapp Campaign",
   "/campaign/whasapp": "Whatsapp Campaign",
@@ -411,7 +410,6 @@ export const normalizePageIdentifier = (pageOrRoute = "", parentGroup = "") => {
     low === "domians"
   )
     return "Domain";
-  if (low === "architecture") return "Architecture";
   if (low === "location") return "Location";
   if (low === "leads" || low === "lead") return "Leads";
   if (low === "campaign") return "Campaign";

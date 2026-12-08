@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { DEFAULT_PAGE } from "../../utils/apiData";
+import { getSidebarPages } from "../../utils/apiData";
 import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
 import { useAuth } from "../../feature/authSlice";
 import { useGetUserProfileQuery } from "../../feature/userSlice";
@@ -86,7 +86,8 @@ const Header = () => {
   const [notifications, setNotifications] = React.useState(INITIAL_NOTIFICATIONS);
 
   const pageTitle = React.useMemo(() => {
-    const matched = DEFAULT_PAGE.find((page) => page.path === pathname);
+    const pages = getSidebarPages(activeUser?.role || activeUser?.rolename || "vendor");
+    const matched = pages.find((page) => page.path === pathname);
     return (
       matched?.title ||
       pathname
@@ -97,7 +98,7 @@ const Header = () => {
         .replace(/\b\w/g, (char) => char.toUpperCase()) ||
       "Dashboard"
     );
-  }, [pathname]);
+  }, [pathname, activeUser]);
 
   React.useEffect(() => {
     document.body.classList.toggle("dark-mode", isDarkMode);
