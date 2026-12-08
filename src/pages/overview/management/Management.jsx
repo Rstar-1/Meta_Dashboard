@@ -34,6 +34,7 @@ import {
   getProductFormFields,
   getProductReviewFormFields,
   getSeoFormFields,
+  isAdminOrDevAdmin,
   sanitizeCrudFormData,
 } from "../../../components/forms/sections/CrudForm";
 
@@ -281,6 +282,43 @@ const resolveUserRef = (val, usersMap, fallbackName = "") => {
   return null;
 };
 
+const normalizeIdentity = (val) => String(val?._id?.$oid || val?._id || val?.id || val?.$oid || val || "").trim().toLowerCase();
+
+const matchesUserIdentity = (ref, currentUser) => {
+  if (!ref || !currentUser) return false;
+  const curId = normalizeIdentity(currentUser._id || currentUser.id || currentUser.userId);
+  const curEmail = String(currentUser.email || "").trim().toLowerCase();
+  const curMobile = String(currentUser.mobile || currentUser.phone || "").trim().toLowerCase();
+  const curName = String(currentUser.fullname || currentUser.name || "").trim().toLowerCase();
+
+  if (typeof ref === "string") {
+    const refLow = ref.trim().toLowerCase();
+    return Boolean(
+      (curId && refLow === curId) ||
+      (curEmail && refLow === curEmail) ||
+      (curMobile && refLow === curMobile) ||
+      (curName && refLow === curName),
+    );
+  }
+  if (typeof ref === "object") {
+    const refId = normalizeIdentity(ref._id?.$oid || ref._id || ref.id || ref.userId);
+    const refEmail = String(ref.email || "").trim().toLowerCase();
+    const refMobile = String(ref.mobile || ref.phone || "").trim().toLowerCase();
+    const refName = String(ref.fullname || ref.name || "").trim().toLowerCase();
+    if (curId && refId) return curId === refId;
+    if (curEmail && refEmail) return curEmail === refEmail;
+    if (curMobile && refMobile) return curMobile === refMobile;
+    return Boolean(curName && refName && curName === refName);
+  }
+  return false;
+};
+
+const isOwnerOrAssignedVendor = (item, currentUser) => {
+  if (!item || !currentUser) return false;
+  const creatorRefs = [item.createdby, item.createdBy, item.creator, item.userId, item.author, item.createdByName];
+  return creatorRefs.some((ref) => matchesUserIdentity(ref, currentUser));
+};
+
 const normalizeRow = (row, sectionKey, activeTab, usersMap = {}) => {
   if (!row || typeof row !== "object") return row;
   const createdby =
@@ -359,6 +397,7 @@ const normalizeRow = (row, sectionKey, activeTab, usersMap = {}) => {
 const Management = () => {
   const { user: currentUser, role: currentRole } = useCurrentUser();
   const userRole = currentUser || currentRole;
+  const isPrivilegedAdmin = React.useMemo(() => isAdminOrDevAdmin(userRole), [userRole]);
 
   const productsSlice = useProducts();
   const productCategoriesSlice = useProductCategories();
@@ -512,18 +551,22 @@ const Management = () => {
   ]);
 
   const refreshSectionCounts = React.useCallback(() => {
+    const countLimit = isPrivilegedAdmin ? 1 : 500;
     Promise.allSettled(
-      SECTION_META.map((sec) => sec.countApi({ limit: 1, isDeleted: false })),
+      SECTION_META.map((sec) => sec.countApi({ limit: countLimit, isDeleted: false })),
     ).then((results) => {
       const next = { Products: 0, "Product Category": 0, Blogs: 0, "Blog Category": 0, Seo: 0, Leads: 0 };
       results.forEach((res, idx) => {
         if (res.status === "fulfilled") {
-          next[SECTION_META[idx].key] = extractRows(res.value).total;
+          const extracted = extractRows(res.value);
+          next[SECTION_META[idx].key] = isPrivilegedAdmin
+            ? extracted.total
+            : extracted.rows.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length;
         }
       });
       setSectionCounts(next);
     });
-  }, []);
+  }, [isPrivilegedAdmin, currentUser]);
 
   React.useEffect(() => {
     refreshSectionCounts();
@@ -587,8 +630,11 @@ const Management = () => {
       .then((res) => {
         if (!active) return;
         const { rows: catRows } = extractRows(res);
+        const scopedCats = isPrivilegedAdmin
+          ? catRows
+          : catRows.filter((c) => isOwnerOrAssignedVendor(c, currentUser));
         setCategoryOptions(
-          catRows.map((c) => ({
+          scopedCats.map((c) => ({
             label: c.categoryName || c.name || "Category",
             value: String(c._id || c.id),
             id: c._id || c.id,
@@ -602,7 +648,7 @@ const Management = () => {
     return () => {
       active = false;
     };
-  }, [activeSection]);
+  }, [activeSection, isPrivilegedAdmin, currentUser]);
 
   React.useEffect(() => {
     if (activeTab !== "reviews" && activeSection !== "Leads") return undefined;
@@ -611,7 +657,13 @@ const Management = () => {
       activeSection === "Leads" || activeSection === "Products" ? getProductsApi : getBlogsApi;
     targetGetter({ limit: 100, isDeleted: false })
       .then((res) => {
-        if (active) setTargetItems(extractRows(res).rows);
+        if (!active) return;
+        const { rows: targetRows } = extractRows(res);
+        setTargetItems(
+          isPrivilegedAdmin
+            ? targetRows
+            : targetRows.filter((item) => isOwnerOrAssignedVendor(item, currentUser)),
+        );
       })
       .catch(() => {
         if (active) setTargetItems([]);
@@ -619,7 +671,7 @@ const Management = () => {
     return () => {
       active = false;
     };
-  }, [activeSection, activeTab]);
+  }, [activeSection, activeTab, isPrivilegedAdmin, currentUser]);
 
   const leadProductOptions = React.useMemo(
     () =>
@@ -677,18 +729,34 @@ const Management = () => {
     setPage(1);
   }, []);
 
-  const rows = React.useMemo(
-    () => (activeSlice.items || []).map((r) => normalizeRow(r, activeSection, activeTab, usersMap)),
-    [activeSlice.items, activeSection, activeTab, usersMap],
-  );
-  const total = activeSlice.total ?? 0;
+  const rows = React.useMemo(() => {
+    const normalized = (activeSlice.items || []).map((r) => normalizeRow(r, activeSection, activeTab, usersMap));
+    if (isPrivilegedAdmin) return normalized;
+    return normalized.filter((r) => isOwnerOrAssignedVendor(r, currentUser));
+  }, [activeSlice.items, activeSection, activeTab, usersMap, isPrivilegedAdmin, currentUser]);
+
+  const total = isPrivilegedAdmin ? (activeSlice.total ?? 0) : rows.length;
   const loading = Boolean(activeSlice.loading);
+
+  const visibleColumns = React.useMemo(() => {
+    const cols = Array.isArray(tabMeta.columns) ? tabMeta.columns : [];
+    if (isPrivilegedAdmin) return cols;
+    return cols.filter(
+      (c) =>
+        !["vendorBy", "VendorBy"].includes(c?.accessor) &&
+        String(c?.header || "").trim().toLowerCase() !== "vendor",
+    );
+  }, [tabMeta.columns, isPrivilegedAdmin]);
 
   const handleFetch = React.useCallback(
     async (params = {}) => {
       lastBaseParamsRef.current = params;
       try {
         const queryParams = { ...params, ...(tabMeta.extraParams || {}) };
+        if (!isPrivilegedAdmin) {
+          queryParams.page = 1;
+          queryParams.limit = 500;
+        }
         if (statusFilter !== "all") queryParams.isActive = statusFilter === "Active";
         if (categoryFilter !== "all") queryParams.categoryId = categoryFilter;
         if (severityFilter !== "all") queryParams.severity = severityFilter;
@@ -697,13 +765,29 @@ const Management = () => {
 
         const res = await activeSlice.fetch(queryParams);
         if (activeTab === "all" && activeSection !== "Leads" && statusFilter === "all" && !search.trim()) {
-          setSectionCounts((prev) => ({ ...prev, [activeSection]: Number(res?.total ?? prev[activeSection] ?? 0) }));
+          const nextCount = isPrivilegedAdmin
+            ? Number(res?.total ?? 0)
+            : (Array.isArray(res?.items) ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length : 0);
+          setSectionCounts((prev) => ({ ...prev, [activeSection]: nextCount }));
         }
       } catch {
         // slice state captures error cleanly
       }
     },
-    [activeSlice, tabMeta.extraParams, activeSection, activeTab, statusFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, search],
+    [
+      activeSlice,
+      tabMeta.extraParams,
+      isPrivilegedAdmin,
+      currentUser,
+      activeSection,
+      activeTab,
+      statusFilter,
+      categoryFilter,
+      severityFilter,
+      noindexFilter,
+      seoTypeFilter,
+      search,
+    ],
   );
 
   React.useEffect(() => {
@@ -751,13 +835,18 @@ const Management = () => {
       if (cleaned.totalStock !== undefined && cleaned.totalStock !== "") cleaned.totalStock = Number(cleaned.totalStock);
       if (cleaned.rating !== undefined && cleaned.rating !== "") cleaned.rating = Number(cleaned.rating);
       if (cleaned.noindex !== undefined) cleaned.noindex = cleaned.noindex === true || cleaned.noindex === "true";
+      const creatorId =
+        currentUser?._id?.$oid || currentUser?._id || currentUser?.id || currentUser?.userId || "";
+      if (!editingItem && !cleaned.createdBy && creatorId) {
+        cleaned.createdBy = creatorId;
+      }
       if (activeSection === "Leads") {
         setLeadCategory(null);
       }
 
       return cleaned;
     },
-    [tabMeta.extraParams, userRole, activeSection],
+    [tabMeta.extraParams, userRole, currentUser, activeSection],
   );
 
   const handleAdd = React.useCallback(
@@ -922,7 +1011,7 @@ const Management = () => {
       currentPage={page}
       onPageChange={setPage}
       addBtnText={tabMeta.addBtnText}
-      columns={tabMeta.columns}
+      columns={visibleColumns}
       data={rows}
       total={total}
       loading={loading}
