@@ -4,6 +4,7 @@ import Layout from "../components/layout/Layout";
 import Loader from "../components/common/generic/Loader";
 
 const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
+const Scheduler = React.lazy(() => import("../pages/scheduler/Scheduler"));
 const Components = React.lazy(() => import("../pages/management/Components"));
 const Projects = React.lazy(() => import("../pages/overview/projects/Projects"));
 const Management = React.lazy(() => import("../pages/overview/management/Management"));
@@ -36,6 +37,7 @@ const AppRoutes = () => {
           <Route path="/" element={<Layout />}>
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="scheduler" element={<Scheduler />} />
             <Route path="components" element={<Components />} />
             <Route path="projects" element={<Projects />} />
             <Route path="management" element={<Management />} />
@@ -43,6 +45,7 @@ const AppRoutes = () => {
             <Route path="hostinger" element={<Hostinger />} />
             <Route path="github" element={<Github />} />
             <Route path="social" element={<Social />} />
+            <Route path="profile" element={<Navigate to="/settings/profile" replace />} />
             <Route path="settings/profile" element={<Profile />} />
             <Route path="settings/users" element={<User />} />
             <Route path="settings/roles" element={<Role />} />

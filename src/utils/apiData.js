@@ -1,3 +1,150 @@
+import {
+  SCHEDULE_COLUMNS,
+  blogCategoriesTableColumns,
+  blogsTableColumns,
+  enquiryLeadsColumns,
+  leadsTableColumns,
+  manualLeadsColumns,
+  ordersLeadsColumns,
+  productCategoriesTableColumns,
+  productsTableColumns,
+  reviewsTableColumns,
+  rolesTableColumns,
+  seoTableColumns,
+  usersTableColumns,
+} from "./tableColumns";
+
+export * from "./tableColumns";
+
+export const SCHEDULE_FORM_FIELDS = [
+  {
+    name: "title",
+    label: "Task Title",
+    type: "text",
+    required: true,
+    placeholder: "Enter schedule title",
+  },
+  {
+    name: "role",
+    label: "Role",
+    type: "select",
+    required: true,
+    options: [
+      { label: "Vendor", value: "Vendor" },
+      { label: "Manager", value: "Manager" },
+      { label: "HR", value: "HR" },
+      { label: "Accountant", value: "Accountant" },
+    ],
+  },
+  {
+    name: "assignee",
+    label: "Assignee",
+    type: "text",
+    required: true,
+    placeholder: "Assign to team member",
+  },
+  {
+    name: "category",
+    label: "Category",
+    type: "select",
+    options: [
+      { label: "Operations", value: "Operations" },
+      { label: "Campaign", value: "Campaign" },
+      { label: "Payroll & Review", value: "Payroll & Review" },
+      { label: "Audit & Tax", value: "Audit & Tax" },
+    ],
+  },
+  {
+    name: "scheduledAt",
+    label: "Scheduled Date & Time",
+    type: "datetime-local",
+    required: true,
+  },
+  {
+    name: "priority",
+    label: "Priority",
+    type: "select",
+    options: [
+      { label: "Low", value: "low" },
+      { label: "Medium", value: "medium" },
+      { label: "High", value: "high" },
+    ],
+  },
+  {
+    name: "description",
+    label: "Description",
+    type: "textarea",
+    placeholder: "Schedule notes or agenda",
+  },
+  { name: "isActive", label: "Active", type: "checkbox" },
+];
+
+export const INITIAL_SCHEDULES = [
+  {
+    id: "SCH-001",
+    title: "Vendor Catalog Sync",
+    role: "Vendor",
+    assignee: "Aarav Sharma",
+    category: "Operations",
+    scheduledAt: "2026-04-10T10:00",
+    priority: "high",
+    description: "Sync inventory stock counts and seasonal pricing updates",
+    isActive: true,
+    isDeleted: false,
+  },
+  {
+    id: "SCH-002",
+    title: "Social Campaign Review",
+    role: "Manager",
+    assignee: "Priya Verma",
+    category: "Campaign",
+    scheduledAt: "2026-04-11T14:30",
+    priority: "medium",
+    description: "Approve weekly social media calendar and ad creatives",
+    isActive: true,
+    isDeleted: false,
+  },
+  {
+    id: "SCH-003",
+    title: "Monthly Onboarding Orientation",
+    role: "HR",
+    assignee: "Neha Kapoor",
+    category: "Payroll & Review",
+    scheduledAt: "2026-04-12T11:00",
+    priority: "medium",
+    description: "Conduct induction session and document verification",
+    isActive: true,
+    isDeleted: false,
+  },
+  {
+    id: "SCH-004",
+    title: "Q2 GST & Invoice Reconciliation",
+    role: "Accountant",
+    assignee: "Rohan Mehta",
+    category: "Audit & Tax",
+    scheduledAt: "2026-04-14T16:00",
+    priority: "high",
+    description: "Reconcile vendor payouts and monthly tax ledger entries",
+    isActive: true,
+    isDeleted: false,
+  },
+];
+
+const SCHEDULER_TABS = [
+  { icon: "Box", name: "Overview", value: "overview", tableLayout: false, filter: false, count: 0 },
+  {
+    icon: "Box",
+    name: "Scheduler",
+    value: "scheduler",
+    tableLayout: true,
+    filter: true,
+    count: 0,
+    columns: SCHEDULE_COLUMNS,
+    FORMFIELDS: SCHEDULE_FORM_FIELDS,
+  },
+  { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: SCHEDULE_COLUMNS },
+];
+
 // Admin Sidebar
 export const DEFAULT_PAGE = [
   {
@@ -11,8 +158,16 @@ export const DEFAULT_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
+    LayoutTitle: "Calendar",
+    LayoutDesc:
+      "Manage product master catalog, categories, stock levels, and customer reviews",
+    LayoutSidebar: ["Vendor", "Manager", "HR", "Accountant"].map((name) => ({
+      icon: "Box",
+      name,
+      count: 0,
+      LayoutTabs: SCHEDULER_TABS,
+    })),
   },
   {
     title: "Location",
@@ -42,8 +197,253 @@ export const DEFAULT_PAGE = [
     path: "/management",
     category: "Management",
     icon: "File",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
+    LayoutTitle: "Ecommerce",
+    LayoutDesc:
+      "Manage product master catalog, categories, stock levels, and customer reviews",
+    LayoutSidebar: [
+      {
+        icon: "Sheets",
+        name: "Products",
+        key: "Products",
+        color: "#1e74db",
+        count: 0,
+        entityName: "Product",
+        itemName: "products",
+        headerIcon: "Bag",
+        headerTitle: "Products & Inventory",
+        headerSub: "Manage product master catalog, categories, stock levels, and customer reviews",
+        filterDescription: "Filter products by inventory status, product category, severity, or search keywords",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "All Products",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: productsTableColumns,
+            tableTitle: "Product Master Catalog",
+            tableSubtitle: "Complete SKU inventory with live pricing, stock availability, and ratings",
+            searchPlaceholder: "Search by product name, SKU, price, or description...",
+            addBtnText: "Add Product",
+          },
+          {
+            icon: "Box",
+            name: "Review",
+            value: "reviews",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: reviewsTableColumns,
+            extraParams: { type: "product" },
+            tableTitle: "Product Reviews",
+            tableSubtitle: "Customer product ratings and moderation status",
+            searchPlaceholder: "Search product reviews...",
+            addBtnText: "Add Review",
+          },
+          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: productsTableColumns },
+        ],
+      },
+      {
+        icon: "Clipboard",
+        name: "Products Category",
+        key: "Product Category",
+        color: "#0ea5e9",
+        count: 0,
+        entityName: "Product Category",
+        itemName: "product categories",
+        headerIcon: "Box",
+        headerTitle: "Product Categories",
+        headerSub: "Organize SKU inventory by product categories and icon identifiers",
+        filterDescription: "Filter product categories by status or search keywords",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "All Categories",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: productCategoriesTableColumns,
+            tableTitle: "Product Categories",
+            tableSubtitle: "Organize SKU inventory by product category",
+            searchPlaceholder: "Search product categories...",
+            addBtnText: "Add Category",
+          },
+          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: productCategoriesTableColumns },
+        ],
+      },
+      {
+        icon: "Media",
+        name: "Blogs",
+        key: "Blogs",
+        color: "#6366f1",
+        count: 0,
+        entityName: "Blog",
+        itemName: "articles",
+        headerIcon: "Reports",
+        headerTitle: "Blogs & Editorial",
+        headerSub: "Manage editorial articles, read times, and reader reviews",
+        filterDescription: "Filter articles by publication status, blog category, or keyword search",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "All Articles",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: blogsTableColumns,
+            tableTitle: "Editorial Articles Master",
+            tableSubtitle: "Complete publication master with authors, categories, read times, and comments",
+            searchPlaceholder: "Search articles by title, excerpt, author, or ID...",
+            addBtnText: "Add Article",
+          },
+          {
+            icon: "Box",
+            name: "Review",
+            value: "reviews",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: reviewsTableColumns,
+            extraParams: { type: "blog" },
+            tableTitle: "Article Reviews",
+            tableSubtitle: "Reader ratings, feedback, and review moderation",
+            searchPlaceholder: "Search article reviews...",
+            addBtnText: "Add Review",
+          },
+          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: blogsTableColumns },
+        ],
+      },
+      {
+        icon: "Clipboard",
+        name: "Blogs Category",
+        key: "Blog Category",
+        color: "#8b5cf6",
+        count: 0,
+        entityName: "Blog Category",
+        itemName: "blog categories",
+        headerIcon: "Clipboard",
+        headerTitle: "Blog Categories",
+        headerSub: "Manage editorial topic categories and article counts",
+        filterDescription: "Filter blog categories by status or search keywords",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "All Categories",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: blogCategoriesTableColumns,
+            tableTitle: "Blog Categories",
+            tableSubtitle: "Manage editorial topic categories and article counts",
+            searchPlaceholder: "Search blog categories...",
+            addBtnText: "Add Category",
+          },
+          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: blogCategoriesTableColumns },
+        ],
+      },
+      {
+        icon: "Trending",
+        name: "Seo",
+        key: "Seo",
+        color: "#10b981",
+        count: 0,
+        entityName: "SEO",
+        itemName: "pages",
+        headerIcon: "Trending",
+        headerTitle: "SEO & Page Metadata",
+        headerSub: "Live status of search engine indexing, target keywords, and on-page metadata",
+        filterDescription: "Filter pages by indexation health, crawler status, or keywords",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "All Pages",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: seoTableColumns,
+            tableTitle: "Page Metadata & Health",
+            tableSubtitle: "Live status of search engine indexing, target keywords, and on-page metadata",
+            searchPlaceholder: "Search by page name, route, title, or keywords...",
+            addBtnText: "Add Page SEO",
+          },
+          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: seoTableColumns },
+        ],
+      },
+      {
+        icon: "Customers",
+        name: "Leads",
+        key: "Leads",
+        color: "#f59e0b",
+        count: 0,
+        entityName: "Lead",
+        itemName: "leads",
+        headerIcon: "Customers",
+        headerTitle: "Leads & Enquiries",
+        headerSub: "Manage enquiry leads, manual entries, product orders, and severity status",
+        filterDescription: "Filter leads by status, severity, or search keywords",
+        defaultTab: "enquiry",
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "Enquiry",
+            value: "enquiry",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: enquiryLeadsColumns,
+            extraParams: { category: "enquiry" },
+            tableTitle: "Enquiry Leads",
+            tableSubtitle: "Incoming customer enquiries, vendor assignments, and severity status",
+            searchPlaceholder: "Search enquiry leads by ID, name, mobile, or email...",
+            addBtnText: "Add Lead",
+          },
+          {
+            icon: "Box",
+            name: "Manual",
+            value: "manual",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: manualLeadsColumns,
+            extraParams: { category: "manual" },
+            tableTitle: "Manual Leads",
+            tableSubtitle: "Manually captured customer leads with location and severity",
+            searchPlaceholder: "Search manual leads by name, mobile, email, or location...",
+            addBtnText: "Add Lead",
+          },
+          {
+            icon: "Box",
+            name: "Orders",
+            value: "orders",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: ordersLeadsColumns,
+            extraParams: { category: "product" },
+            tableTitle: "Product Order Leads",
+            tableSubtitle: "Product order requests with specifications and quantities",
+            searchPlaceholder: "Search order leads by ID or product...",
+            addBtnText: "Add Order Lead",
+          },
+          {
+            icon: "trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: leadsTableColumns,
+            tableTitle: "Deleted Leads",
+          },
+        ],
+      },
+    ],
   },
   {
     title: "Accounts",
@@ -66,16 +466,74 @@ export const DEFAULT_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage authorized platform operators, credential assignments, and access roles",
+    LayoutTitle: "System Users",
+    LayoutDesc:
+      "Manage authorized platform operators, credential assignments, active sessions, and access roles",
+    LayoutSidebar: [
+      { icon: "Users", name: "All Users", role: "all", count: 0 },
+    ],
+    LayoutTabs: [
+      {
+        icon: "Users",
+        name: "All Users",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: usersTableColumns,
+        tableTitle: "User Directory",
+        searchPlaceholder: "Search users by name, email, role, or phone...",
+        addBtnText: "Add User",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: usersTableColumns,
+        tableTitle: "Deleted Users",
+      },
+    ],
   },
   {
     title: "Roles",
     path: "/settings/roles",
     category: "Settings",
     icon: "Settings",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Define security profiles, granular permissions, and access roles",
+    LayoutTitle: "Role Permissions & RBAC",
+    LayoutDesc:
+      "Define security profiles, granular permissions, privilege hierarchies, and user assignments",
+    LayoutSidebar: [],
+    LayoutTabs: [
+      {
+        icon: "Shield",
+        name: "All Roles",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: rolesTableColumns,
+        tableTitle: "Access Roles & Policies",
+        tableSubtitle:
+          "Define security profiles, granular permissions, privilege hierarchies, and user assignments",
+        searchPlaceholder: "Search roles by name or key...",
+        addBtnText: "Add Role",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: rolesTableColumns,
+        tableTitle: "Deleted Roles",
+      },
+    ],
   },
 ];
 
@@ -92,8 +550,7 @@ export const VENDOR_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
   },
   {
     title: "Location",
@@ -162,8 +619,7 @@ export const VENDOR_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -180,8 +636,7 @@ export const MANAGER_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
   },
   {
     title: "Location",
@@ -243,8 +698,7 @@ export const MANAGER_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -261,8 +715,7 @@ export const HR_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
   },
   {
     title: "Location",
@@ -300,8 +753,7 @@ export const HR_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -318,8 +770,7 @@ export const ACCOUNTANT_PAGE = [
     title: "Scheduler",
     path: "/scheduler",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage product master catalog",
   },
   {
     title: "Location",
@@ -365,8 +816,7 @@ export const ACCOUNTANT_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+    description: "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -379,8 +829,13 @@ const ROLE_SIDEBAR_PAGES = {
 };
 
 export const getSidebarPages = (role = "vendor") => {
-  const raw = typeof role === "object" ? role?.role || role?.rolename || role?.name : role;
-  const low = String(raw || "vendor").toLowerCase().trim();
+  const raw =
+    typeof role === "object"
+      ? role?.role || role?.rolename || role?.name || role?.roleId?.rolename || role?.roleId?.name
+      : role;
+  const low = String(raw || "vendor")
+    .toLowerCase()
+    .trim();
   const resolved =
     low === "admin" ||
     low === "dev admin" ||
@@ -391,7 +846,15 @@ export const getSidebarPages = (role = "vendor") => {
     low.includes("admin") ||
     low.includes("dev")
       ? "admin"
-      : low;
+      : low === "hr" || low.includes("hr")
+        ? "hr"
+        : low.includes("manager")
+          ? "manager"
+          : low.includes("accountant")
+            ? "accountant"
+            : low.includes("vendor")
+              ? "vendor"
+              : low;
   return [...(ROLE_SIDEBAR_PAGES[resolved] || VENDOR_PAGE)];
 };
 
@@ -624,770 +1087,3 @@ export const TABS = {
     { name: "Trash", value: "trash", params: { isDeleted: true } },
   ],
 };
-
-const commonTableColumns = [
-  {
-    header: "Status",
-    accessor: "isActive",
-    ui: "status",
-    style: { minWidth: "80px", maxWidth: "80px" },
-  },
-  {
-    header: "Created Date",
-    accessor: "createdAt",
-    ui: "date",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Updated Date",
-    accessor: "updatedAt",
-    ui: "date",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Actions",
-    accessor: "actions",
-    ui: "actions",
-    allowAllRoleActions: true,
-    canView: true,
-    canEdit: true,
-    canDelete: true,
-    style: { minWidth: "130px" },
-  },
-];
-
-export const rolesTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px", maxWidth: "40px" },
-  },
-  {
-    header: "Role ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Role Name",
-    accessor: "rolename",
-    ui: "badge",
-    style: { minWidth: "125px", maxWidth: "125px" },
-  },
-  {
-    header: "Permissions",
-    accessor: "permissions",
-    ui: "badge-list",
-    style: { minWidth: "300px", maxWidth: "300px" },
-  },
-  {
-    header: "Pages",
-    accessor: "pages",
-    ui: "badge-list",
-    style: { minWidth: "300px", maxWidth: "300px" },
-  },
-  {
-    header: "Users Assigned",
-    accessor: "usersassigned",
-    ui: "code",
-    className: "text-center",
-    style: { minWidth: "110px", maxWidth: "110px" },
-  },
-  ...commonTableColumns,
-];
-
-export const usersTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "User ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Name",
-    accessor: "fullname",
-    ui: "profile",
-    imageKey: "image",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Email",
-    accessor: "email",
-    ui: "text",
-    style: { minWidth: "200px" },
-  },
-  {
-    header: "Role",
-    accessor: "rolename",
-    ui: "badge",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Last Active",
-    accessor: "lastActive",
-    ui: "date",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "OTP Verified",
-    accessor: "isOtpVerified",
-    ui: "status",
-    style: { minWidth: "90px" },
-  },
-  ...commonTableColumns,
-];
-
-export const enquiryLeadsColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Lead ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Lead Name",
-    accessor: "name",
-    ui: "text",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Mobile",
-    accessor: "mobile",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Email",
-    accessor: "email",
-    ui: "text",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Severity",
-    accessor: "severity",
-    ui: "severity",
-    style: { minWidth: "95px" },
-  },
-  {
-    header: "Description",
-    accessor: "description",
-    ui: "desc",
-    style: { minWidth: "160px" },
-  },
-  ...commonTableColumns,
-];
-
-export const manualLeadsColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Lead ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Lead Name",
-    accessor: "name",
-    ui: "text",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Mobile",
-    accessor: "mobile",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Email",
-    accessor: "email",
-    ui: "text",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Location",
-    accessor: "location",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Severity",
-    accessor: "severity",
-    ui: "severity",
-    style: { minWidth: "95px" },
-  },
-  {
-    header: "Description",
-    accessor: "description",
-    ui: "desc",
-    style: { minWidth: "160px" },
-  },
-  ...commonTableColumns,
-];
-
-export const ordersLeadsColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Order ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Products",
-    accessor: "products",
-    ui: "lead-products",
-    style: { minWidth: "180px" },
-  },
-  {
-    header: "Quantity",
-    accessor: "quantity",
-    ui: "code",
-    style: { minWidth: "80px" },
-  },
-  ...commonTableColumns,
-];
-
-export const leadsTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Lead ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Category",
-    accessor: "category",
-    ui: "lead-category",
-    style: { minWidth: "95px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Products",
-    accessor: "products",
-    ui: "lead-products",
-    style: { minWidth: "180px" },
-  },
-  {
-    header: "Quantity",
-    accessor: "quantity",
-    ui: "code",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Lead Name",
-    accessor: "name",
-    ui: "text",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Mobile",
-    accessor: "mobile",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Email",
-    accessor: "email",
-    ui: "text",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Location",
-    accessor: "location",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Severity",
-    accessor: "severity",
-    ui: "severity",
-    style: { minWidth: "95px" },
-  },
-  {
-    header: "Description",
-    accessor: "description",
-    ui: "desc",
-    style: { minWidth: "160px" },
-  },
-  ...commonTableColumns,
-];
-
-leadsTableColumns.enquiry = enquiryLeadsColumns;
-leadsTableColumns.manual = manualLeadsColumns;
-leadsTableColumns.leads = manualLeadsColumns;
-leadsTableColumns.product = ordersLeadsColumns;
-leadsTableColumns.orders = ordersLeadsColumns;
-
-export const blogCategoriesTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Category ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "60px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Category Name",
-    accessor: "categoryName",
-    ui: "text",
-    style: { minWidth: "340px" },
-  },
-  {
-    header: "Blogs",
-    accessor: "count",
-    ui: "code",
-    style: { minWidth: "50px" },
-  },
-  ...commonTableColumns,
-];
-
-export const blogsTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Blog ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Blogs",
-    accessor: "blogName",
-    ui: "profile",
-    subKey: "description",
-    imageKey: "image",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Category",
-    accessor: "category",
-    ui: "badge",
-    style: { minWidth: "240px" },
-  },
-  {
-    header: "Tags",
-    accessor: "badges",
-    ui: "badge-list",
-    style: { minWidth: "180px" },
-  },
-  {
-    header: "Comments",
-    accessor: "comments",
-    ui: "code",
-    className: "text-center",
-    style: { minWidth: "60px" },
-  },
-  ...commonTableColumns,
-];
-
-export const reviewsTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Review ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "150px" },
-  },
-  {
-    header: "Product / Article",
-    accessor: "itemName",
-    ui: "profile",
-    subKey: "subText",
-    imageKey: "image",
-    style: { minWidth: "180px" },
-  },
-  {
-    header: "Rating",
-    accessor: "ratingDisplay",
-    ui: "code",
-    style: { minWidth: "110px" },
-  },
-  {
-    header: "Comment",
-    accessor: "comment",
-    ui: "desc",
-    style: { minWidth: "260px" },
-  },
-  {
-    header: "Status",
-    accessor: "isActive",
-    ui: "status",
-    style: { minWidth: "80px", maxWidth: "80px" },
-  },
-  {
-    header: "Date",
-    accessor: "createdAt",
-    ui: "date",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Actions",
-    accessor: "actions",
-    ui: "actions",
-    style: { minWidth: "110px" },
-  },
-];
-
-export const productCategoriesTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Category ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Product Category",
-    accessor: "categoryName",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "description",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Icon Name",
-    accessor: "iconName",
-    ui: "code",
-    className: "text-center",
-    style: { minWidth: "80px" },
-  },
-  {
-    header: "Products",
-    accessor: "count",
-    ui: "code",
-    className: "text-center",
-    style: { minWidth: "80px" },
-  },
-  ...commonTableColumns,
-];
-
-export const productsTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Product ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "200px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Product",
-    accessor: "productName",
-    ui: "profile",
-    subKey: "description",
-    imageKey: "image",
-    style: { minWidth: "240px" },
-  },
-  {
-    header: "Category",
-    accessor: "category",
-    ui: "badge",
-    style: { minWidth: "140px" },
-  },
-  {
-    header: "Price",
-    accessor: "price",
-    ui: "code",
-    style: { minWidth: "110px" },
-  },
-  {
-    header: "Stock",
-    accessor: "stock",
-    ui: "text",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Unit",
-    accessor: "unit",
-    ui: "badge",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Severity",
-    accessor: "severity",
-    ui: "severity",
-    style: { minWidth: "110px" },
-  },
-  ...commonTableColumns,
-];
-
-export const seoTableColumns = [
-  {
-    header: "",
-    accessor: "checkbox",
-    ui: "checkbox",
-    style: { minWidth: "40px" },
-  },
-  {
-    header: "Page & Route",
-    accessor: "pageName",
-    ui: "profile",
-    subKey: "path",
-    style: { minWidth: "180px" },
-  },
-  {
-    header: "Page ID",
-    accessor: "id",
-    ui: "code",
-    style: { minWidth: "100px" },
-  },
-  {
-    header: "Created By",
-    accessor: "createdby",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "200px" },
-  },
-  {
-    header: "Vendor",
-    accessor: "vendorBy",
-    ui: "profile",
-    imageKey: "avatar",
-    subKey: "mobile",
-    style: { minWidth: "160px" },
-  },
-  {
-    header: "Page Type",
-    accessor: "type",
-    ui: "badge",
-    style: { minWidth: "110px" },
-  },
-  {
-    header: "Meta Title",
-    accessor: "title",
-    ui: "text",
-    style: { minWidth: "250px" },
-  },
-  {
-    header: "Meta Description",
-    accessor: "description",
-    ui: "desc",
-    style: { minWidth: "280px" },
-  },
-  {
-    header: "Target Keyword",
-    accessor: "targetKeyword",
-    ui: "badge",
-    style: { minWidth: "170px" },
-  },
-  {
-    header: "Breadcrumbs",
-    accessor: "breadcrumbsText",
-    ui: "text",
-    style: { minWidth: "170px" },
-  },
-  {
-    header: "Score",
-    accessor: "seoScore",
-    ui: "code",
-    style: { minWidth: "90px" },
-  },
-  {
-    header: "Index Status",
-    accessor: "status",
-    ui: "status",
-    style: { minWidth: "120px" },
-  },
-  {
-    header: "Canonical URL",
-    accessor: "canonical",
-    ui: "code",
-    style: { minWidth: "220px" },
-  },
-  {
-    header: "Last Crawled",
-    accessor: "lastCrawled",
-    ui: "date",
-    style: { minWidth: "120px" },
-  },
-  ...commonTableColumns,
-];

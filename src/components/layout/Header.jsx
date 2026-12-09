@@ -1,7 +1,7 @@
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
-import { getSidebarPages } from "../../utils/apiData";
+import { DEFAULT_PAGE, getSidebarPages } from "../../utils/apiData";
 import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
 import { useAuth } from "../../feature/authSlice";
 import { useGetUserProfileQuery } from "../../feature/userSlice";
@@ -85,19 +85,29 @@ const Header = () => {
   const [openMenu, setOpenMenu] = React.useState(null);
   const [notifications, setNotifications] = React.useState(INITIAL_NOTIFICATIONS);
 
-  const pageTitle = React.useMemo(() => {
-    const pages = getSidebarPages(activeUser?.role || activeUser?.rolename || "vendor");
-    const matched = pages.find((page) => page.path === pathname);
-    return (
-      matched?.title ||
-      pathname
-        .split("/")
-        .filter(Boolean)
-        .pop()
-        ?.replace(/-/g, " ")
-        .replace(/\b\w/g, (char) => char.toUpperCase()) ||
-      "Dashboard"
+  const { pageTitle, pageDescription } = React.useMemo(() => {
+    const pages = getSidebarPages(
+      activeUser?.role ||
+        activeUser?.rolename ||
+        activeUser?.roleId?.rolename ||
+        activeUser?.roleId?.name ||
+        "vendor",
     );
+    const matched =
+      pages.find((page) => page.path === pathname) ||
+      DEFAULT_PAGE.find((page) => page.path === pathname);
+    return {
+      pageTitle:
+        matched?.title ||
+        pathname
+          .split("/")
+          .filter(Boolean)
+          .pop()
+          ?.replace(/-/g, " ")
+          .replace(/\b\w/g, (char) => char.toUpperCase()) ||
+        "Dashboard",
+      pageDescription: matched?.description || "",
+    };
   }, [pathname, activeUser]);
 
   React.useEffect(() => {
@@ -132,7 +142,7 @@ const Header = () => {
       {
         label: "Profile",
         icon: <Icon name="Users" width="14" height="14" />,
-        onClick: () => navigate("/profile"),
+        onClick: () => navigate("/settings/profile"),
       },
       {
         label: "Help",
@@ -210,7 +220,9 @@ const Header = () => {
           )}
           <div>
             <h2 className="mid-text text-secondary font-500">{pageTitle}</h2>
-            <p className="mini-text text-gray text-muted font-400">Lorem Ipsum</p>
+            {pageDescription && (
+              <p className="mini-text text-gray text-muted font-400">{pageDescription}</p>
+            )}
           </div>
         </div>
 

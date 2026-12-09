@@ -24,13 +24,21 @@ import {
 } from "../../utils";
 import { useRoles } from "../../feature/roleSlice";
 import { useUsers, setUsersDirectly, userApi } from "../../feature/userSlice";
-import { setAuthUser } from "../../feature/authSlice";
+import { useAuth, setAuthUser } from "../../feature/authSlice";
+
+const extractImageValue = (u) => {
+    const raw = u?.image || u?.avatar || u?.profileImage || u?.profilePicture || u?.photo || "";
+    const item = Array.isArray(raw) ? raw[0] : raw;
+    if (typeof item === "string") return item.trim();
+    if (item && typeof item === "object") return (item.url || item.src || item.path || item.secure_url || item.preview || "").trim();
+    return "";
+};
 
 const unwrapUserPayload = (res) => {
     let data = res?.data !== undefined ? res.data : res;
     if (data?.data && typeof data.data === "object" && !Array.isArray(data.data)) data = data.data;
     if (data?.user && typeof data.user === "object") return data.user;
-    return data;
+    return Array.isArray(data) ? data[0] : data;
 };
 
 // Navigation tabs array requested for mapping
@@ -231,13 +239,20 @@ const AccountSection = React.memo(
                 </div>
 
                 <div className="mt-8 bg-white p-15 rounded-5">
-                    <div className="w-full h-200 rounded-5 overflow-hidden relative">
-                        <Image
-                            src={resolvedAvatar}
-                            alt={profile.fullname || "User Profile"}
-                            className="w-full h-full object-cover bg-forth border-ec"
-                            referrerPolicy="no-referrer"
-                        />
+                    <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
+                        {resolvedAvatar ? (
+                            <Image
+                                src={resolvedAvatar}
+                                alt={profile.fullname || "User Profile"}
+                                className="w-full h-full object-cover"
+                                referrerPolicy="no-referrer"
+                            />
+                        ) : (
+                            <div className="flex flex-column items-center justify-center gap-6 text-gray">
+                                <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
+                                <p className="mini-text text-gray font-400">No profile photo uploaded</p>
+                            </div>
+                        )}
                         <Button
                             icon='Upload'
                             type="button"
@@ -246,7 +261,7 @@ const AccountSection = React.memo(
                             className='absolute bottom-0 right-0 rounded-30 m-5'
                             version='icon'
                         />
-                        {profile.image && (
+                        {(profile.image || resolvedAvatar) && (
                             <Button
                                 icon='Trash'
                                 type="button"
@@ -867,6 +882,7 @@ CompleteProfileCard.displayName = "CompleteProfileCard";
 const Profile = () => {
     const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
     const { users, resetPassword: resetPasswordUser, dispatch } = useUsers();
+    const { user: authUser } = useAuth();
 
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -875,9 +891,13 @@ const Profile = () => {
 
     const fileInputRef = useRef(null);
     const rolesRef = useRef(roles);
+    const authUserRef = useRef(authUser);
     useEffect(() => {
         rolesRef.current = roles;
     }, [roles]);
+    useEffect(() => {
+        authUserRef.current = authUser;
+    }, [authUser]);
 
     // User schema state matching mongoose userSchema
     const [profile, setProfile] = useState({
@@ -964,7 +984,7 @@ const Profile = () => {
                 fullname: u.fullname || u.name || "",
                 email: (u.email || "").toLowerCase().trim(),
                 mobile: u.mobile || "",
-                image: u.image || u.avatar || "",
+                image: extractImageValue(u),
                 address: addrList,
                 social: socialList,
                 roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
@@ -981,31 +1001,56 @@ const Profile = () => {
 
         (async () => {
             try {
+                const cached = getCurrentUser();
+                const reduxUser = authUserRef.current;
                 let remoteUser = null;
                 try {
                     const res = await getUserProfileApi();
                     remoteUser = unwrapUserPayload(res);
                 } catch {
-                    const cached = getCurrentUser();
-                    const cachedId = cached?._id || cached?.id;
-                    if (cachedId) {
-                        try {
-                            const byIdRes = await getUserByIdApi(cachedId);
-                            remoteUser = unwrapUserPayload(byIdRes);
-                        } catch {
-                            // keep cached user fallback
-                        }
-                    }
+                    // fallback to getUserByIdApi below
                 }
 
                 const validRemote =
                     remoteUser && typeof remoteUser === "object" && (remoteUser._id || remoteUser.id || remoteUser.email || remoteUser.fullname)
                         ? remoteUser
                         : null;
-                const normalized = normalizeUserData(validRemote || getCurrentUser());
+
+                let byIdUser = null;
+                const lookupId = validRemote?._id || validRemote?.id || cached?._id || cached?.id || reduxUser?._id || reduxUser?.id;
+                if (lookupId && (!validRemote || !extractImageValue(validRemote))) {
+                    try {
+                        const byIdRes = await getUserByIdApi(lookupId);
+                        const parsed = unwrapUserPayload(byIdRes);
+                        if (parsed && typeof parsed === "object" && (parsed._id || parsed.id || parsed.email || parsed.fullname)) {
+                            byIdUser = parsed;
+                        }
+                    } catch {
+                        // keep remote/cached fallback
+                    }
+                }
+
+                const avatarCleared = Boolean(cached?._avatarCleared && !extractImageValue(validRemote) && !extractImageValue(byIdUser));
+                const resolvedImage = avatarCleared
+                    ? ""
+                    : extractImageValue(validRemote) ||
+                      extractImageValue(byIdUser) ||
+                      extractImageValue(cached) ||
+                      extractImageValue(reduxUser) ||
+                      "";
+
+                const mergedSource = {
+                    ...(cached || {}),
+                    ...(reduxUser || {}),
+                    ...(byIdUser || {}),
+                    ...(validRemote || {}),
+                    image: resolvedImage,
+                };
+                const normalized = normalizeUserData(mergedSource);
                 if (active && normalized) {
                     setProfile(normalized);
-                    setCurrentUser(normalized);
+                    setPreviewImage(normalized.image || "");
+                    setCurrentUser({ ...normalized, avatar: normalized.image || "" });
                 }
             } catch {
                 if (active) showToast("Unable to load latest profile from server", "warning");
@@ -1103,7 +1148,7 @@ const Profile = () => {
                 const isClearingImg = patch?.image === "";
                 const resolvedImg = isClearingImg
                     ? ""
-                    : validUpdated?.image || validUpdated?.avatar || payload.image || "";
+                    : extractImageValue(validUpdated) || payload.image || "";
                 const normalized = normalizeUserData({
                     ...profile,
                     ...payload,
@@ -1276,8 +1321,9 @@ const Profile = () => {
         [profile, resolvedRoleName]
     );
 
-    const resolvedAvatar = resolveImagePath(
-        previewImage || profile.image || "/images/avatar-default.svg"
+    const resolvedAvatar = useMemo(
+        () => resolveImagePath(previewImage || profile.image || ""),
+        [previewImage, profile.image],
     );
 
     if (loading) {

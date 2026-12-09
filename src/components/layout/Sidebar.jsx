@@ -3,7 +3,9 @@ import { NavLink } from "react-router-dom";
 
 import Icon from "../common/Icon";
 import Fields from "../forms/Fields";
-import { DEFAULT_PAGE } from "../../utils/apiData";
+import { getSidebarPages } from "../../utils/apiData";
+import { useCurrentUser } from "../../utils";
+import { useAuth } from "../../feature/authSlice";
 import Container from "../common/Container";
 
 const buildMenuFromPages = (pages = []) => {
@@ -245,10 +247,27 @@ const Sidebar = ({
     subtitle = "AI Automate",
 }) => {
     const [searchQuery, setSearchQuery] = React.useState("");
+    const { user: authUser } = useAuth();
+    const { user: syncedUser, role: currentRole } = useCurrentUser();
+
+    const activeRole = React.useMemo(
+        () =>
+            syncedUser?.role ||
+            syncedUser?.rolename ||
+            syncedUser?.roleId?.rolename ||
+            syncedUser?.roleId?.name ||
+            authUser?.role ||
+            authUser?.rolename ||
+            authUser?.roleId?.rolename ||
+            authUser?.roleId?.name ||
+            currentRole ||
+            "vendor",
+        [syncedUser, authUser, currentRole],
+    );
 
     const resolvedMenuItems = React.useMemo(
-        () => (menuItems && menuItems.length > 0 ? menuItems : buildMenuFromPages(DEFAULT_PAGE)),
-        [menuItems]
+        () => (menuItems && menuItems.length > 0 ? menuItems : buildMenuFromPages(getSidebarPages(activeRole))),
+        [menuItems, activeRole],
     );
 
     React.useEffect(() => {

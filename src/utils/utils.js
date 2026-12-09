@@ -535,7 +535,7 @@ export const getFirstAllowedRoute = (roleOrUser) => {
     { page: "Domian", route: "/settings/domain" },
     { page: "System Users", route: "/settings/users" },
     { page: "Roles", route: "/settings/roles" },
-    { page: "Profile", route: "/profile" },
+    { page: "Profile", route: "/settings/profile" },
   ];
 
   for (const item of PRIORITY_ROUTES) {
