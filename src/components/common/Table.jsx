@@ -136,9 +136,9 @@ const ProfileCell = React.memo(({ col, row }) => {
     const subText = getFirstValue([obj, !isCreator && !isVendor ? row : null], [col.subKey, col.emailKey, "mobile", "phone", "email", "sub", "path", "sku", "author"]);
 
     const imgUrl = extractImage(
-        isCreator
+        isCreator || isVendor
             ? getFirstValue(obj, [col.imageKey, "avatar", "image", "profileImage", "photo", "avatarUrl", "profileImg", "url", "src"]) ||
-              getFirstValue(row, ["creatorImage", "authorImage", "creatorAvatar", "authorAvatar"])
+              (isCreator ? getFirstValue(row, ["creatorImage", "authorImage", "creatorAvatar", "authorAvatar"]) : "")
             : getFirstValue(scope, [col.imageKey, "image", "avatar", "thumbnail", "profileImage", "url", "src"]) || row?.images?.[0]
     );
 

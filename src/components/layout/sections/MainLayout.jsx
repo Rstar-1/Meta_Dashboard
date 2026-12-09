@@ -19,7 +19,6 @@ import {
   formatDate,
   isAdminOrDevAdmin,
   canPerformAction,
-  isFullAccess,
   showToast,
 } from "../../../utils";
 import { useRoles } from "../../../feature/roleSlice";
@@ -488,8 +487,8 @@ const MainLayout = React.memo(
     const [isFormSubmitting, setIsFormSubmitting] = React.useState(false);
 
     const isPrivilegedUser = React.useMemo(() => {
-      const roleStr = String(currentRole || currentUser?.role || currentUser?.rolename || "").toLowerCase().trim();
-      return Boolean(isAdmin || isAdminOrDevAdmin(currentRole || currentUser) || roleStr.includes("admin") || isFullAccess(currentUser?.permissions || currentUser?.pages));
+      const roleStr = String(currentRole || currentUser?.role || currentUser?.rolename || currentUser?.roleId?.rolename || "").toLowerCase().trim();
+      return Boolean(isAdmin || isAdminOrDevAdmin(currentRole || currentUser) || roleStr.includes("admin"));
     }, [currentRole, currentUser, isAdmin]);
 
     const loggedInRoleName = React.useMemo(() => String(currentUser?.rolename || currentUser?.role || currentUser?.roleId?.rolename || currentRole || "").trim(), [currentUser, currentRole]);
@@ -523,12 +522,10 @@ const MainLayout = React.memo(
 
     const [roleFilter, setRoleFilter] = React.useState("all");
     const [permissionFilter, setPermissionFilter] = React.useState("all");
-    const [userRoleFilter, setUserRoleFilter] = React.useState(() => (!isPrivilegedUser && loggedInRoleKey && loggedInRoleKey !== "vendor" ? loggedInRoleKey : "all"));
+    const [userRoleFilter, setUserRoleFilter] = React.useState(() => (!isPrivilegedUser && loggedInRoleKey ? loggedInRoleKey : "all"));
     const [userCategory, setUserCategory] = React.useState(() =>
       !isPrivilegedUser && loggedInRoleName
-        ? loggedInRoleKey === "vendor"
-          ? "My Users"
-          : `${loggedInRoleName.charAt(0).toUpperCase() + loggedInRoleName.slice(1)} Users`
+        ? `${loggedInRoleName.charAt(0).toUpperCase() + loggedInRoleName.slice(1)} Users`
         : "All Users",
     );
     const [roleSelectedPages, setRoleSelectedPages] = React.useState(null);
@@ -538,10 +535,10 @@ const MainLayout = React.memo(
 
     const userSidebarItems = React.useMemo(() => {
       if (entityName !== "User") return null;
-      const totalCount = total || (Array.isArray(data) ? data.length : 0);
+      const totalCount = isPrivilegedUser ? (total || (Array.isArray(data) ? data.length : 0)) : (Array.isArray(data) ? data.length : 0);
       if (!isPrivilegedUser && loggedInRoleKey) {
-        const displayName = loggedInRoleKey === "vendor" ? "My Users" : `${loggedInRoleName.charAt(0).toUpperCase() + loggedInRoleName.slice(1)} Users`;
-        return [{ name: displayName, role: loggedInRoleKey === "vendor" ? "all" : loggedInRoleKey, color: PALETTE[0], icon: "Users", count: totalCount }];
+        const displayName = `${loggedInRoleName.charAt(0).toUpperCase() + loggedInRoleName.slice(1)} Users`;
+        return [{ name: displayName, role: loggedInRoleKey, color: PALETTE[0], icon: "Users", count: totalCount }];
       }
       const counts = (Array.isArray(data) ? data : []).reduce((acc, u) => {
         const k = String(u.role || u.rolename || "").toLowerCase();
@@ -713,7 +710,7 @@ const MainLayout = React.memo(
         tableSubtitle: tableSubtitle || activeTabConfig?.tableSubtitle || userDynamicSubtitle || preset.tableSubtitle || `Manage ${entityName.toLowerCase()} entries, details, and status updates`,
         searchPlaceholder: searchPlaceholder || activeTabConfig?.searchPlaceholder || preset.searchPlaceholder || `Search ${itemName || entityName.toLowerCase()}...`,
         addBtnText: addBtnText || activeTabConfig?.addBtnText || preset.addBtnText || `Add ${entityName || "Item"}`,
-        headerIcon: headerIcon || activeSidebarConfig?.headerIcon || pageConfig?.icon || preset.headerIcon,
+        headerIcon: headerIcon || activeSidebarConfig?.headerIcon || pageConfig?.headerIcon || pageConfig?.icon || preset.headerIcon,
         headerTitle: headerTitle || activeSidebarConfig?.headerTitle || pageConfig?.LayoutTitle || preset.headerTitle,
         headerSub: headerSub || activeSidebarConfig?.headerSub || pageConfig?.LayoutDesc || preset.headerSub,
         formFields: formFieldsBuilder,
@@ -765,16 +762,16 @@ const MainLayout = React.memo(
 
         if (entityName === "User") {
           const currentRoles = rolesRef.current || [];
-          if (!isPrivilegedUser && loggedInRoleKey === "vendor") {
+          if (!isPrivilegedUser) {
+            params.limit = 500;
             const uId = getCreatorId(currentUser);
-            if (uId) params.userId = uId;
-          } else {
-            const targetRole = !isPrivilegedUser && loggedInRoleKey ? loggedInRoleKey : userRoleFilter !== "all" ? userRoleFilter.toLowerCase().trim() : "";
-            if (targetRole) {
-              const matched = currentRoles.find((r) => getRoleName(r).toLowerCase() === targetRole || (!isPrivilegedUser && String(r._id) === String(loggedInRoleId)));
-              if (matched?._id || (!isPrivilegedUser && loggedInRoleId)) params.roleId = matched?._id || loggedInRoleId;
-              params.role = matched?.rolename || matched?.name || (!isPrivilegedUser ? loggedInRoleName : targetRole) || targetRole;
-            }
+            if (uId && loggedInRoleKey === "vendor") params.userId = uId;
+          }
+          const targetRole = !isPrivilegedUser && loggedInRoleKey ? loggedInRoleKey : userRoleFilter !== "all" ? userRoleFilter.toLowerCase().trim() : "";
+          if (targetRole) {
+            const matched = currentRoles.find((r) => getRoleName(r).toLowerCase() === targetRole || (!isPrivilegedUser && String(r._id) === String(loggedInRoleId)));
+            if (matched?._id || (!isPrivilegedUser && loggedInRoleId)) params.roleId = matched?._id || loggedInRoleId;
+            params.role = matched?.rolename || matched?.name || (!isPrivilegedUser ? loggedInRoleName : targetRole) || targetRole;
           }
         } else if (entityName === "Role" && roleFilter !== "all") {
           params.search = roleFilter;
@@ -1155,7 +1152,7 @@ const MainLayout = React.memo(
               tabs={sanitizedTabs}
               activeTab={activeTab}
               onTabChange={handleTabChange}
-              filterDescription={filterDescription || activeSidebarConfig?.filterDescription || `Filter ${entityName?.toLowerCase()}s by status or search keywords`}
+              filterDescription={filterDescription || activeSidebarConfig?.filterDescription || pageConfig?.filterDescription || `Filter ${entityName?.toLowerCase()}s by status or search keywords`}
               filterInputs={resolvedFilterInputs}
               hasActiveFilters={hasActiveFilters}
               onClearAllFilters={handleClearAllFilters}

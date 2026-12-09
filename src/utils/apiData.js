@@ -131,7 +131,14 @@ export const INITIAL_SCHEDULES = [
 ];
 
 const SCHEDULER_TABS = [
-  { icon: "Box", name: "Overview", value: "overview", tableLayout: false, filter: false, count: 0 },
+  {
+    icon: "Box",
+    name: "Overview",
+    value: "overview",
+    tableLayout: false,
+    filter: false,
+    count: 0,
+  },
   {
     icon: "Box",
     name: "Scheduler",
@@ -142,8 +149,338 @@ const SCHEDULER_TABS = [
     columns: SCHEDULE_COLUMNS,
     FORMFIELDS: SCHEDULE_FORM_FIELDS,
   },
-  { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: SCHEDULE_COLUMNS },
+  {
+    icon: "trash",
+    name: "Trash",
+    value: "trash",
+    tableLayout: true,
+    filter: true,
+    count: 0,
+    columns: SCHEDULE_COLUMNS,
+  },
 ];
+
+export const CATALOG_SECTIONS = {
+  Products: {
+    icon: "Sheets",
+    name: "Products",
+    key: "Products",
+    color: "#1e74db",
+    count: 0,
+    entityName: "Product",
+    itemName: "products",
+    headerIcon: "Bag",
+    headerTitle: "Products & Inventory",
+    headerSub:
+      "Manage product master catalog, categories, stock levels, and customer reviews",
+    filterDescription:
+      "Filter products by inventory status, product category, severity, or search keywords",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "All Products",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: productsTableColumns,
+        tableTitle: "Product Master Catalog",
+        tableSubtitle:
+          "Complete SKU inventory with live pricing, stock availability, and ratings",
+        searchPlaceholder:
+          "Search by product name, SKU, price, or description...",
+        addBtnText: "Add Product",
+      },
+      {
+        icon: "Box",
+        name: "Review",
+        value: "reviews",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: reviewsTableColumns,
+        extraParams: { type: "product" },
+        tableTitle: "Product Reviews",
+        tableSubtitle: "Customer product ratings and moderation status",
+        searchPlaceholder: "Search product reviews...",
+        addBtnText: "Add Review",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: productsTableColumns,
+      },
+    ],
+  },
+  "Product Category": {
+    icon: "Clipboard",
+    name: "Products Category",
+    key: "Product Category",
+    color: "#0ea5e9",
+    count: 0,
+    entityName: "Product Category",
+    itemName: "product categories",
+    headerIcon: "Box",
+    headerTitle: "Product Categories",
+    headerSub:
+      "Organize SKU inventory by product categories and icon identifiers",
+    filterDescription: "Filter product categories by status or search keywords",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "All Categories",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: productCategoriesTableColumns,
+        tableTitle: "Product Categories",
+        tableSubtitle: "Organize SKU inventory by product category",
+        searchPlaceholder: "Search product categories...",
+        addBtnText: "Add Category",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: productCategoriesTableColumns,
+      },
+    ],
+  },
+  Blogs: {
+    icon: "Media",
+    name: "Blogs",
+    key: "Blogs",
+    color: "#6366f1",
+    count: 0,
+    entityName: "Blog",
+    itemName: "articles",
+    headerIcon: "Reports",
+    headerTitle: "Blogs & Editorial",
+    headerSub: "Manage editorial articles, read times, and reader reviews",
+    filterDescription:
+      "Filter articles by publication status, blog category, or keyword search",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "All Articles",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: blogsTableColumns,
+        tableTitle: "Editorial Articles Master",
+        tableSubtitle:
+          "Complete publication master with authors, categories, read times, and comments",
+        searchPlaceholder:
+          "Search articles by title, excerpt, author, or ID...",
+        addBtnText: "Add Article",
+      },
+      {
+        icon: "Box",
+        name: "Review",
+        value: "reviews",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: reviewsTableColumns,
+        extraParams: { type: "blog" },
+        tableTitle: "Article Reviews",
+        tableSubtitle: "Reader ratings, feedback, and review moderation",
+        searchPlaceholder: "Search article reviews...",
+        addBtnText: "Add Review",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: blogsTableColumns,
+      },
+    ],
+  },
+  "Blog Category": {
+    icon: "Clipboard",
+    name: "Blogs Category",
+    key: "Blog Category",
+    color: "#8b5cf6",
+    count: 0,
+    entityName: "Blog Category",
+    itemName: "blog categories",
+    headerIcon: "Clipboard",
+    headerTitle: "Blog Categories",
+    headerSub: "Manage editorial topic categories and article counts",
+    filterDescription: "Filter blog categories by status or search keywords",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "All Categories",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: blogCategoriesTableColumns,
+        tableTitle: "Blog Categories",
+        tableSubtitle: "Manage editorial topic categories and article counts",
+        searchPlaceholder: "Search blog categories...",
+        addBtnText: "Add Category",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: blogCategoriesTableColumns,
+      },
+    ],
+  },
+  Seo: {
+    icon: "Trending",
+    name: "Seo",
+    key: "Seo",
+    color: "#10b981",
+    count: 0,
+    entityName: "SEO",
+    itemName: "pages",
+    headerIcon: "Trending",
+    headerTitle: "SEO & Page Metadata",
+    headerSub:
+      "Live status of search engine indexing, target keywords, and on-page metadata",
+    filterDescription:
+      "Filter pages by indexation health, crawler status, or keywords",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "All Pages",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: seoTableColumns,
+        tableTitle: "Page Metadata & Health",
+        tableSubtitle:
+          "Live status of search engine indexing, target keywords, and on-page metadata",
+        searchPlaceholder: "Search by page name, route, title, or keywords...",
+        addBtnText: "Add Page SEO",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: seoTableColumns,
+      },
+    ],
+  },
+  Leads: {
+    icon: "Customers",
+    name: "Leads",
+    key: "Leads",
+    color: "#f59e0b",
+    count: 0,
+    entityName: "Lead",
+    itemName: "leads",
+    headerIcon: "Customers",
+    headerTitle: "Leads & Enquiries",
+    headerSub:
+      "Manage enquiry leads, manual entries, product orders, and severity status",
+    filterDescription: "Filter leads by status, severity, or search keywords",
+    defaultTab: "enquiry",
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "Enquiry",
+        value: "enquiry",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: enquiryLeadsColumns,
+        extraParams: { category: "enquiry" },
+        tableTitle: "Enquiry Leads",
+        tableSubtitle:
+          "Incoming customer enquiries, vendor assignments, and severity status",
+        searchPlaceholder:
+          "Search enquiry leads by ID, name, mobile, or email...",
+        addBtnText: "Add Lead",
+      },
+      {
+        icon: "Box",
+        name: "Manual",
+        value: "manual",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: manualLeadsColumns,
+        extraParams: { category: "manual" },
+        tableTitle: "Manual Leads",
+        tableSubtitle:
+          "Manually captured customer leads with location and severity",
+        searchPlaceholder:
+          "Search manual leads by name, mobile, email, or location...",
+        addBtnText: "Add Lead",
+      },
+      {
+        icon: "Box",
+        name: "Orders",
+        value: "orders",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: ordersLeadsColumns,
+        extraParams: { category: "product" },
+        tableTitle: "Product Order Leads",
+        tableSubtitle:
+          "Product order requests with specifications and quantities",
+        searchPlaceholder: "Search order leads by ID or product...",
+        addBtnText: "Add Order Lead",
+      },
+      {
+        icon: "trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: leadsTableColumns,
+        tableTitle: "Deleted Leads",
+      },
+    ],
+  },
+};
+
+const toVendorPageConfig = (sectionKey, { title, path, category, icon }) => {
+  const sec = CATALOG_SECTIONS[sectionKey];
+  return {
+    title,
+    path,
+    ...(category ? { category } : {}),
+    icon,
+    sectionKey,
+    description: sec.headerSub,
+    entityName: sec.entityName,
+    itemName: sec.itemName,
+    headerIcon: sec.headerIcon,
+    LayoutTitle: sec.headerTitle,
+    LayoutDesc: sec.headerSub,
+    filterDescription: sec.filterDescription,
+    defaultTab: sec.defaultTab,
+    LayoutSidebar: [],
+    LayoutTabs: sec.LayoutTabs,
+  };
+};
 
 // Admin Sidebar
 export const DEFAULT_PAGE = [
@@ -201,249 +538,7 @@ export const DEFAULT_PAGE = [
     LayoutTitle: "Ecommerce",
     LayoutDesc:
       "Manage product master catalog, categories, stock levels, and customer reviews",
-    LayoutSidebar: [
-      {
-        icon: "Sheets",
-        name: "Products",
-        key: "Products",
-        color: "#1e74db",
-        count: 0,
-        entityName: "Product",
-        itemName: "products",
-        headerIcon: "Bag",
-        headerTitle: "Products & Inventory",
-        headerSub: "Manage product master catalog, categories, stock levels, and customer reviews",
-        filterDescription: "Filter products by inventory status, product category, severity, or search keywords",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "All Products",
-            value: "all",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: productsTableColumns,
-            tableTitle: "Product Master Catalog",
-            tableSubtitle: "Complete SKU inventory with live pricing, stock availability, and ratings",
-            searchPlaceholder: "Search by product name, SKU, price, or description...",
-            addBtnText: "Add Product",
-          },
-          {
-            icon: "Box",
-            name: "Review",
-            value: "reviews",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: reviewsTableColumns,
-            extraParams: { type: "product" },
-            tableTitle: "Product Reviews",
-            tableSubtitle: "Customer product ratings and moderation status",
-            searchPlaceholder: "Search product reviews...",
-            addBtnText: "Add Review",
-          },
-          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: productsTableColumns },
-        ],
-      },
-      {
-        icon: "Clipboard",
-        name: "Products Category",
-        key: "Product Category",
-        color: "#0ea5e9",
-        count: 0,
-        entityName: "Product Category",
-        itemName: "product categories",
-        headerIcon: "Box",
-        headerTitle: "Product Categories",
-        headerSub: "Organize SKU inventory by product categories and icon identifiers",
-        filterDescription: "Filter product categories by status or search keywords",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "All Categories",
-            value: "all",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: productCategoriesTableColumns,
-            tableTitle: "Product Categories",
-            tableSubtitle: "Organize SKU inventory by product category",
-            searchPlaceholder: "Search product categories...",
-            addBtnText: "Add Category",
-          },
-          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: productCategoriesTableColumns },
-        ],
-      },
-      {
-        icon: "Media",
-        name: "Blogs",
-        key: "Blogs",
-        color: "#6366f1",
-        count: 0,
-        entityName: "Blog",
-        itemName: "articles",
-        headerIcon: "Reports",
-        headerTitle: "Blogs & Editorial",
-        headerSub: "Manage editorial articles, read times, and reader reviews",
-        filterDescription: "Filter articles by publication status, blog category, or keyword search",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "All Articles",
-            value: "all",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: blogsTableColumns,
-            tableTitle: "Editorial Articles Master",
-            tableSubtitle: "Complete publication master with authors, categories, read times, and comments",
-            searchPlaceholder: "Search articles by title, excerpt, author, or ID...",
-            addBtnText: "Add Article",
-          },
-          {
-            icon: "Box",
-            name: "Review",
-            value: "reviews",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: reviewsTableColumns,
-            extraParams: { type: "blog" },
-            tableTitle: "Article Reviews",
-            tableSubtitle: "Reader ratings, feedback, and review moderation",
-            searchPlaceholder: "Search article reviews...",
-            addBtnText: "Add Review",
-          },
-          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: blogsTableColumns },
-        ],
-      },
-      {
-        icon: "Clipboard",
-        name: "Blogs Category",
-        key: "Blog Category",
-        color: "#8b5cf6",
-        count: 0,
-        entityName: "Blog Category",
-        itemName: "blog categories",
-        headerIcon: "Clipboard",
-        headerTitle: "Blog Categories",
-        headerSub: "Manage editorial topic categories and article counts",
-        filterDescription: "Filter blog categories by status or search keywords",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "All Categories",
-            value: "all",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: blogCategoriesTableColumns,
-            tableTitle: "Blog Categories",
-            tableSubtitle: "Manage editorial topic categories and article counts",
-            searchPlaceholder: "Search blog categories...",
-            addBtnText: "Add Category",
-          },
-          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: blogCategoriesTableColumns },
-        ],
-      },
-      {
-        icon: "Trending",
-        name: "Seo",
-        key: "Seo",
-        color: "#10b981",
-        count: 0,
-        entityName: "SEO",
-        itemName: "pages",
-        headerIcon: "Trending",
-        headerTitle: "SEO & Page Metadata",
-        headerSub: "Live status of search engine indexing, target keywords, and on-page metadata",
-        filterDescription: "Filter pages by indexation health, crawler status, or keywords",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "All Pages",
-            value: "all",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: seoTableColumns,
-            tableTitle: "Page Metadata & Health",
-            tableSubtitle: "Live status of search engine indexing, target keywords, and on-page metadata",
-            searchPlaceholder: "Search by page name, route, title, or keywords...",
-            addBtnText: "Add Page SEO",
-          },
-          { icon: "trash", name: "Trash", value: "trash", tableLayout: true, filter: true, count: 0, columns: seoTableColumns },
-        ],
-      },
-      {
-        icon: "Customers",
-        name: "Leads",
-        key: "Leads",
-        color: "#f59e0b",
-        count: 0,
-        entityName: "Lead",
-        itemName: "leads",
-        headerIcon: "Customers",
-        headerTitle: "Leads & Enquiries",
-        headerSub: "Manage enquiry leads, manual entries, product orders, and severity status",
-        filterDescription: "Filter leads by status, severity, or search keywords",
-        defaultTab: "enquiry",
-        LayoutTabs: [
-          {
-            icon: "Box",
-            name: "Enquiry",
-            value: "enquiry",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: enquiryLeadsColumns,
-            extraParams: { category: "enquiry" },
-            tableTitle: "Enquiry Leads",
-            tableSubtitle: "Incoming customer enquiries, vendor assignments, and severity status",
-            searchPlaceholder: "Search enquiry leads by ID, name, mobile, or email...",
-            addBtnText: "Add Lead",
-          },
-          {
-            icon: "Box",
-            name: "Manual",
-            value: "manual",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: manualLeadsColumns,
-            extraParams: { category: "manual" },
-            tableTitle: "Manual Leads",
-            tableSubtitle: "Manually captured customer leads with location and severity",
-            searchPlaceholder: "Search manual leads by name, mobile, email, or location...",
-            addBtnText: "Add Lead",
-          },
-          {
-            icon: "Box",
-            name: "Orders",
-            value: "orders",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: ordersLeadsColumns,
-            extraParams: { category: "product" },
-            tableTitle: "Product Order Leads",
-            tableSubtitle: "Product order requests with specifications and quantities",
-            searchPlaceholder: "Search order leads by ID or product...",
-            addBtnText: "Add Order Lead",
-          },
-          {
-            icon: "trash",
-            name: "Trash",
-            value: "trash",
-            tableLayout: true,
-            filter: true,
-            count: 0,
-            columns: leadsTableColumns,
-            tableTitle: "Deleted Leads",
-          },
-        ],
-      },
-    ],
+    LayoutSidebar: Object.values(CATALOG_SECTIONS),
   },
   {
     title: "Accounts",
@@ -466,7 +561,8 @@ export const DEFAULT_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description: "Manage authorized platform operators, credential assignments, and access roles",
+    description:
+      "Manage authorized platform operators, credential assignments, and access roles",
     LayoutTitle: "System Users",
     LayoutDesc:
       "Manage authorized platform operators, credential assignments, active sessions, and access roles",
@@ -503,7 +599,8 @@ export const DEFAULT_PAGE = [
     path: "/settings/roles",
     category: "Settings",
     icon: "Settings",
-    description: "Define security profiles, granular permissions, and access roles",
+    description:
+      "Define security profiles, granular permissions, and access roles",
     LayoutTitle: "Role Permissions & RBAC",
     LayoutDesc:
       "Define security profiles, granular permissions, privilege hierarchies, and user assignments",
@@ -559,53 +656,41 @@ export const VENDOR_PAGE = [
     description:
       "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
   },
-  {
+  toVendorPageConfig("Leads", {
     title: "Leads",
     path: "/leads",
     icon: "Calendar",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
+  }),
+  toVendorPageConfig("Product Category", {
     title: "Products",
     path: "/product-category",
     category: "Category",
     icon: "Map",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
+  }),
+  toVendorPageConfig("Blog Category", {
     title: "Blogs",
     path: "/blog-category",
     category: "Category",
     icon: "File",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
+  }),
+  toVendorPageConfig("Products", {
     title: "Products",
     path: "/products",
     category: "Management",
     icon: "Map",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
+  }),
+  toVendorPageConfig("Blogs", {
     title: "Blogs",
     path: "/blogs",
     category: "Management",
     icon: "File",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
+  }),
+  toVendorPageConfig("Seo", {
     title: "SEO",
     path: "/seo",
     category: "Management",
     icon: "File",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
+  }),
   {
     title: "Domain",
     path: "/domain",
@@ -619,9 +704,29 @@ export const VENDOR_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description: "Manage authorized platform operators, credential assignments, and access roles",
+    description:
+      "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
+
+const toManagerPageConfig = (platform, { title, path, icon, desc }) => ({
+  title,
+  path,
+  platform,
+  category: "Overview",
+  icon,
+  description: desc,
+  LayoutTitle: title,
+  LayoutDesc: desc,
+  LayoutSidebar: [],
+  LayoutTabs: [
+    { icon: "Media", name: "Channel", value: "channel", tableLayout: false, filter: false, count: 0 },
+    { icon: "Plus", name: "Create Post", value: "creator", tableLayout: false, filter: false, count: 0 },
+    { icon: "Shield", name: "OAuth Connections", value: "connections", tableLayout: false, filter: false, count: 0 },
+    { icon: "Reports", name: "Published Feed", value: "feed", tableLayout: true, filter: true, count: 0 },
+    { icon: "Analytic", name: "Analytics", value: "analytics", tableLayout: true, filter: true, count: 0 },
+  ],
+});
 
 // Manager Sidebar
 export const MANAGER_PAGE = [
@@ -638,29 +743,24 @@ export const MANAGER_PAGE = [
     icon: "Calendar",
     description: "Manage product master catalog",
   },
-  {
-    title: "Location",
-    path: "/location",
-    icon: "Map",
-    description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
-  },
-  {
-    title: "Social",
-    path: "/social",
-    category: "Overview",
-    icon: "MapPin",
-    description:
-      "Interactive location directory and regional territory map explorer",
-  },
-  {
-    title: "CMS",
-    path: "/cms",
-    category: "Overview",
-    icon: "MapPin",
-    description:
-      "Interactive location directory and regional territory map explorer",
-  },
+  toManagerPageConfig("facebook", {
+    title: "Facebook",
+    path: "/facebook",
+    icon: "FacebookCircle",
+    desc: "Manage connected Facebook Pages, publish feed posts or reels, and inspect channel activity",
+  }),
+  toManagerPageConfig("instagram", {
+    title: "Instagram",
+    path: "/instagram",
+    icon: "Instagram",
+    desc: "Manage connected Instagram Business profiles, publish posts or reels, and inspect channel media",
+  }),
+  toManagerPageConfig("youtube", {
+    title: "Youtube",
+    path: "/youtube",
+    icon: "YouTube",
+    desc: "Manage your YouTube channel library, upload videos or Shorts, and review channel analytics",
+  }),
   {
     title: "Whatsapp",
     path: "/whatsapp",
@@ -698,7 +798,8 @@ export const MANAGER_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description: "Manage authorized platform operators, credential assignments, and access roles",
+    description:
+      "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -753,7 +854,8 @@ export const HR_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description: "Manage authorized platform operators, credential assignments, and access roles",
+    description:
+      "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -816,7 +918,8 @@ export const ACCOUNTANT_PAGE = [
     path: "/settings/users",
     category: "Settings",
     icon: "Customers",
-    description: "Manage authorized platform operators, credential assignments, and access roles",
+    description:
+      "Manage authorized platform operators, credential assignments, and access roles",
   },
 ];
 
@@ -831,7 +934,11 @@ const ROLE_SIDEBAR_PAGES = {
 export const getSidebarPages = (role = "vendor") => {
   const raw =
     typeof role === "object"
-      ? role?.role || role?.rolename || role?.name || role?.roleId?.rolename || role?.roleId?.name
+      ? role?.role ||
+        role?.rolename ||
+        role?.name ||
+        role?.roleId?.rolename ||
+        role?.roleId?.name
       : role;
   const low = String(raw || "vendor")
     .toLowerCase()

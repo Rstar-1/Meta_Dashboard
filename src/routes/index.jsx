@@ -18,6 +18,8 @@ const User = React.lazy(() => import("../pages/settings/User"));
 const Hostinger = React.lazy(() => import("../pages/builder/hostinger/Hostinger"));
 const Github = React.lazy(() => import("../pages/builder/github/Github"));
 const Social = React.lazy(() => import("../pages/builder/social/Social"));
+const Vendor = React.lazy(() => import("../pages/vendor/Vendor"));
+const Manager = React.lazy(() => import("../pages/manager/Manager"));
 
 const AppRoutes = () => {
   const [loaderDone, setLoaderDone] = React.useState(false);
@@ -41,10 +43,19 @@ const AppRoutes = () => {
             <Route path="components" element={<Components />} />
             <Route path="projects" element={<Projects />} />
             <Route path="management" element={<Management />} />
+            <Route path="leads" element={<Vendor section="Leads" />} />
+            <Route path="product-category" element={<Vendor section="Product Category" />} />
+            <Route path="blog-category" element={<Vendor section="Blog Category" />} />
+            <Route path="products" element={<Vendor section="Products" />} />
+            <Route path="blogs" element={<Vendor section="Blogs" />} />
+            <Route path="seo" element={<Vendor section="Seo" />} />
             <Route path="location" element={<Location />} />
             <Route path="hostinger" element={<Hostinger />} />
             <Route path="github" element={<Github />} />
             <Route path="social" element={<Social />} />
+            <Route path="facebook" element={<Manager platform="facebook" />} />
+            <Route path="instagram" element={<Manager platform="instagram" />} />
+            <Route path="youtube" element={<Manager platform="youtube" />} />
             <Route path="profile" element={<Navigate to="/settings/profile" replace />} />
             <Route path="settings/profile" element={<Profile />} />
             <Route path="settings/users" element={<User />} />
