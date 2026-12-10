@@ -2,22 +2,44 @@ import React from "react";
 import Modal from "../../common/Modal";
 import FormBuilder from "../FormBuilder";
 import { getCurrentUser, getCurrentRole } from "../../../utils";
-import { ROLE_ACCESS_CONFIG, getPermissionsForPages } from "../../../utils/apiData";
+import { ROLE_ACCESS_CONFIG, getPermissionsForPages, ICON_NAMES } from "../../../utils/apiData";
 
-/**
- * Helper to determine if a user/role has Admin or Dev Admin privileges
- */
-export const isAdminOrDevAdmin = (userOrRole) => {
+const PRODUCT_CATEGORY_ICON_OPTIONS = [
+    { label: "None (Optional)", value: "" },
+    ...ICON_NAMES.map((icon) => ({ label: icon, value: icon, icon })),
+];
+
+const VENDOR_INACTIVE_ON_ADD_ENTITIES = new Set([
+    "product",
+    "products",
+    "product category",
+    "productcategory",
+    "productcategories",
+    "blog",
+    "blogs",
+    "blog category",
+    "blogcategory",
+    "blogcategories",
+    "seo",
+]);
+
+const resolveRoleName = (userOrRole) => {
     let r = "";
     if (typeof userOrRole === "string") {
         r = userOrRole;
     } else if (userOrRole && typeof userOrRole === "object") {
-        r = userOrRole.role || userOrRole.rolename || userOrRole.name || "";
+        r =
+            userOrRole.role ||
+            userOrRole.rolename ||
+            userOrRole.roleId?.rolename ||
+            userOrRole.roleId?.name ||
+            (!userOrRole.email && !userOrRole._id && !userOrRole.fullname ? userOrRole.name : "") ||
+            "";
     }
     if (!r && typeof window !== "undefined") {
         try {
             const stored = JSON.parse(localStorage.getItem("user") || "null");
-            r = stored?.role || stored?.rolename || "";
+            r = stored?.role || stored?.rolename || stored?.roleId?.rolename || "";
         } catch {
             r = "";
         }
@@ -29,8 +51,15 @@ export const isAdminOrDevAdmin = (userOrRole) => {
             r = "";
         }
     }
-    if (!r) return false;
-    const low = String(r || "").toLowerCase().trim();
+    return String(r || "").toLowerCase().trim();
+};
+
+/**
+ * Helper to determine if a user/role has Admin or Dev Admin privileges
+ */
+export const isAdminOrDevAdmin = (userOrRole) => {
+    const low = resolveRoleName(userOrRole);
+    if (!low) return false;
     return (
         low === "admin" ||
         low === "dev admin" ||
@@ -41,6 +70,14 @@ export const isAdminOrDevAdmin = (userOrRole) => {
         low.includes("admin") ||
         low.includes("dev")
     );
+};
+
+/**
+ * Helper to determine if a user/role is Vendor
+ */
+export const isVendorRole = (userOrRole) => {
+    const low = resolveRoleName(userOrRole);
+    return Boolean(low && (low === "vendor" || low.includes("vendor")));
 };
 
 /**
@@ -90,16 +127,19 @@ export const getVendorSelectField = (editingItem, userRole, vendorOptions = []) 
 };
 
 /**
- * Sanitizes form submission data: passes false for non-admin on add, or respects admin switch
+ * Sanitizes form submission data: passes isActive=false on add only for vendor catalog/SEO entities
  */
-export const sanitizeCrudFormData = (formData = {}, { userRole, isEditing = false } = {}) => {
+export const sanitizeCrudFormData = (formData = {}, { userRole, isEditing = false, entity } = {}) => {
     const data = { ...formData };
     const isAdmin = isAdminOrDevAdmin(userRole);
-    if (!isAdmin) {
-        data.isActive = isEditing && data.isActive !== undefined ? Boolean(data.isActive) : false;
+    const isVendor = isVendorRole(userRole);
+    const entityKey = String(entity || "").trim().toLowerCase();
+
+    if (!isAdmin && isVendor && !isEditing && VENDOR_INACTIVE_ON_ADD_ENTITIES.has(entityKey)) {
+        data.isActive = false;
     } else if (data.isActive !== undefined) {
         data.isActive = Boolean(data.isActive === true || data.isActive === "true");
-    } else {
+    } else if (!isEditing) {
         data.isActive = true;
     }
     return data;
@@ -711,6 +751,8 @@ export const getProductReviewFormFields = ({
 export const getProductCategoryFormFields = ({ editingCategory, userRole, vendorOptions = [] } = {}) => {
     const statusField = getPublishedStatusField(editingCategory, userRole);
     const vendorField = getVendorSelectField(editingCategory, userRole, vendorOptions);
+    const rawIcon = String(editingCategory?.iconName || "").trim();
+    const matchedIcon = ICON_NAMES.find((n) => n.toLowerCase() === rawIcon.toLowerCase()) || rawIcon;
     return [
         {
             name: "categoryName",
@@ -739,9 +781,10 @@ export const getProductCategoryFormFields = ({ editingCategory, userRole, vendor
         {
             name: "iconName",
             label: "Icon Identifier (Optional)",
-            type: "text",
-            defaultValue: editingCategory ? (editingCategory.iconName || "") : "",
-            placeholder: "e.g. Box, Layers, Shield",
+            type: "select",
+            options: PRODUCT_CATEGORY_ICON_OPTIONS,
+            defaultValue: matchedIcon,
+            placeholder: "Select Icon",
         },
         ...(vendorField ? [vendorField] : []),
         ...(statusField ? [statusField] : []),

@@ -10,6 +10,7 @@ import Table from "../../common/Table";
 import Modal from "../../common/Modal";
 import Skeleton from "../../common/Skeleton";
 import FilterForm from "../../forms/sections/FilterForm";
+import { sanitizeCrudFormData } from "../../forms/sections/CrudForm";
 import FormBuilder from "../../forms/FormBuilder";
 import { STATUS_OPTIONS, ROLE_ACCESS_CONFIG, getPermissionsForPages } from "../../../utils/apiData";
 import {
@@ -144,11 +145,6 @@ const getPublishedField = (editingItem, userRole) =>
   isAdminOrDevAdmin(userRole)
     ? { name: "isActive", label: "Published Status", type: "switch", defaultValue: editingItem?.isActive !== undefined ? Boolean(editingItem.isActive) : true }
     : null;
-
-const sanitizeIsActive = (formData = {}, { userRole, isEditing = false } = {}) => {
-  if (!isAdminOrDevAdmin(userRole)) return isEditing && formData.isActive !== undefined ? Boolean(formData.isActive) : false;
-  return formData.isActive !== undefined ? Boolean(formData.isActive === true || formData.isActive === "true") : true;
-};
 
 const resolveImageValue = async (rawImg, fallback = "") => {
   const item = Array.isArray(rawImg) ? rawImg[0] : rawImg;
@@ -979,7 +975,13 @@ const MainLayout = React.memo(
         if (formData.image !== undefined) payload.image = await resolveImageValue(formData.image, internalEditingItem?.image || "");
         const activeCreatorId = getCreatorId(currentUser);
         if (activeCreatorId) payload.createdBy = activeCreatorId;
-        if (formData.isActive !== undefined) payload.isActive = sanitizeIsActive(formData, { userRole: activeRole, isEditing: Boolean(internalEditingItem) });
+        if (formData.isActive !== undefined) {
+          payload.isActive = sanitizeCrudFormData(formData, {
+            userRole: activeRole,
+            isEditing: Boolean(internalEditingItem),
+            entity: entityName,
+          }).isActive;
+        }
 
         if (entityName === "User") {
           const rInput = String(formData.roleId || formData.role || "").trim();

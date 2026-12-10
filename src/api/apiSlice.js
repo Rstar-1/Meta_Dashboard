@@ -196,6 +196,7 @@ export const apiSlice = createApi({
     "Project",
     "Social",
     "Location",
+    "Notification",
   ],
   endpoints: () => ({}),
 });

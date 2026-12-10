@@ -5,7 +5,7 @@ import MainLayout from "../../../components/layout/sections/MainLayout";
 import Button from "../../../components/common/Button";
 import Badge from "../../../components/common/Badge";
 import { Image } from "../../../components/common/Image";
-import { getLocationFormFields, isAdminOrDevAdmin, sanitizeCrudFormData } from "../../../components/forms/sections/CrudForm";
+import { getLocationFormFields, isAdminOrDevAdmin, isVendorRole, sanitizeCrudFormData } from "../../../components/forms/sections/CrudForm";
 import { getLocationsApi } from "../../../api/endpoints/locationApi";
 import { getUsersApi } from "../../../api/endpoints/userApi";
 import { useLocations } from "../../../feature/locationSlice";
@@ -155,6 +155,7 @@ const Location = () => {
   const { user: currentUser, role: currentRole } = useCurrentUser();
   const userRole = currentUser || currentRole;
   const isPrivilegedAdmin = useMemo(() => isAdminOrDevAdmin(userRole), [userRole]);
+  const isVendor = useMemo(() => !isPrivilegedAdmin && isVendorRole(userRole), [isPrivilegedAdmin, userRole]);
 
   const { locations, total, loading, getLocations, addLocation, editLocation, removeLocation, bulkRemoveLocations } = useLocations();
   const { users: usersList, getUsers } = useUsers();
@@ -342,6 +343,7 @@ const Location = () => {
       maxVisibleColumns={7}
       formFields={formFields}
       transformPayload={transformPayload}
+      showAddButton={!isVendor}
       onFetch={handleFetch}
       onAdd={handleAdd}
       onEdit={handleEdit}

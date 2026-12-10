@@ -812,7 +812,7 @@ SocialSection.displayName = "SocialSection";
 /**
  * 4. Top Profile Completeness Gauge Card
  */
-const CompleteProfileCard = React.memo(({ completionPercentage, isOtpVerified, onVerify }) => (
+const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerified, onVerify }) => (
     <div
         className="rounded-5 p-20 text-white relative overflow-hidden bg-primary"
     >
@@ -866,8 +866,8 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isOtpVerified, o
             color="primary"
             className="mt-12 font-500 rounded-full"
             onClick={onVerify}
-            icon="Box"
-            text={isOtpVerified ? "Identity Verified" : "Verify Identity"}
+            icon={isIdentityVerified ? "CheckCircle" : "Box"}
+            text={isIdentityVerified ? "Identity Verified" : "Not Verified"}
         />
     </div>
 ));
@@ -1071,16 +1071,31 @@ const Profile = () => {
         return profile.roleName || "Admin";
     }, [roles, profile.roleId, profile.roleName]);
 
-    // Profile completion calculation for the gauge
+    const parsedSocial = useMemo(() => parseSocialArray(profile.social), [profile.social]);
+    const hasGstNumber = Boolean(String(parsedSocial.gst || "").trim());
+
+    // Profile completion calculation: Account (40%) + Address (30%) + All Social Media fields (30%) = 100%
     const completionPercentage = useMemo(() => {
         let score = 0;
-        if (profile.fullname?.trim()) score += 20;
-        if (profile.email?.trim()) score += 20;
-        if (profile.mobile?.trim()) score += 20;
-        if (profile.image || previewImage) score += 20;
-        if (profile.address?.some((a) => Boolean(a && a.trim()))) score += 20;
+        const hasAccount = Boolean(
+            profile.fullname?.trim() &&
+            profile.email?.trim() &&
+            profile.mobile?.trim() &&
+            (profile.image || previewImage)
+        );
+        const hasAddress = Boolean(
+            profile.address?.some((a) => {
+                const parsed = parseAddressString(a);
+                return Boolean(parsed.street?.trim() && parsed.city?.trim() && parsed.state?.trim());
+            })
+        );
+        const hasAllSocial = Object.values(parsedSocial).every((val) => Boolean(String(val || "").trim()));
+
+        if (hasAccount) score += 40;
+        if (hasAddress) score += 30;
+        if (hasAllSocial) score += 30;
         return score;
-    }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage]);
+    }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage, parsedSocial]);
 
     const saveProfilePatch = useCallback(
         async (patch, successMessage, failMessage, rawFile = null) => {
@@ -1306,12 +1321,13 @@ const Profile = () => {
     );
 
     const handleVerifyIdentity = useCallback(() => {
-        if (profile.isOtpVerified) {
-            showToast("Identity is already verified!", "success");
+        if (hasGstNumber) {
+            showToast("Identity is verified via GST Number!", "success");
         } else {
-            showToast("Verification request sent to your registered email/mobile.", "info");
+            setActiveTab("social");
+            showToast("Add your GST Number in the Social Media tab to verify your identity.", "warning");
         }
-    }, [profile.isOtpVerified]);
+    }, [hasGstNumber]);
 
     const accountProfile = useMemo(
         () => ({ ...profile, roleName: resolvedRoleName }),
@@ -1402,7 +1418,7 @@ const Profile = () => {
                 <div className="grid-cols-1 gap-12 w-25">
                     <CompleteProfileCard
                         completionPercentage={completionPercentage}
-                        isOtpVerified={profile.isOtpVerified}
+                        isIdentityVerified={hasGstNumber}
                         onVerify={handleVerifyIdentity}
                     />
 

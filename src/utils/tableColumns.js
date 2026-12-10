@@ -79,6 +79,10 @@ export const usersTableColumns = [
   ...commonTableColumns,
 ];
 
+const leadCommonColumns = commonTableColumns.map((c) =>
+  c.accessor === "actions" ? { ...c, canEdit: false } : c,
+);
+
 const leadContactCols = [
   col("Lead Name", "name", "text", 120),
   col("Mobile", "mobile", "text", 100),
@@ -87,12 +91,12 @@ const leadContactCols = [
 const leadTailCols = [
   col("Severity", "severity", "severity", 95),
   col("Description", "description", "desc", 160),
-  ...commonTableColumns,
+  ...leadCommonColumns,
 ];
 
 export const enquiryLeadsColumns = [checkCol(), col("Lead ID", "id", "code", 90), ...auditCols(), ...leadContactCols, ...leadTailCols];
 export const manualLeadsColumns = [checkCol(), col("Lead ID", "id", "code", 90), ...auditCols(), ...leadContactCols, col("Location", "location", "text", 100), ...leadTailCols];
-export const ordersLeadsColumns = [checkCol(), col("Order ID", "id", "code", 90), ...auditCols(), col("Products", "products", "lead-products", 180), col("Quantity", "quantity", "code", 80), ...commonTableColumns];
+export const ordersLeadsColumns = [checkCol(), col("Order ID", "id", "code", 90), ...auditCols(), col("Products", "products", "lead-products", 180), col("Quantity", "quantity", "code", 80), ...leadCommonColumns];
 
 export const leadsTableColumns = [
   checkCol(),

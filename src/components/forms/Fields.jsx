@@ -16,6 +16,7 @@ import {
   getOptValue,
   unwrapValue,
   getOptionMeta,
+  findMatchingOption,
   resolveOptionDisplay,
   cleanItemList,
   parseDateVal,
@@ -102,6 +103,11 @@ const SelectMenu = React.memo(
       if (isOpen && activeItemRef.current) activeItemRef.current.scrollIntoView({ block: "nearest" });
     }, [isOpen]);
 
+    const selectedOption = React.useMemo(
+      () => (!multiple ? findMatchingOption(options, value) : null),
+      [multiple, options, value],
+    );
+
     const displayValue = React.useMemo(() => {
       if (!multiple) return resolveOptionDisplay(options, value, placeholder);
       if (!value || !value.length) return placeholder;
@@ -135,8 +141,9 @@ const SelectMenu = React.memo(
           style={isBulk ? { userSelect: "none" } : undefined}
           onClick={toggle}
         >
-          <p className={`mini-text line-clamp1 ${isDarkValue ? "text-dark font-500" : "text-gray"} ${variant === "calendar" ? "font-500" : ""}`} style={isBulk ? { margin: 0 } : undefined}>
-            {displayValue}
+          <p className={`mini-text line-clamp1 flex items-center gap-8 ${isDarkValue ? "text-dark font-500" : "text-gray"} ${variant === "calendar" ? "font-500" : ""}`} style={isBulk ? { margin: 0 } : undefined}>
+            {selectedOption?.icon && <Icon name={selectedOption.icon} width="15" height="15" style={{ flexShrink: 0 }} />}
+            <span className="truncate">{displayValue}</span>
           </p>
           {multiple && value?.length ? (
             <Icon
@@ -244,6 +251,7 @@ const SelectMenu = React.memo(
                     }}
                   >
                     <input type="checkbox" checked={isChecked} readOnly style={{ pointerEvents: "none" }} className="cursor-pointer" />
+                    {opt?.icon && <Icon name={opt.icon} width="15" height="15" style={{ flexShrink: 0 }} />}
                     <span className={`flex-1 cursor-pointer ${!isBox ? "truncate" : ""} ${isBulk && isChecked ? "font-600 text-dark" : ""}`}>
                       {optLabel}
                     </span>
@@ -1226,6 +1234,7 @@ const Fields = React.memo(
               options={options}
               onChange={onChange}
               onClearError={clearError}
+              placeholder={props.placeholder}
               className={className}
               style={style}
               boxConfig={{ version, error: Boolean(error), isFocused, outline, border }}

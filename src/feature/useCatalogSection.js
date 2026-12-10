@@ -411,6 +411,15 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   React.useEffect(() => refreshTabCounts(), [refreshTabCounts]);
 
   React.useEffect(() => {
+    const onNotifAction = () => {
+      handleFetch(lastBaseParamsRef.current);
+      refreshTabCounts();
+    };
+    window.addEventListener("notification-action-completed", onNotifAction);
+    return () => window.removeEventListener("notification-action-completed", onNotifAction);
+  }, [handleFetch, refreshTabCounts]);
+
+  React.useEffect(() => {
     const prev = prevFiltersRef.current;
     const sameCtx = prev.activeSection === activeSection && prev.activeTab === activeTab;
     const changed = prev.statusFilter !== statusFilter || prev.categoryFilter !== categoryFilter || prev.severityFilter !== severityFilter || prev.noindexFilter !== noindexFilter || prev.seoTypeFilter !== seoTypeFilter;
@@ -420,7 +429,14 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
 
   const transformPayload = React.useCallback(
     async (_formData, { editingItem, basePayload }) => {
-      const cleaned = sanitizeCrudFormData({ ...(activeTabCfg.extraParams || {}), ...basePayload }, { userRole, isEditing: Boolean(editingItem) });
+      const entity = activeTab === "reviews" ? "reviews" : activeSection;
+      const cleaned = sanitizeCrudFormData(
+        { ...(activeTabCfg.extraParams || {}), ...basePayload },
+        { userRole, isEditing: Boolean(editingItem), entity },
+      );
+      if (editingItem && cleaned.isActive === undefined && editingItem.isActive !== undefined) {
+        cleaned.isActive = Boolean(editingItem.isActive);
+      }
       if (Array.isArray(cleaned.images)) {
         cleaned.images = (await Promise.all(cleaned.images.map((img) => (img instanceof File || img instanceof Blob ? fileToBase64(img) : typeof img === "string" ? img.trim() : img?.url || img?.src || "")))).filter(Boolean);
       }
@@ -444,7 +460,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       if (activeSection === "Leads") setLeadCategory(null);
       return cleaned;
     },
-    [activeTabCfg.extraParams, userRole, currentUser, activeSection],
+    [activeTab, activeTabCfg.extraParams, userRole, currentUser, activeSection],
   );
 
   const handleAdd = React.useCallback(async (payload) => { const r = await activeSlice.add(payload); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);

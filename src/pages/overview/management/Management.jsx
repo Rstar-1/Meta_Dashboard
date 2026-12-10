@@ -112,9 +112,10 @@ const Management = () => {
       maxVisibleColumns={6}
       formFields={catalog.formFields}
       transformPayload={catalog.transformPayload}
+      showAddButton={activeSection !== "Leads"}
       onFetch={catalog.handleFetch}
       onAdd={catalog.handleAdd}
-      onEdit={catalog.handleEdit}
+      onEdit={activeSection === "Leads" ? undefined : catalog.handleEdit}
       onDelete={catalog.handleDelete}
       onBulkDelete={catalog.handleBulkDelete}
     />

@@ -24,7 +24,18 @@ axiosInstance.interceptors.request.use(
 
 // Response interceptor
 axiosInstance.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = String(response?.config?.method || "").toLowerCase();
+    const url = String(response?.config?.url || "").toLowerCase();
+    if (
+      typeof window !== "undefined" &&
+      ["post", "put", "patch", "delete"].includes(method) &&
+      !url.includes("/notifications")
+    ) {
+      window.dispatchEvent(new CustomEvent("api-mutation-completed"));
+    }
+    return response;
+  },
   (error) => {
     if (error.response?.status === 401) {
       const msg = String(error.response?.data?.message || "").toLowerCase();
