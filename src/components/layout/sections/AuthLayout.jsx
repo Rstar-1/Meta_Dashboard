@@ -7,19 +7,14 @@ const AuthLayout = React.memo(
     brandName = "BARASINGHA",
     heroTitle = "Join Scrum!",
     heroSubtitle = "Skip repetitive and manual workflow tasks. Get highly productive through automation and save tons of time!",
-    title,
+    title = "Welcome Back!",
     subtitle,
     children,
     footer,
   }) => (
     <Container version="v0">
-      <div
-        className="flex bg-white"
-        style={{ minHeight: "100vh" }}
-      >
-        <section
-          className="bg-primary w-55 relative overflow-hidden flex flex-column justify-between px-40 py-44"
-        >
+      <div className="flex bg-white" style={{ minHeight: "100vh" }}>
+        <section className="bg-primary w-55 relative overflow-hidden flex flex-column justify-between px-40 py-44">
           <svg
             viewBox="0 0 600 700"
             fill="none"
@@ -61,15 +56,12 @@ const AuthLayout = React.memo(
               {heroSubtitle}
             </p>
             <p className="text-white text-muted font-300 para-text mt-80">
-              © {new Date().getFullYear()} {brandName}. All rights reserved.
+              © 2026 {brandName}. All rights reserved.
             </p>
           </div>
-
         </section>
 
-        <div
-          className="bg-white w-45 flex justify-center items-center"
-        >
+        <div className="bg-white w-45 flex justify-center items-center">
           <div className="w-70">
             <p className="font-600 para-text text-dark">{brandName}</p>
 

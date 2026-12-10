@@ -5,7 +5,6 @@ import Icon from "../common/Icon";
 import Fields from "../forms/Fields";
 import { getSidebarPages } from "../../utils/apiData";
 import { useCurrentUser } from "../../utils";
-import { useAuth } from "../../feature/authSlice";
 import Container from "../common/Container";
 
 const buildMenuFromPages = (pages = []) => {
@@ -104,7 +103,7 @@ const SidebarLink = React.memo(({ to, label, iconName, shortcut, isCollapsed }) 
 
 SidebarLink.displayName = "SidebarLink";
 
-const SidebarHeader = React.memo(({ isCollapsed, logoText, title, subtitle, onToggle }) => (
+const SidebarHeader = React.memo(({ isCollapsed, title, subtitle, onToggle }) => (
     <div
         className="flex items-center flex-shrink-0"
         style={{
@@ -247,7 +246,6 @@ const Sidebar = ({
     subtitle = "AI Automate",
 }) => {
     const [searchQuery, setSearchQuery] = React.useState("");
-    const { user: authUser } = useAuth();
     const { user: syncedUser, role: currentRole } = useCurrentUser();
 
     const activeRole = React.useMemo(
@@ -256,13 +254,9 @@ const Sidebar = ({
             syncedUser?.rolename ||
             syncedUser?.roleId?.rolename ||
             syncedUser?.roleId?.name ||
-            authUser?.role ||
-            authUser?.rolename ||
-            authUser?.roleId?.rolename ||
-            authUser?.roleId?.name ||
             currentRole ||
-            "vendor",
-        [syncedUser, authUser, currentRole],
+            "admin",
+        [syncedUser, currentRole],
     );
 
     const resolvedMenuItems = React.useMemo(

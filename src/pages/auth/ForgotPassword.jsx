@@ -5,7 +5,6 @@ import AuthLayout from "../../components/layout/sections/AuthLayout";
 import FormBuilder from "../../components/forms/FormBuilder";
 import Steps from "../../components/common/Steps";
 import OtpStep from "./OtpStep";
-import { useAuth } from "../../feature/authSlice";
 import { maskContact, showToast } from "../../utils";
 
 const STEPS = ["Mobile", "Verify OTP", "New Password"];
@@ -44,75 +43,37 @@ const STEP_FIELDS = {
   ],
 };
 
-const getErr = (err, fallback) => (typeof err === "string" ? err : err?.message || fallback);
-
 const ForgotPassword = () => {
   const navigate = useNavigate();
-  const { forgotPassword, verifyForgotOtp, resetPassword } = useAuth();
-
   const [step, setStep] = useState(1);
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
-  const [submitting, setSubmitting] = useState(false);
 
-  const sendOtp = useCallback(
-    async (target = mobile) => {
-      const cleanMobile = (target || "").trim();
-      setSubmitting(true);
-      try {
-        await forgotPassword({ mobile: cleanMobile }).unwrap();
-        setMobile(cleanMobile);
-        setStep(2);
-        showToast("Verification OTP sent to your mobile number.", "success");
-      } catch (err) {
-        showToast(getErr(err, "Failed to send OTP"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
-    },
-    [forgotPassword, mobile],
-  );
+  const sendOtp = useCallback((target = mobile) => {
+    setMobile((target || "").trim());
+    setStep(2);
+    showToast("Verification OTP sent to your mobile number.", "success");
+  }, [mobile]);
 
   const handleVerifyOtp = useCallback(
-    async (e) => {
+    (e) => {
       e?.preventDefault?.();
       if (otp.trim().length < 4) return showToast("Please enter the 4-digit OTP", "warning");
-      setSubmitting(true);
-      try {
-        await verifyForgotOtp({ mobile, otp: otp.trim() }).unwrap();
-        setStep(3);
-        showToast("OTP verified. Set your new password.", "success");
-      } catch (err) {
-        showToast(getErr(err, "Invalid OTP code"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
+      setStep(3);
+      showToast("OTP verified. Set your new password.", "success");
     },
-    [verifyForgotOtp, mobile, otp],
+    [otp],
   );
 
   const handleResetPassword = useCallback(
-    async (data) => {
+    (data) => {
       if (data.newPassword !== data.confirmPassword) {
         return showToast("Passwords do not match", "danger");
       }
-      setSubmitting(true);
-      try {
-        await resetPassword({
-          mobile,
-          otp: otp.trim(),
-          password: data.newPassword,
-          newPassword: data.newPassword,
-        }).unwrap();
-        showToast("Password reset successfully! Please log in.", "success");
-        navigate("/login");
-      } catch (err) {
-        showToast(getErr(err, "Failed to reset password"), "danger");
-      } finally {
-        setSubmitting(false);
-      }
+      showToast("Password reset successfully! Please log in.", "success");
+      navigate("/login");
     },
-    [resetPassword, mobile, otp, navigate],
+    [navigate],
   );
 
   const subtitle = useMemo(() => {
@@ -153,7 +114,6 @@ const ForgotPassword = () => {
           onSubmit={handleVerifyOtp}
           onBack={() => setStep(1)}
           onResend={() => sendOtp(mobile)}
-          loading={submitting}
         />
       ) : (
         <FormBuilder
@@ -161,14 +121,9 @@ const ForgotPassword = () => {
           fields={STEP_FIELDS[step]}
           version="v1"
           submitType="json"
-          submitText={
-            step === 1
-              ? submitting ? "Sending OTP..." : "Send OTP"
-              : submitting ? "Updating..." : "Reset Password"
-          }
+          submitText={step === 1 ? "Send OTP" : "Reset Password"}
           buttonVersion="v3"
           buttonBg="#11181b"
-          isSubmitting={submitting}
           onSubmit={step === 1 ? (d) => sendOtp(d.mobile) : handleResetPassword}
         />
       )}

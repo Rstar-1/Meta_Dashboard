@@ -3,19 +3,23 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { DEFAULT_PAGE, getSidebarPages } from "../../utils/apiData";
 import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
-import { useAuth } from "../../feature/authSlice";
-import { useGetUserProfileQuery } from "../../feature/userSlice";
-import {
-  useClearAllNotificationsMutation,
-  useGetNotificationsQuery,
-  useMarkNotificationReadMutation,
-  useRespondNotificationActionMutation,
-} from "../../api/endpoints/notificationApi";
 import Container from "../common/Container";
 import Button from "../common/Button";
 import Icon from "../common/Icon";
 import Image from "../common/Image";
 import Dropdown from "../common/Dropdown";
+
+const STATIC_NOTIFICATIONS = [
+  {
+    id: "notif-1",
+    actorName: "System",
+    actionText: "initialized static dashboard",
+    targetName: "Starter Kit",
+    context: "Workspace",
+    unread: true,
+    createdAt: new Date().toISOString(),
+  },
+];
 
 const AVATAR_TONES = [
   ["#dbeafe", "#1d4ed8"],
@@ -42,53 +46,15 @@ const formatRelativeTime = (dateVal) => {
 const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user: authUser, isAuthenticated, logout } = useAuth();
   const { user: syncedUser } = useCurrentUser();
   const [failedSrc, setFailedSrc] = React.useState(null);
+  const [notifications, setNotifications] = React.useState(STATIC_NOTIFICATIONS);
 
-  const hasToken = Boolean(
-    isAuthenticated ||
-    (typeof window !== "undefined" && localStorage.getItem("token") && localStorage.getItem("token") !== "null"),
-  );
-  const { data: profileRes } = useGetUserProfileQuery(undefined, { skip: !hasToken });
-
-  const remoteProfile = React.useMemo(() => {
-    const raw = profileRes?.data !== undefined ? profileRes.data : profileRes;
-    const obj = raw?.user && typeof raw.user === "object" ? raw.user : raw;
-    return obj && typeof obj === "object" && (obj._id || obj.id || obj.email || obj.fullname) ? obj : null;
-  }, [profileRes]);
-
-  React.useEffect(() => {
-    if (!remoteProfile) return;
-    const rImg = remoteProfile.image || remoteProfile.avatar || remoteProfile.profileImage || "";
-    const curImg = syncedUser?.image || syncedUser?.avatar || syncedUser?.profileImage || "";
-    if (rImg && !curImg && !syncedUser?._avatarCleared) {
-      setCurrentUser({ image: rImg, avatar: rImg });
-    }
-  }, [remoteProfile, syncedUser]);
-
-  const activeUser = React.useMemo(() => {
-    if (!authUser && !syncedUser && !remoteProfile) return null;
-    const base = { ...(remoteProfile || {}), ...(authUser || {}), ...(syncedUser || {}) };
-    const cleared = Boolean(syncedUser?._avatarCleared && !syncedUser?.image);
-    const resolvedImg = cleared
-      ? ""
-      : syncedUser?.image ||
-      syncedUser?.avatar ||
-      syncedUser?.profileImage ||
-      authUser?.image ||
-      authUser?.avatar ||
-      authUser?.profileImage ||
-      remoteProfile?.image ||
-      remoteProfile?.avatar ||
-      remoteProfile?.profileImage ||
-      "";
-    return { ...base, image: resolvedImg };
-  }, [authUser, syncedUser, remoteProfile]);
+  const activeUser = syncedUser || null;
 
   const activeProfile = React.useMemo(() => {
-    const name = (activeUser?.fullname || activeUser?.name || "").trim();
-    const subtext = activeUser?.mobile || activeUser?.email || "";
+    const name = (activeUser?.fullname || activeUser?.name || "Admin User").trim();
+    const subtext = activeUser?.mobile || activeUser?.email || "9876543210";
     const image = resolveImagePath(
       activeUser?.image || activeUser?.avatar || activeUser?.profileImage || "",
     );
@@ -106,51 +72,12 @@ const Header = () => {
     () => document.body.classList.contains("dark-mode"),
   );
   const [openMenu, setOpenMenu] = React.useState(null);
-  const [actionBusyId, setActionBusyId] = React.useState(null);
   const notifTriggerRef = React.useRef(null);
 
-  const { data: notifRes, isUninitialized: isNotifUninitialized, refetch: refetchNotifications } = useGetNotificationsQuery(
-    { limit: 5, uid: activeUser?.id || activeUser?._id || "" },
-    {
-      skip: !hasToken,
-      pollingInterval: 5000,
-      refetchOnMountOrArgChange: true,
-      refetchOnFocus: true,
-      refetchOnReconnect: true,
-    },
+  const unreadCount = React.useMemo(
+    () => notifications.filter((item) => item.unread).length,
+    [notifications],
   );
-  const [markRead] = useMarkNotificationReadMutation();
-  const [clearAllNotifications] = useClearAllNotificationsMutation();
-  const [respondNotificationAction] = useRespondNotificationActionMutation();
-
-  React.useEffect(() => {
-    if (!hasToken) return undefined;
-    let timerId;
-    const onMutation = () => {
-      clearTimeout(timerId);
-      timerId = setTimeout(() => {
-        if (!isNotifUninitialized) refetchNotifications();
-      }, 250);
-    };
-    window.addEventListener("api-mutation-completed", onMutation);
-    return () => {
-      clearTimeout(timerId);
-      window.removeEventListener("api-mutation-completed", onMutation);
-    };
-  }, [hasToken, isNotifUninitialized, refetchNotifications]);
-
-  const notifications = React.useMemo(() => {
-    const raw = notifRes?.data !== undefined ? notifRes.data : notifRes;
-    const list = Array.isArray(raw?.notifications) ? raw.notifications : [];
-    return list.slice(0, 5);
-  }, [notifRes]);
-
-  const unreadCount = React.useMemo(() => {
-    const raw = notifRes?.data !== undefined ? notifRes.data : notifRes;
-    return typeof raw?.unreadCount === "number"
-      ? raw.unreadCount
-      : notifications.filter((item) => item.unread).length;
-  }, [notifRes, notifications]);
 
   const { pageTitle, pageDescription } = React.useMemo(() => {
     const pages = getSidebarPages(
@@ -186,62 +113,17 @@ const Header = () => {
   }, [pageTitle]);
 
   const closeMenu = React.useCallback(() => setOpenMenu(null), []);
-  const toggleMenu = React.useCallback(
-    (menu) => {
-      setOpenMenu((prev) => {
-        const next = prev === menu ? null : menu;
-        if (next === "notifications" && hasToken) refetchNotifications();
-        return next;
-      });
-    },
-    [hasToken, refetchNotifications],
-  );
+  const toggleMenu = React.useCallback((menu) => setOpenMenu((prev) => (prev === menu ? null : menu)), []);
 
   const toggleDarkMode = React.useCallback(() => {
     setIsDarkMode((prev) => !prev);
   }, []);
 
-  const clearAll = React.useCallback(async () => {
-    if (!notifications.length && !unreadCount) return;
-    try {
-      await clearAllNotifications().unwrap();
-    } catch {
-      /* ignore */
-    }
-  }, [notifications.length, unreadCount, clearAllNotifications]);
+  const clearAll = React.useCallback(() => setNotifications([]), []);
 
-  const markNotificationRead = React.useCallback(
-    async (item) => {
-      if (!item?.unread) return;
-      try {
-        await markRead(item.id || item._id).unwrap();
-      } catch {
-        /* ignore */
-      }
-    },
-    [markRead],
-  );
-
-  const handleNotificationAction = React.useCallback(
-    async (e, item, action) => {
-      e.stopPropagation();
-      const targetId = item.id || item._id;
-      setActionBusyId(targetId);
-      try {
-        await respondNotificationAction({ id: targetId, action }).unwrap();
-        window.dispatchEvent(new CustomEvent("notification-action-completed", { detail: { item, action } }));
-        showToast(
-          action === "accept" ? `Approved ${item.targetName || item.entityType}` : `Declined ${item.targetName || item.entityType}`,
-          action === "accept" ? "success" : "info",
-        );
-      } catch (err) {
-        showToast(err?.data?.message || err?.message || "Failed to update status", "danger");
-      } finally {
-        setActionBusyId(null);
-      }
-    },
-    [respondNotificationAction],
-  );
+  const markNotificationRead = React.useCallback((item) => {
+    setNotifications((prev) => prev.map((n) => (n.id === item?.id ? { ...n, unread: false } : n)));
+  }, []);
 
   const profileMenuItems = React.useMemo(
     () => [
@@ -265,14 +147,14 @@ const Header = () => {
         label: "Logout",
         icon: <Icon name="Logout" width="14" height="14" />,
         danger: true,
-        onClick: async () => {
-          await logout();
+        onClick: () => {
+          setCurrentUser(null);
           showToast({ title: "Signed out", message: "You have been logged out.", type: "info" });
           navigate("/login");
         },
       },
     ],
-    [isDarkMode, toggleDarkMode, logout, navigate],
+    [isDarkMode, toggleDarkMode, navigate],
   );
 
   // Notifications render directly inside <Dropdown /> below without tabs.
@@ -360,8 +242,6 @@ const Header = () => {
                     const nId = n.id || n._id;
                     const [bg, fg] = AVATAR_TONES[index % AVATAR_TONES.length];
                     const avatarSrc = resolveImagePath(n.actorAvatar || "");
-                    const isBusy = actionBusyId === nId;
-                    const isPendingAction = Boolean(n.requiresAction && n.actionStatus === "pending");
 
                     return (
                       <div
@@ -396,32 +276,6 @@ const Header = () => {
                           <p className="mini-text text-gray font-400">
                             {formatRelativeTime(n.createdAt)}{n.context ? ` \u2022 ${n.context}` : ""}
                           </p>
-                          {isPendingAction && (
-                            <div className="flex items-center gap-4 mt-4">
-                              <Button
-                                text="Accept"
-                                version="v0"
-                                bg="primary"
-                                color="white"
-                                disabled={isBusy}
-                                onClick={(e) => handleNotificationAction(e, n, "accept")}
-                              />
-                              <Button
-                                text="Decline"
-                                version="v0"
-                                variant="outline"
-                                bg="danger"
-                                color="white"
-                                disabled={isBusy}
-                                onClick={(e) => handleNotificationAction(e, n, "decline")}
-                              />
-                            </div>
-                          )}
-                          {!isPendingAction && (n.actionStatus === "accepted" || n.actionStatus === "declined") && (
-                            <p className={`mini-text font-600 mt-4 ${n.actionStatus === "accepted" ? "text-success" : "text-danger"}`}>
-                              {n.actionStatus === "accepted" ? "Accepted" : "Declined"}
-                            </p>
-                          )}
                         </div>
                         <span
                           className="dot rounded-full mt-3"
