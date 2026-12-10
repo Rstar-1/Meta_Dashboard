@@ -41,13 +41,14 @@ const Management = () => {
     activeSection,
     activeTab,
     activeTabCfg,
+    sectionTabs: activeSidebarCfg.LayoutTabs || [],
     onMutationSuccess: () => refreshCountsRef.current(),
     onListCount: handleListCount,
   });
 
   const refreshSectionCounts = React.useCallback(() => {
     const entries = Object.entries(COUNT_APIS);
-    Promise.allSettled(entries.map(([, api]) => api({ limit: catalog.isPrivilegedAdmin ? 1 : 500, isDeleted: false }))).then((results) => {
+    Promise.allSettled(entries.map(([, api]) => api({ limit: catalog.isPrivilegedAdmin ? 100 : 500, isDeleted: false }))).then((results) => {
       const next = {};
       results.forEach((res, idx) => {
         const key = entries[idx][0];
@@ -94,6 +95,7 @@ const Management = () => {
       sidebarItems={sidebarItems}
       selectedSidebarItem={activeSidebarCfg.name}
       onSidebarItemClick={handleSidebarClick}
+      tabs={catalog.tabsWithCounts}
       activeTab={activeTab}
       onTabChange={handleTabChange}
       filterFields={catalog.filterFields}

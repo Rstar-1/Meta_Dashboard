@@ -436,12 +436,9 @@ const AddressCard = React.memo(({ index, initialData, onFieldChange, onRemove, c
     );
 
     return (
-        <div className="bg-forth p-20 rounded-5">
-            <div className="flex items-center justify-between mb-15">
-                <h5 className="headmini-text text-dark font-600">
-                    {index === 0 ? "Address 1 (Primary)" : `Address ${index + 1}`}
-                </h5>
-                {canRemove && (
+        <div className="bg-forth py-10 px-15 rounded-5">
+            {canRemove && (
+                <div className="flex items-center justify-end">
                     <Button
                         type="button"
                         version="icon"
@@ -453,8 +450,8 @@ const AddressCard = React.memo(({ index, initialData, onFieldChange, onRemove, c
                         title="Remove Address"
                         onClick={() => onRemove(index)}
                     />
-                )}
-            </div>
+                </div>
+            )}
             <FormBuilder
                 col="1"
                 smcol="1"
@@ -1034,10 +1031,10 @@ const Profile = () => {
                 const resolvedImage = avatarCleared
                     ? ""
                     : extractImageValue(validRemote) ||
-                      extractImageValue(byIdUser) ||
-                      extractImageValue(cached) ||
-                      extractImageValue(reduxUser) ||
-                      "";
+                    extractImageValue(byIdUser) ||
+                    extractImageValue(cached) ||
+                    extractImageValue(reduxUser) ||
+                    "";
 
                 const mergedSource = {
                     ...(cached || {}),

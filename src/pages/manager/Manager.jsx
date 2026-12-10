@@ -95,7 +95,7 @@ const ManagerPlatformView = ({ activePlatform, pageConfig }) => {
       itemName="posts"
       pageConfig={pageConfig}
       showSidebar={false}
-      quickAction={<SocialQuickAction studio={studio} onCreateClick={() => setActiveTab("creator")} />}
+      quickAction={<SocialQuickAction studio={studio} showProjectSelect={false} showCreateButton={false} />}
       tabs={tabs}
       activeTab={activeTab}
       onTabChange={(t) => {

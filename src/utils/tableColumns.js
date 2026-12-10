@@ -42,6 +42,19 @@ export const SCHEDULE_COLUMNS = [
   col("Actions", "actions", "actions", 110, { allowAllRoleActions: true }),
 ];
 
+export const LOCATION_COLUMNS = [
+  checkCol(),
+  col("ID", "id", "code", 90),
+  ...auditCols(),
+  col("Location", "title", "profile", 240, { imageKey: "image", subKey: "address" }),
+  col("City", "city", "badge", 100),
+  col("Pin Label", "pinLabel", "badge", 120),
+  col("Latitude", "lat", "code", 100),
+  col("Longitude", "lng", "code", 100),
+  col("Rating", "rating", "code", 80),
+  ...commonTableColumns,
+];
+
 export const rolesTableColumns = [
   checkCol(40),
   col("Role ID", "id", "code", 80),

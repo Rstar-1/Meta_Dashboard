@@ -1,4 +1,5 @@
 import {
+  LOCATION_COLUMNS,
   SCHEDULE_COLUMNS,
   blogCategoriesTableColumns,
   blogsTableColumns,
@@ -482,6 +483,171 @@ const toVendorPageConfig = (sectionKey, { title, path, category, icon }) => {
   };
 };
 
+const toManagerPageConfig = (
+  platform,
+  { title, path, icon, desc, category = "Overview" },
+) => ({
+  title,
+  path,
+  platform,
+  category,
+  icon,
+  description: desc,
+  LayoutTitle: title,
+  LayoutDesc: desc,
+  LayoutSidebar: [],
+  LayoutTabs: [
+    {
+      icon: "Media",
+      name: "Channel",
+      value: "channel",
+      tableLayout: false,
+      filter: false,
+      count: 0,
+    },
+    {
+      icon: "Plus",
+      name: "Create Post",
+      value: "creator",
+      tableLayout: false,
+      filter: false,
+      count: 0,
+    },
+    {
+      icon: "Shield",
+      name: "OAuth Connections",
+      value: "connections",
+      tableLayout: false,
+      filter: false,
+      count: 0,
+    },
+    {
+      icon: "Reports",
+      name: "Published Feed",
+      value: "feed",
+      tableLayout: true,
+      filter: true,
+      count: 0,
+    },
+    {
+      icon: "Analytic",
+      name: "Analytics",
+      value: "analytics",
+      tableLayout: true,
+      filter: true,
+      count: 0,
+    },
+  ],
+});
+
+export const SOCIAL_STUDIO_PAGE = {
+  title: "Social Media",
+  path: "/social",
+  category: "Management",
+  icon: "Builder",
+  headerIcon: "Paperclip",
+  description:
+    "Create AI captions, connect OAuth channels, publish posts & track analytics across Facebook, Instagram & YouTube",
+  LayoutTitle: "Social Media Studio",
+  LayoutDesc:
+    "Create AI captions, connect OAuth channels, publish posts & track analytics across Facebook, Instagram & YouTube",
+  LayoutSidebar: [
+    {
+      icon: "FacebookCircle",
+      name: "Facebook",
+      key: "facebook",
+      iconFill: "#ffffff",
+      color: "#1877F2",
+      count: 0,
+    },
+    {
+      icon: "Instagram",
+      name: "Instagram",
+      key: "instagram",
+      iconFill: "#ffffff",
+      color: "#E1306C",
+      count: 0,
+    },
+    {
+      icon: "YouTube",
+      name: "YouTube",
+      key: "youtube",
+      iconFill: "#ffffff",
+      color: "#FF0000",
+      count: 0,
+    },
+  ],
+  LayoutTabs: [
+    {
+      icon: "Plus",
+      name: "Content Creator",
+      value: "creator",
+      tableLayout: false,
+      filter: false,
+      count: 0,
+    },
+    {
+      icon: "Shield",
+      name: "OAuth Connections",
+      value: "connections",
+      tableLayout: false,
+      filter: false,
+      count: 0,
+    },
+    {
+      icon: "Media",
+      name: "Published Feed",
+      value: "feed",
+      tableLayout: true,
+      filter: true,
+      count: 0,
+    },
+    {
+      icon: "Analytic",
+      name: "Analytics",
+      value: "analytics",
+      tableLayout: true,
+      filter: true,
+      count: 0,
+    },
+  ],
+};
+
+const PROJECT_TABS = [
+  {
+    name: "GitHub",
+    value: "github",
+    icon: "GitHub",
+    tableLayout: false,
+    filter: true,
+    params: { isDeleted: false },
+  },
+  {
+    name: "Hostinger",
+    value: "hostinger",
+    icon: "Rocket",
+    tableLayout: false,
+    filter: true,
+    params: { isDeleted: false },
+  },
+  {
+    name: "Social Media",
+    value: "socialmedia",
+    icon: "Paperclip",
+    tableLayout: false,
+    filter: true,
+    params: { isDeleted: false },
+  },
+  {
+    name: "Trash",
+    value: "trash",
+    icon: "Trash",
+    tableLayout: false,
+    filter: true,
+    params: { isDeleted: true },
+  },
+];
+
 // Admin Sidebar
 export const DEFAULT_PAGE = [
   {
@@ -505,29 +671,192 @@ export const DEFAULT_PAGE = [
       count: 0,
       LayoutTabs: SCHEDULER_TABS,
     })),
+    LayoutTabs: SCHEDULER_TABS,
   },
   {
     title: "Location",
     path: "/location",
     icon: "Map",
+    headerIcon: "MapPin",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutTitle: "Map Explorer",
+    LayoutDesc:
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutSidebar: [
+      {
+        icon: "Box",
+        name: "Vendor",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "MapPin",
+            name: "All Locations",
+            value: "all",
+            tableLayout: false,
+            filter: false,
+            count: 0,
+          },
+        ],
+      },
+      {
+        icon: "Box",
+        name: "HR",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "MapPin",
+            name: "All Locations",
+            value: "all",
+            tableLayout: false,
+            filter: false,
+            count: 0,
+          },
+          {
+            icon: "File",
+            name: "Document",
+            value: "document",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: LOCATION_COLUMNS,
+            tableTitle: "Locations Directory",
+            tableSubtitle:
+              "All mapped and newly added locations with coordinates",
+            searchPlaceholder: "Search locations by city, title, or address...",
+            addBtnText: "Add Location",
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+            columns: LOCATION_COLUMNS,
+            tableTitle: "Deleted Locations",
+          },
+        ],
+      },
+    ],
   },
   {
     title: "Projects",
     path: "/projects",
     category: "Overview",
     icon: "Clipboard",
+    headerIcon: "Builder",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Manage GitHub, Hostinger, and Social Media integration credentials & project workspaces",
+    LayoutTitle: "Project Workspaces",
+    LayoutDesc:
+      "Manage GitHub, Hostinger, and Social Media integration credentials & project workspaces",
+    LayoutSidebar: [],
+    LayoutTabs: PROJECT_TABS,
   },
   {
     title: "HR Management",
     path: "/hr-management",
     category: "Management",
-    icon: "Map",
+    icon: "Users",
+    headerIcon: "Users",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Manage company departments, employee records, attendance, and payroll operations",
+    LayoutTitle: "HR Management",
+    LayoutDesc:
+      "Manage company departments, employee records, attendance, and payroll operations",
+    LayoutSidebar: [
+      {
+        icon: "Building",
+        name: "Company",
+        key: "Company",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "Box",
+            name: "Overview",
+            value: "overview",
+            tableLayout: false,
+            filter: false,
+            count: 0,
+          },
+          {
+            icon: "Building",
+            name: "Departments",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+        ],
+      },
+      {
+        icon: "Users",
+        name: "Employees",
+        key: "Employees",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "Users",
+            name: "All Employees",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Calendar",
+            name: "Attendance",
+            value: "attendance",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+        ],
+      },
+    ],
+    LayoutTabs: [
+      {
+        icon: "Box",
+        name: "Overview",
+        value: "overview",
+        tableLayout: false,
+        filter: false,
+        count: 0,
+      },
+      {
+        icon: "Users",
+        name: "All Records",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+      },
+      {
+        icon: "Trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+      },
+    ],
   },
   {
     title: "Ecommerce",
@@ -539,23 +868,149 @@ export const DEFAULT_PAGE = [
     LayoutDesc:
       "Manage product master catalog, categories, stock levels, and customer reviews",
     LayoutSidebar: Object.values(CATALOG_SECTIONS),
+    LayoutTabs: CATALOG_SECTIONS.Products.LayoutTabs,
   },
   {
     title: "Accounts",
     path: "/accounts",
     category: "Management",
-    icon: "MapPin",
+    icon: "Task Manager",
+    headerIcon: "Wallet",
     description:
-      "Interactive location directory and regional territory map explorer",
+      "Manage ledger accounts, profit & loss statements, invoices, and financial transactions",
+    LayoutTitle: "Accounts & Finance",
+    LayoutDesc:
+      "Manage ledger accounts, profit & loss statements, invoices, and financial transactions",
+    LayoutSidebar: [
+      {
+        icon: "Chart",
+        name: "Profit & Loss",
+        key: "ProfitLoss",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "Chart",
+            name: "Summary",
+            value: "overview",
+            tableLayout: false,
+            filter: false,
+            count: 0,
+          },
+          {
+            icon: "Reports",
+            name: "Statements",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+        ],
+      },
+      {
+        icon: "Wallet",
+        name: "Accounts",
+        key: "Accounts",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "Wallet",
+            name: "Ledgers",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+        ],
+      },
+      {
+        icon: "FileText",
+        name: "Invoice",
+        key: "Invoice",
+        count: 0,
+        LayoutTabs: [
+          {
+            icon: "FileText",
+            name: "All Invoices",
+            value: "all",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+          {
+            icon: "Trash",
+            name: "Trash",
+            value: "trash",
+            tableLayout: true,
+            filter: true,
+            count: 0,
+          },
+        ],
+      },
+    ],
+    LayoutTabs: [
+      {
+        icon: "Wallet",
+        name: "All Transactions",
+        value: "all",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+      },
+      {
+        icon: "Chart",
+        name: "Summary",
+        value: "overview",
+        tableLayout: false,
+        filter: false,
+        count: 0,
+      },
+      {
+        icon: "Trash",
+        name: "Trash",
+        value: "trash",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+      },
+    ],
   },
-  {
-    title: "Social Media",
-    path: "/social",
+  toManagerPageConfig("facebook", {
+    title: "Facebook",
+    path: "/facebook",
     category: "Management",
-    icon: "MapPin",
-    description:
-      "Interactive location directory and regional territory map explorer",
-  },
+    icon: "FacebookCircle",
+    desc: "Manage connected Facebook Pages, publish feed posts or reels, and inspect channel activity",
+  }),
+  toManagerPageConfig("instagram", {
+    title: "Instagram",
+    path: "/instagram",
+    category: "Management",
+    icon: "Instagram",
+    desc: "Manage connected Instagram Business profiles, publish posts or reels, and inspect channel media",
+  }),
+  toManagerPageConfig("youtube", {
+    title: "Youtube",
+    path: "/youtube",
+    category: "Management",
+    icon: "YouTube",
+    desc: "Manage your YouTube channel library, upload videos or Shorts, and review channel analytics",
+  }),
   {
     title: "System & Users",
     path: "/settings/users",
@@ -653,8 +1108,23 @@ export const VENDOR_PAGE = [
     title: "Location",
     path: "/location",
     icon: "Map",
+    headerIcon: "MapPin",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutTitle: "Map Explorer",
+    LayoutDesc:
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutSidebar: [],
+    LayoutTabs: [
+      {
+        icon: "MapPin",
+        name: "All Locations",
+        value: "all",
+        tableLayout: false,
+        filter: false,
+        count: 0,
+      },
+    ],
   },
   toVendorPageConfig("Leads", {
     title: "Leads",
@@ -709,25 +1179,6 @@ export const VENDOR_PAGE = [
   },
 ];
 
-const toManagerPageConfig = (platform, { title, path, icon, desc }) => ({
-  title,
-  path,
-  platform,
-  category: "Overview",
-  icon,
-  description: desc,
-  LayoutTitle: title,
-  LayoutDesc: desc,
-  LayoutSidebar: [],
-  LayoutTabs: [
-    { icon: "Media", name: "Channel", value: "channel", tableLayout: false, filter: false, count: 0 },
-    { icon: "Plus", name: "Create Post", value: "creator", tableLayout: false, filter: false, count: 0 },
-    { icon: "Shield", name: "OAuth Connections", value: "connections", tableLayout: false, filter: false, count: 0 },
-    { icon: "Reports", name: "Published Feed", value: "feed", tableLayout: true, filter: true, count: 0 },
-    { icon: "Analytic", name: "Analytics", value: "analytics", tableLayout: true, filter: true, count: 0 },
-  ],
-});
-
 // Manager Sidebar
 export const MANAGER_PAGE = [
   {
@@ -765,7 +1216,7 @@ export const MANAGER_PAGE = [
     title: "Whatsapp",
     path: "/whatsapp",
     category: "Campaign",
-    icon: "MapPin",
+    icon: "WhatsApp",
     description:
       "Interactive location directory and regional territory map explorer",
   },
@@ -773,7 +1224,7 @@ export const MANAGER_PAGE = [
     title: "Gmail",
     path: "/gmail",
     category: "Campaign",
-    icon: "MapPin",
+    icon: "Google",
     description:
       "Interactive location directory and regional territory map explorer",
   },
@@ -781,7 +1232,7 @@ export const MANAGER_PAGE = [
     title: "SMS",
     path: "/sms",
     category: "Campaign",
-    icon: "MapPin",
+    icon: "Reviews",
     description:
       "Interactive location directory and regional territory map explorer",
   },
@@ -822,8 +1273,37 @@ export const HR_PAGE = [
     title: "Location",
     path: "/location",
     icon: "Map",
+    headerIcon: "MapPin",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutTitle: "Map Explorer",
+    LayoutDesc:
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutSidebar: [],
+    LayoutTabs: [
+      {
+        icon: "MapPin",
+        name: "All Locations",
+        value: "all",
+        tableLayout: false,
+        filter: false,
+        count: 0,
+      },
+      {
+        icon: "File",
+        name: "Document",
+        value: "document",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: LOCATION_COLUMNS,
+        tableTitle: "Locations Directory",
+        tableSubtitle:
+          "All mapped and newly added locations with coordinates",
+        searchPlaceholder: "Search locations by city, title, or address...",
+        addBtnText: "Add Location",
+      },
+    ],
   },
   {
     title: "Company",
@@ -878,8 +1358,37 @@ export const ACCOUNTANT_PAGE = [
     title: "Location",
     path: "/location",
     icon: "Map",
+    headerIcon: "MapPin",
     description:
-      "Lorem  dolor sit amet consectetur adipisicing elit. Quisquam, quod.ipsum",
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutTitle: "Map Explorer",
+    LayoutDesc:
+      "Browse curated destinations, water activities, guided tours, and live map pins",
+    LayoutSidebar: [],
+    LayoutTabs: [
+      {
+        icon: "MapPin",
+        name: "All Locations",
+        value: "all",
+        tableLayout: false,
+        filter: false,
+        count: 0,
+      },
+      {
+        icon: "File",
+        name: "Document",
+        value: "document",
+        tableLayout: true,
+        filter: true,
+        count: 0,
+        columns: LOCATION_COLUMNS,
+        tableTitle: "Locations Directory",
+        tableSubtitle:
+          "All mapped and newly added locations with coordinates",
+        searchPlaceholder: "Search locations by city, title, or address...",
+        addBtnText: "Add Location",
+      },
+    ],
   },
   {
     title: "Profit & Loss",
@@ -1139,32 +1648,7 @@ export const TABS = {
     { name: "All Users", value: "all", params: { isDeleted: false } },
     { name: "Trash", value: "trash", params: { isDeleted: true } },
   ],
-  projects: [
-    {
-      name: "GitHub",
-      value: "github",
-      icon: "GitHub",
-      params: { isDeleted: false },
-    },
-    {
-      name: "Hostinger",
-      value: "hostinger",
-      icon: "Rocket",
-      params: { isDeleted: false },
-    },
-    {
-      name: "Social Media",
-      value: "socialmedia",
-      icon: "Paperclip",
-      params: { isDeleted: false },
-    },
-    {
-      name: "Trash",
-      value: "trash",
-      icon: "Trash",
-      params: { isDeleted: true },
-    },
-  ],
+  projects: PROJECT_TABS,
   products: [
     { name: "All Products", value: "all", params: { isDeleted: false } },
     { name: "Reviews", value: "reviews", params: { isDeleted: false } },

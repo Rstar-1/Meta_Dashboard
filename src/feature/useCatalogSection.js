@@ -1,5 +1,5 @@
 import React from "react";
-import { getProductsApi } from "../api/endpoints/productApi";
+import { getProductsApi, getReviewsApi } from "../api/endpoints/productApi";
 import { getProductCategoriesApi } from "../api/endpoints/productCategoryApi";
 import { getBlogsApi } from "../api/endpoints/blogApi";
 import { getBlogCategoriesApi } from "../api/endpoints/blogCategoryApi";
@@ -178,7 +178,7 @@ const normalizeRow = (row, sectionKey, activeTab, usersMap = {}) => {
   return base;
 };
 
-export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {}, onMutationSuccess, onListCount }) => {
+export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {}, sectionTabs = [], onMutationSuccess, onListCount }) => {
   const { user: currentUser, role: currentRole } = useCurrentUser();
   const userRole = currentUser || currentRole;
   const isPrivilegedAdmin = React.useMemo(() => isAdminOrDevAdmin(userRole), [userRole]);
@@ -203,6 +203,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const [targetItems, setTargetItems] = React.useState([]);
   const [allUsers, setAllUsers] = React.useState([]);
   const [leadCategory, setLeadCategory] = React.useState(null);
+  const [tabCounts, setTabCounts] = React.useState({});
 
   const lastBaseParamsRef = React.useRef({ page: 1, limit: 10, isDeleted: false });
   const prevFiltersRef = React.useRef({ activeSection, activeTab, statusFilter: "all", categoryFilter: "all", severityFilter: "all", noindexFilter: "all", seoTypeFilter: "all" });
@@ -353,9 +354,23 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
         if (seoTypeFilter !== "all") q.type = seoTypeFilter;
 
         const res = await activeSlice.fetch(q);
-        if (onListCount && activeTab === "all" && activeSection !== "Leads" && statusFilter === "all" && !search.trim()) {
-          const count = isPrivilegedAdmin ? Number(res?.total ?? 0) : (Array.isArray(res?.items) ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length : 0);
-          onListCount(activeSection, count);
+        const noFilters =
+          statusFilter === "all" &&
+          categoryFilter === "all" &&
+          severityFilter === "all" &&
+          noindexFilter === "all" &&
+          seoTypeFilter === "all" &&
+          !search.trim();
+        if (noFilters) {
+          const count = isPrivilegedAdmin
+            ? Number(res?.total ?? 0)
+            : Array.isArray(res?.items)
+              ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length
+              : 0;
+          setTabCounts((prev) => ({ ...prev, [activeTab]: count }));
+          if (onListCount && activeTab === "all" && activeSection !== "Leads") {
+            onListCount(activeSection, count);
+          }
         }
       } catch {
         // slice captures error state
@@ -363,6 +378,37 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     },
     [activeSlice, activeTabCfg.extraParams, isPrivilegedAdmin, currentUser, activeSection, activeTab, statusFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, search, onListCount],
   );
+
+  const refreshTabCounts = React.useCallback(() => {
+    const baseApi = COUNT_APIS[activeSection];
+    if (!baseApi || !Array.isArray(sectionTabs) || !sectionTabs.length) return;
+    let active = true;
+    Promise.allSettled(
+      sectionTabs.map((t) => {
+        const val = String(t.value || t.name || "all").toLowerCase();
+        const apiFn = val === "reviews" ? getReviewsApi : baseApi;
+        return apiFn({
+          limit: isPrivilegedAdmin ? 100 : 500,
+          isDeleted: val === "trash",
+          ...(t.extraParams || {}),
+        }).then((res) => ({ val, res }));
+      }),
+    ).then((results) => {
+      if (!active) return;
+      const next = {};
+      results.forEach((r) => {
+        if (r.status === "fulfilled") {
+          const { val, res } = r.value;
+          const { rows: fetchedRows, total: fetchedTotal } = extractRows(res);
+          next[val] = isPrivilegedAdmin ? fetchedTotal : fetchedRows.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length;
+        }
+      });
+      setTabCounts(next);
+    });
+    return () => { active = false; };
+  }, [activeSection, sectionTabs, isPrivilegedAdmin, currentUser]);
+
+  React.useEffect(() => refreshTabCounts(), [refreshTabCounts]);
 
   React.useEffect(() => {
     const prev = prevFiltersRef.current;
@@ -401,10 +447,10 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     [activeTabCfg.extraParams, userRole, currentUser, activeSection],
   );
 
-  const handleAdd = React.useCallback(async (payload) => { const r = await activeSlice.add(payload); onMutationSuccess?.(); return r; }, [activeSlice, onMutationSuccess]);
-  const handleEdit = React.useCallback(async (id, payload) => activeSlice.edit(id, payload), [activeSlice]);
-  const handleDelete = React.useCallback(async (id, permanent = false) => { const r = await activeSlice.remove(id, permanent); onMutationSuccess?.(); return r; }, [activeSlice, onMutationSuccess]);
-  const handleBulkDelete = React.useCallback(async (d) => { const r = await activeSlice.bulkRemove(d); onMutationSuccess?.(); return r; }, [activeSlice, onMutationSuccess]);
+  const handleAdd = React.useCallback(async (payload) => { const r = await activeSlice.add(payload); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
+  const handleEdit = React.useCallback(async (id, payload) => { const r = await activeSlice.edit(id, payload); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
+  const handleDelete = React.useCallback(async (id, permanent = false) => { const r = await activeSlice.remove(id, permanent); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
+  const handleBulkDelete = React.useCallback(async (d) => { const r = await activeSlice.bulkRemove(d); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
 
   const formFields = React.useCallback(
     ({ editingItem }) => {
@@ -440,6 +486,15 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
 
   const hasActiveFilters = Boolean(search || statusFilter !== "all" || categoryFilter !== "all" || severityFilter !== "all" || noindexFilter !== "all" || seoTypeFilter !== "all");
 
+  const tabsWithCounts = React.useMemo(
+    () =>
+      (Array.isArray(sectionTabs) ? sectionTabs : []).map((t) => {
+        const val = String(t.value || t.name || "all").toLowerCase();
+        return { ...t, value: val, count: tabCounts[val] ?? t.count ?? 0 };
+      }),
+    [sectionTabs, tabCounts],
+  );
+
   return {
     currentUser,
     isPrivilegedAdmin,
@@ -448,6 +503,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     search,
     rows,
     total,
+    tabsWithCounts,
     loading: Boolean(activeSlice.loading),
     visibleColumns,
     filterFields,

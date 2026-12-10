@@ -1,6 +1,7 @@
 import { memo, useMemo } from "react";
 import MainLayout from "../../../components/layout/sections/MainLayout";
 import Button from "../../../components/common/Button";
+import { DEFAULT_PAGE, SOCIAL_STUDIO_PAGE } from "../../../utils/apiData";
 import {
   ANALYTICS_COLUMNS,
   FEED_COLUMNS,
@@ -16,6 +17,7 @@ import {
 } from "./socialShared";
 
 const Social = () => {
+  const pageConfig = useMemo(() => DEFAULT_PAGE.find((p) => p.path === "/social") || SOCIAL_STUDIO_PAGE, []);
   const studio = useSocialStudio({ initialTab: "creator", redirectPath: "/social" });
   const {
     activePlatform,
@@ -33,21 +35,34 @@ const Social = () => {
     platformAnalyticsRows,
     totals,
     analyticsChart,
-    sidebarItems,
+    sidebarItems: studioSidebarItems,
     apiError,
     isLoading,
     handleSidebarClick,
     handleRefresh,
   } = studio;
 
+  const sidebarItems = useMemo(() => {
+    const countMap = new Map(studioSidebarItems.map((s) => [String(s.key || s.name || "").toLowerCase(), s.count]));
+    return (pageConfig.LayoutSidebar || []).map((s) => ({
+      ...s,
+      count: countMap.get(String(s.key || s.name || "").toLowerCase()) ?? s.count ?? 0,
+    }));
+  }, [pageConfig.LayoutSidebar, studioSidebarItems]);
+
   const tabs = useMemo(
-    () => [
-      { name: "Content Creator", value: "creator", icon: "Plus" },
-      { name: "OAuth Connections", value: "connections", count: platformConnections.length, icon: "Shield" },
-      { name: "Published Feed", value: "feed", count: feedRows.length, icon: "Media" },
-      { name: "Analytics", value: "analytics", icon: "Analytic" },
-    ],
-    [platformConnections.length, feedRows.length],
+    () =>
+      (pageConfig.LayoutTabs || []).map((t) => {
+        const val = String(t.value || t.name || "").toLowerCase();
+        const count =
+          val === "connections"
+            ? platformConnections.length
+            : val === "feed"
+              ? feedRows.length
+              : t.count;
+        return { ...t, value: val, count };
+      }),
+    [pageConfig.LayoutTabs, platformConnections.length, feedRows.length],
   );
 
   const activeTable = useMemo(() => {
@@ -72,20 +87,15 @@ const Social = () => {
     return null;
   }, [activeTab, platformCfg.label, feedRows, platformAnalyticsRows]);
 
-  const hideFilterBar = activeTab === "creator" || activeTab === "connections";
-
   return (
     <MainLayout
       entityName="Social"
       itemName="posts"
+      pageConfig={pageConfig}
       sidebarTitle="Social Channels"
       sidebarItems={sidebarItems}
       selectedSidebarItem={platformCfg.label}
       onSidebarItemClick={handleSidebarClick}
-      showSidebar={true}
-      headerIcon="Paperclip"
-      headerTitle="Social Media Studio"
-      headerSub="Create AI captions, connect OAuth channels, publish posts & track analytics across Facebook, Instagram & YouTube"
       quickAction={<SocialQuickAction studio={studio} onCreateClick={() => setActiveTab("creator")} />}
       tabs={tabs}
       activeTab={activeTab}
@@ -93,8 +103,6 @@ const Social = () => {
         setActiveTab(t);
         setPage(1);
       }}
-      showFilters={!hideFilterBar}
-      showFilterBar={!hideFilterBar}
       filterDescription="Filter published posts and analytics by platform or keyword"
       filterFields={[
         {
@@ -115,7 +123,6 @@ const Social = () => {
         setPlatformFilter(activePlatform);
         setPage(1);
       }}
-      showTable={Boolean(activeTable)}
       tableTitle={activeTable?.title}
       tableSubtitle={activeTable?.subtitle}
       data={activeTable?.data || []}

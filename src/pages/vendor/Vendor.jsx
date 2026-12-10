@@ -26,7 +26,12 @@ const VendorSectionView = ({ activeSection, pageConfig }) => {
     [pageConfig.LayoutTabs, activeTab],
   );
 
-  const catalog = useCatalogSection({ activeSection, activeTab, activeTabCfg });
+  const catalog = useCatalogSection({
+    activeSection,
+    activeTab,
+    activeTabCfg,
+    sectionTabs: pageConfig.LayoutTabs || [],
+  });
 
   const handleTabChange = React.useCallback(
     (tabVal) => {
@@ -43,6 +48,7 @@ const VendorSectionView = ({ activeSection, pageConfig }) => {
       itemName={pageConfig.itemName || "items"}
       pageConfig={pageConfig}
       showSidebar={false}
+      tabs={catalog.tabsWithCounts}
       activeTab={activeTab}
       onTabChange={handleTabChange}
       filterFields={catalog.filterFields}

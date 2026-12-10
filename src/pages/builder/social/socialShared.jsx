@@ -674,11 +674,11 @@ export const SocialAnalyticsPanel = memo(({ totals, analyticsChart }) => (
 ));
 SocialAnalyticsPanel.displayName = "SocialAnalyticsPanel";
 
-export const SocialQuickAction = memo(({ studio, onCreateClick }) => {
+export const SocialQuickAction = memo(({ studio, onCreateClick, showProjectSelect = true, showCreateButton = true }) => {
   const { projectOptions, activeProjectId, setSelectedProjectId, apiError, overview, isFetching, handleRefresh } = studio;
   return (
     <div className="flex items-center gap-8" style={{ flexWrap: "nowrap" }}>
-      {projectOptions.length > 0 && (
+      {showProjectSelect && projectOptions.length > 0 && (
         <div style={{ width: "220px", minWidth: "170px", flexShrink: 0 }}>
           <Fields type="select" value={activeProjectId} onChange={setSelectedProjectId} options={projectOptions} />
         </div>
@@ -697,15 +697,17 @@ export const SocialQuickAction = memo(({ studio, onCreateClick }) => {
         disabled={isFetching}
         style={{ whiteSpace: "nowrap", flexShrink: 0 }}
       />
-      <Button
-        version="v2"
-        bg="primary"
-        color="white"
-        icon="Plus"
-        text="Create Post"
-        onClick={onCreateClick}
-        style={{ whiteSpace: "nowrap", flexShrink: 0 }}
-      />
+      {showCreateButton && (
+        <Button
+          version="v2"
+          bg="primary"
+          color="white"
+          icon="Plus"
+          text="Create Post"
+          onClick={onCreateClick}
+          style={{ whiteSpace: "nowrap", flexShrink: 0 }}
+        />
+      )}
     </div>
   );
 });

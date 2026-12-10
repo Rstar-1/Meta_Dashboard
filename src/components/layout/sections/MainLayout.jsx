@@ -584,30 +584,38 @@ const MainLayout = React.memo(
       [entityName, configSidebarItems, userSidebarItems],
     );
 
+    const [internalSidebarItem, setInternalSidebarItem] = React.useState(null);
+    const activeSidebarItem =
+      selectedSidebarItem !== undefined
+        ? selectedSidebarItem
+        : entityName === "User"
+          ? userCategory
+          : internalSidebarItem;
+
     const activeSidebarConfig = React.useMemo(() => {
-      const sel = String(selectedSidebarItem || "").toLowerCase();
+      const sel = String(activeSidebarItem || "").toLowerCase();
       return (
         resolvedSidebarItems.find((s) =>
           [s?.key, s?.name, s?.role, s?.label].filter(Boolean).some((v) => String(v).toLowerCase() === sel),
         ) || resolvedSidebarItems[0] || null
       );
-    }, [resolvedSidebarItems, selectedSidebarItem]);
+    }, [resolvedSidebarItems, activeSidebarItem]);
 
     const rawTabsSource = React.useMemo(() => {
-      if (Array.isArray(tabs) && tabs.length > 0) return tabs;
-      const cfgTabs = activeSidebarConfig?.LayoutTabs || pageConfig?.LayoutTabs;
+      const hasPropTabs = Array.isArray(tabs) && tabs.length > 0;
+      const cfgTabs = hasPropTabs ? tabs : activeSidebarConfig?.LayoutTabs || pageConfig?.LayoutTabs;
       if (!Array.isArray(cfgTabs)) return [];
       return cfgTabs.map((t) => {
         const val = String(t.value || t.name || "all").toLowerCase();
         let count = t.count;
-        if (Array.isArray(allItems)) {
+        if (!hasPropTabs && Array.isArray(allItems)) {
           count = val === "trash"
             ? allItems.filter((it) => it?.isDeleted).length
-            : allItems.filter((it) => !it?.isDeleted && (!selectedSidebarItem || matchesGroup(it, selectedSidebarItem))).length;
+            : allItems.filter((it) => !it?.isDeleted && (!activeSidebarItem || matchesGroup(it, activeSidebarItem))).length;
         }
         return { ...t, value: val, icon: t.icon === "trash" ? "Trash" : t.icon, count };
       });
-    }, [tabs, activeSidebarConfig, pageConfig, allItems, selectedSidebarItem]);
+    }, [tabs, activeSidebarConfig, pageConfig, allItems, activeSidebarItem]);
 
     const sanitizedTabs = React.useMemo(
       () => (!Array.isArray(rawTabsSource) ? [] : isPrivilegedUser ? rawTabsSource : rawTabsSource.filter((t) => (t?.value || t?.name || "").toLowerCase() !== "trash")),
@@ -706,7 +714,13 @@ const MainLayout = React.memo(
       return {
         showSidebar: showSidebar ?? (resolvedSidebarItems.length > 0 ? true : preset.showSidebar ?? false),
         sidebarTitle: sidebarTitle || pageConfig?.LayoutTitle || preset.sidebarTitle || "Categories",
-        tableTitle: tableTitle || activeTabConfig?.tableTitle || preset.tableTitle || (activeTab === "trash" ? `Deleted ${entityName}s` : `${entityName} List`),
+        tableTitle:
+          tableTitle ||
+          activeTabConfig?.tableTitle ||
+          preset.tableTitle ||
+          (activeTab === "trash"
+            ? `Deleted ${/y$/i.test(entityName) && !/[aeiou]y$/i.test(entityName) ? `${entityName.slice(0, -1)}ies` : /s$|seo$/i.test(entityName) ? entityName : `${entityName}s`}`
+            : `${entityName} List`),
         tableSubtitle: tableSubtitle || activeTabConfig?.tableSubtitle || userDynamicSubtitle || preset.tableSubtitle || `Manage ${entityName.toLowerCase()} entries, details, and status updates`,
         searchPlaceholder: searchPlaceholder || activeTabConfig?.searchPlaceholder || preset.searchPlaceholder || `Search ${itemName || entityName.toLowerCase()}...`,
         addBtnText: addBtnText || activeTabConfig?.addBtnText || preset.addBtnText || `Add ${entityName || "Item"}`,
@@ -803,10 +817,15 @@ const MainLayout = React.memo(
     const handleSidebarClick = React.useCallback(
       (item) => {
         if (onSidebarItemClick) return onSidebarItemClick(item);
-        if (entityName !== "User" || !isPrivilegedUser) return;
-        const cat = item.name || "All Users";
-        setUserCategory(cat);
-        setUserRoleFilter(item.role || (cat.toLowerCase() === "all users" ? "all" : cat.toLowerCase()));
+        if (entityName === "User") {
+          if (!isPrivilegedUser) return;
+          const cat = item.name || "All Users";
+          setUserCategory(cat);
+          setUserRoleFilter(item.role || (cat.toLowerCase() === "all users" ? "all" : cat.toLowerCase()));
+          setInternalPage(1);
+          return;
+        }
+        setInternalSidebarItem(item?.name || item?.key || "");
         setInternalPage(1);
       },
       [onSidebarItemClick, entityName, isPrivilegedUser],
@@ -1136,7 +1155,7 @@ const MainLayout = React.memo(
             <MainLayoutSidebar
               sidebarTitle={entityConfig.sidebarTitle}
               items={resolvedSidebarItems}
-              selectedItem={selectedSidebarItem !== undefined ? selectedSidebarItem : userCategory}
+              selectedItem={selectedSidebarItem !== undefined ? selectedSidebarItem : entityName === "User" ? userCategory : activeSidebarItem || activeSidebarConfig?.name}
               isCollapsed={isSidebarCollapsed}
               onToggleCollapse={handleToggleSidebar}
               onItemClick={handleSidebarClick}

@@ -123,7 +123,7 @@ const SidebarHeader = React.memo(({ isCollapsed, logoText, title, subtitle, onTo
                 onClick={onToggle}
                 title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             >
-                <p className="text-white font-400 headpara-text">{logoText}</p>
+                <Icon name='Bot' width="24" height="24" stroke='white' />
             </div>
 
             <div

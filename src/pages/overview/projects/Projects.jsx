@@ -4,7 +4,7 @@ import MainLayout from "../../../components/layout/sections/MainLayout";
 import Accordion from "../../../components/common/Accordion";
 import Badge from "../../../components/common/Badge";
 import Icon from "../../../components/common/Icon";
-import { TABS } from "../../../utils/apiData";
+import { DEFAULT_PAGE } from "../../../utils/apiData";
 import { showToast } from "../../../utils";
 import { useProjects } from "../../../feature/projectSlice";
 
@@ -60,6 +60,7 @@ const syncGithubStorage = (project, token, owner, repo) => {
 
 const Projects = () => {
   const navigate = useNavigate();
+  const pageConfig = React.useMemo(() => DEFAULT_PAGE.find((p) => p.path === "/projects") || {}, []);
   const { projects, total, loading, error, getProjects, addProject, editProject, removeProject, bulkRemoveProjects } =
     useProjects();
 
@@ -179,14 +180,10 @@ const Projects = () => {
     <MainLayout
       entityName="Project"
       itemName="projects"
-      headerTitle="Project Workspaces"
-      headerSub="Manage GitHub, Hostinger, and Social Media integration credentials & project workspaces"
-      headerIcon="Builder"
-      tabs={TABS.projects}
+      pageConfig={pageConfig}
       data={projects}
       total={total}
       loading={loading}
-      showTable={false}
       showCards={true}
       cardError={error || ""}
       renderCardBody={renderCardBody}

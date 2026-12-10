@@ -1068,6 +1068,73 @@ export const getSeoFormFields = ({
 };
 
 /**
+ * Generic field generator for Location & Map pins
+ */
+export const getLocationFormFields = ({ editingLocation, vendorOptions = [], userRole } = {}) => {
+    const statusField = getPublishedStatusField(editingLocation, userRole);
+    const vendorField = getVendorSelectField(editingLocation, userRole, vendorOptions);
+
+    return [
+        {
+            name: "city",
+            label: "City",
+            type: "text",
+            defaultValue: editingLocation?.city || "Paris",
+            placeholder: "e.g. Paris",
+            validation: { required: true },
+        },
+        {
+            name: "title",
+            label: "Location Title",
+            type: "text",
+            defaultValue: editingLocation ? (editingLocation.title || editingLocation.name || "") : "",
+            placeholder: "e.g. Eiffel Tower Summit Pass",
+            validation: { required: true },
+        },
+        {
+            name: "address",
+            label: "Address",
+            type: "text",
+            defaultValue: editingLocation?.address || "",
+            placeholder: "e.g. Champ de Mars, Paris",
+        },
+        {
+            name: "pinLabel",
+            label: "Pin Label",
+            type: "text",
+            defaultValue: editingLocation?.pinLabel || "",
+            placeholder: "e.g. Eiffel Tower",
+        },
+        {
+            name: "lat",
+            label: "Latitude",
+            type: "number",
+            defaultValue: editingLocation?.lat ?? 48.8584,
+            validation: { required: true },
+        },
+        {
+            name: "lng",
+            label: "Longitude",
+            type: "number",
+            defaultValue: editingLocation?.lng ?? 2.2945,
+            validation: { required: true },
+        },
+        {
+            name: "image",
+            label: "Location Image",
+            type: "dragfile",
+            accept: "image/*",
+            multiple: false,
+            defaultValue: editingLocation?.image
+                ? (Array.isArray(editingLocation.image) ? editingLocation.image : [editingLocation.image])
+                : [],
+        },
+        ...(vendorField ? [vendorField] : []),
+        ...(statusField ? [statusField] : []),
+    ];
+};
+
+/**
  * Centralized schema dispatcher for forms
  */
 export const getCrudFormFields = (entity, config = {}) => {
@@ -1101,6 +1168,9 @@ export const getCrudFormFields = (entity, config = {}) => {
             return getBlogCategoryFormFields(config);
         case "seo":
             return getSeoFormFields(config);
+        case "location":
+        case "locations":
+            return getLocationFormFields(config);
         default:
             return [];
     }
