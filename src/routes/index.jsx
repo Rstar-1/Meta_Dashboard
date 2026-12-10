@@ -20,6 +20,7 @@ const Github = React.lazy(() => import("../pages/builder/github/Github"));
 const Social = React.lazy(() => import("../pages/builder/social/Social"));
 const Vendor = React.lazy(() => import("../pages/vendor/Vendor"));
 const Manager = React.lazy(() => import("../pages/manager/Manager"));
+const Hr = React.lazy(() => import("../pages/hr/Hr"));
 
 const AppRoutes = () => {
   const [loaderDone, setLoaderDone] = React.useState(false);
@@ -50,6 +51,9 @@ const AppRoutes = () => {
             <Route path="blogs" element={<Vendor section="Blogs" />} />
             <Route path="seo" element={<Vendor section="Seo" />} />
             <Route path="location" element={<Location />} />
+            <Route path="hr-management" element={<Hr />} />
+            <Route path="company" element={<Hr section="Company" />} />
+            <Route path="employes" element={<Hr section="Employees" />} />
             <Route path="hostinger" element={<Hostinger />} />
             <Route path="github" element={<Github />} />
             <Route path="social" element={<Social />} />

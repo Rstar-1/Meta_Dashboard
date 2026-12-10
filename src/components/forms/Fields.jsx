@@ -30,7 +30,7 @@ import {
   getQuantityStyle,
 } from "./fieldsStyles";
 
-const TEXT_INPUT_TYPES = new Set(["text", "input", "number", "email", "tel", "date", "time", "datetime-local"]);
+const TEXT_INPUT_TYPES = new Set(["text", "input", "number", "email", "tel", "date", "datetime-local"]);
 
 const useOutsideDismiss = (ref, isOpen, onClose, broadcastId) => {
   React.useEffect(() => {
@@ -444,6 +444,112 @@ const DatePickerField = React.memo(({ isRange, value, onChange, version, error, 
   );
 });
 DatePickerField.displayName = "DatePickerField";
+
+const HOURS_12 = Array.from({ length: 12 }, (_, i) => pad(i + 1));
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => pad(i));
+
+const parseTimeVal = (val) => {
+  const s = String(val || "").trim();
+  const ampm = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (ampm) {
+    let h = Number(ampm[1]) % 12;
+    if (ampm[3].toUpperCase() === "PM") h += 12;
+    return { hour24: h, minute: Math.min(59, Math.max(0, Number(ampm[2]))), hasValue: true };
+  }
+  const m = s.match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return { hour24: 10, minute: 0, hasValue: false };
+  return { hour24: Math.min(23, Math.max(0, Number(m[1]))), minute: Math.min(59, Math.max(0, Number(m[2]))), hasValue: true };
+};
+
+const toTime24Str = (h12, min, period) => `${pad(period === "PM" ? (h12 % 12) + 12 : h12 % 12)}:${pad(min)}`;
+
+const formatTime12Str = (val) => {
+  const { hour24, minute, hasValue } = parseTimeVal(val);
+  return hasValue ? `${pad(hour24 % 12 || 12)}:${pad(minute)} ${hour24 >= 12 ? "PM" : "AM"}` : "";
+};
+
+const TimePickerField = React.memo(({ value, onChange, placeholder, version, error, isFocused, outline, border, className, style }) => {
+  const [isOpen, setIsOpen] = React.useState(false);
+  const ref = React.useRef(null);
+  const uid = React.useId();
+
+  const close = React.useCallback(() => setIsOpen(false), []);
+  const toggleOpen = useBroadcastToggle(setIsOpen, uid);
+  useOutsideDismiss(ref, isOpen, close, uid);
+
+  const parsed = React.useMemo(() => parseTimeVal(value), [value]);
+  const selHour12 = pad(parsed.hour24 % 12 || 12);
+  const selMin = pad(parsed.minute);
+  const selPeriod = parsed.hour24 >= 12 ? "PM" : "AM";
+  const display = formatTime12Str(value);
+
+  const emit = (nextH = selHour12, nextM = selMin, nextP = selPeriod) => onChange?.(toTime24Str(Number(nextH), Number(nextM), nextP));
+
+  const renderCol = (items, activeVal, onPick) => (
+    <div style={{ maxHeight: "160px", overflowY: "auto" }} className="flex flex-column gap-2">
+      {items.map((item) => {
+        const active = item === activeVal;
+        return (
+          <p
+            key={item}
+            className="mini-text font-500 flex items-center justify-center cursor-pointer"
+            onClick={() => onPick(item)}
+            style={{
+              height: "30px",
+              flexShrink: 0,
+              background: active ? "var(--secondary, #3b82f6)" : "transparent",
+              color: active ? "var(--white, #fff)" : "var(--gray, #4b5563)",
+              borderRadius: 2,
+            }}
+          >
+            {item}
+          </p>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div
+      ref={ref}
+      className={`dropdown-box ${className}`}
+      style={{ ...getBoxStyle(version, { error: Boolean(error), isFocused, isOpen, outline, border }), zIndex: isOpen ? 50 : 1, ...style }}
+    >
+      <div className="flex items-center justify-between h-full px-14 cursor-pointer" onClick={toggleOpen}>
+        <p className="mini-text text-gray line-clamp1">{display || placeholder || "--:-- --"}</p>
+        <Icon name="Clock" width="16" height="16" stroke="gray" className="cursor-pointer" />
+      </div>
+      {isOpen && (
+        <div className="absolute z-10 mt-5 bg-white w-full text-center b-shadow" style={{ top: "100%", left: 0, minWidth: "220px" }}>
+          <div className="p-12">
+            <div className="flex items-center justify-between mb-8">
+              <p className="mini-text text-dark font-500">Select Time</p>
+              <div className="flex items-center gap-8">
+                <span
+                  className="mini-text font-500 cursor-pointer"
+                  style={{ color: "var(--primary, #3b82f6)" }}
+                  onClick={() => {
+                    const now = new Date();
+                    onChange?.(`${pad(now.getHours())}:${pad(now.getMinutes())}`);
+                  }}
+                >
+                  Now
+                </span>
+                <span className="mini-text text-dark font-600 cursor-pointer" onClick={close}>Done</span>
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "6px" }}>
+              {renderCol(HOURS_12, selHour12, (h) => emit(h, selMin, selPeriod))}
+              {renderCol(MINUTES_60, selMin, (m) => emit(selHour12, m, selPeriod))}
+              {renderCol(["AM", "PM"], selPeriod, (p) => { emit(selHour12, selMin, p); close(); })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+TimePickerField.displayName = "TimePickerField";
 
 const OtpGroup = React.memo(({ count = 6, value = "", onChange, version = "v1", error = false, align = "center" }) => {
   const [focusedIdx, setFocusedIdx] = React.useState(-1);
@@ -1214,6 +1320,23 @@ const Fields = React.memo(
               isRange={type === "range-datepicker"}
               value={value}
               onChange={onChange}
+              version={version}
+              error={error}
+              isFocused={isFocused}
+              outline={outline}
+              border={border}
+              className={className}
+              style={style}
+            />
+          );
+
+        case "time":
+        case "timepicker":
+          return (
+            <TimePickerField
+              value={value}
+              onChange={onChange}
+              placeholder={props.placeholder}
               version={version}
               error={error}
               isFocused={isFocused}

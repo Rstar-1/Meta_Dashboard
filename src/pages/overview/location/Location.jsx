@@ -7,11 +7,9 @@ import Badge from "../../../components/common/Badge";
 import { Image } from "../../../components/common/Image";
 import { getLocationFormFields, isAdminOrDevAdmin, isVendorRole, sanitizeCrudFormData } from "../../../components/forms/sections/CrudForm";
 import { getLocationsApi } from "../../../api/endpoints/locationApi";
-import { getUsersApi } from "../../../api/endpoints/userApi";
 import { useLocations } from "../../../feature/locationSlice";
-import { useUsers } from "../../../feature/userSlice";
-import { extractRows, isOwnerOrAssignedVendor } from "../../../feature/useCatalogSection";
-import { DEFAULT_PAGE, LOCATION_COLUMNS, getSidebarPages } from "../../../utils/apiData";
+import { applyAuditFields, extractRows, isOwnerOrAssignedVendor, resolveUserRef, useUserLookup } from "../../../feature/useCatalogSection";
+import { DEFAULT_PAGE, HR_LOCATION_COLUMNS, LOCATION_COLUMNS, getSidebarPages } from "../../../utils/apiData";
 import { fileToBase64, useCurrentUser } from "../../../utils";
 
 const TILE_LAYERS = [
@@ -22,14 +20,12 @@ const TILE_LAYERS = [
 ];
 
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-const normId = (v) => String(v?._id?.$oid || v?._id || v?.id || v?.userId || v?.value || v || "").trim().toLowerCase();
-
-const resolveUser = (val, map) => {
-  const mapped = map[normId(val)];
-  if (val && typeof val === "object" && (val.fullname || val.name || val.email || val.mobile)) {
-    return { ...(mapped || {}), ...val, fullname: val.fullname || val.name || mapped?.fullname || "User", avatar: val.avatar || val.image || mapped?.avatar || "", mobile: val.mobile || val.phone || val.email || mapped?.mobile || "" };
-  }
-  return mapped || null;
+const getRoleText = (u) => String(u?.roleId?.rolename || u?.rolename || u?.role || "").toLowerCase();
+const matchesLocationRole = (row, role, usersMap) => {
+  const creator = resolveUserRef(row?.createdby || row?.createdBy, usersMap) || row?.createdby || row?.createdBy;
+  const creatorRole = getRoleText(creator);
+  if (role === "HR") return Boolean(row?.hrBy || row?.HrBy) || /\bhr\b/.test(creatorRole);
+  return Boolean(row?.vendorBy || row?.VendorBy) || creatorRole.includes("vendor");
 };
 
 const createPinIcon = (item, selected) => {
@@ -156,96 +152,68 @@ const Location = () => {
   const userRole = currentUser || currentRole;
   const isPrivilegedAdmin = useMemo(() => isAdminOrDevAdmin(userRole), [userRole]);
   const isVendor = useMemo(() => !isPrivilegedAdmin && isVendorRole(userRole), [isPrivilegedAdmin, userRole]);
+  const isHr = useMemo(
+    () => !isPrivilegedAdmin && /\bhr\b/i.test(String(currentUser?.roleId?.rolename || currentUser?.rolename || currentUser?.role || currentRole || "")),
+    [isPrivilegedAdmin, currentUser, currentRole],
+  );
 
-  const { locations, total, loading, getLocations, addLocation, editLocation, removeLocation, bulkRemoveLocations } = useLocations();
-  const { users: usersList, getUsers } = useUsers();
+  const { locations, loading, getLocations, addLocation, editLocation, removeLocation, bulkRemoveLocations } = useLocations();
+  const { usersMap, vendorOptions, hrOptions } = useUserLookup(currentUser);
 
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [focusItem, setFocusItem] = useState(null);
   const [selectedRole, setSelectedRole] = useState("Vendor");
-  const [allUsers, setAllUsers] = useState([]);
   const [tabCounts, setTabCounts] = useState({});
+  const effectiveRole = isPrivilegedAdmin ? selectedRole : isHr ? "HR" : "Vendor";
 
   const pageConfig = useMemo(() => {
     const pages = isPrivilegedAdmin ? DEFAULT_PAGE : getSidebarPages(userRole);
     return pages.find((p) => p.path === "/location") || DEFAULT_PAGE.find((p) => p.path === "/location") || {};
   }, [isPrivilegedAdmin, userRole]);
 
-  useEffect(() => {
-    let active = true;
-    getUsers({ isDeleted: false, limit: 500 }).catch(() => { });
-    getUsersApi({ isDeleted: false, limit: 500 })
-      .then((res) => { if (active) setAllUsers(extractRows(res).rows); })
-      .catch(() => { });
-    return () => { active = false; };
-  }, [getUsers]);
-
-  const combinedUsers = useMemo(() => {
-    const map = new Map();
-    [...allUsers, ...usersList, ...(currentUser ? [currentUser] : [])].forEach((u) => {
-      const k = normId(u);
-      if (k && !map.has(k)) map.set(k, u);
-    });
-    return Array.from(map.values());
-  }, [allUsers, usersList, currentUser]);
-
-  const usersMap = useMemo(() => {
-    const map = {};
-    combinedUsers.forEach((u) => {
-      const entry = { ...u, fullname: u.fullname || u.name || "User", avatar: u.avatar || u.image || "", mobile: u.mobile || u.phone || u.email || "" };
-      [u?._id?.$oid, u?._id, u?.id, u?.userId, u?.email].filter(Boolean).forEach((k) => { map[String(k).trim().toLowerCase()] = entry; });
-    });
-    return map;
-  }, [combinedUsers]);
-
-  const vendorOptions = useMemo(
-    () => combinedUsers
-      .filter((u) => String(u?.roleId?.rolename || u?.rolename || u?.role || "").toLowerCase().includes("vendor"))
-      .map((u) => ({ label: `${u.fullname || u.name || "Vendor"}${u.mobile ? ` (${u.mobile})` : ""}`, value: String(u?._id?.$oid || u?._id || u?.id || "").trim() }))
-      .filter((o) => Boolean(o.value)),
-    [combinedUsers],
-  );
-
   const refreshCounts = useCallback(() => {
     Promise.allSettled([
-      getLocationsApi({ limit: isPrivilegedAdmin ? 100 : 500, isDeleted: false }),
-      getLocationsApi({ limit: isPrivilegedAdmin ? 100 : 500, isDeleted: true }),
+      getLocationsApi({ limit: 500, isDeleted: false }),
+      getLocationsApi({ limit: 500, isDeleted: true }),
     ]).then(([activeRes, trashRes]) => {
-      const countOf = (r) => {
-        if (r.status !== "fulfilled") return 0;
-        const { rows: list, total: t } = extractRows(r.value);
-        return isPrivilegedAdmin ? t : list.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length;
-      };
-      const activeCount = countOf(activeRes);
-      setTabCounts({ all: activeCount, document: activeCount, trash: countOf(trashRes) });
+      const activeRows = activeRes.status === "fulfilled" ? extractRows(activeRes.value).rows : [];
+      const trashRows = trashRes.status === "fulfilled" ? extractRows(trashRes.value).rows : [];
+      if (isPrivilegedAdmin) {
+        const vendorCount = activeRows.filter((r) => matchesLocationRole(r, "Vendor", usersMap)).length;
+        const hrCount = activeRows.filter((r) => matchesLocationRole(r, "HR", usersMap)).length;
+        const activeRoleCount = effectiveRole === "HR" ? hrCount : vendorCount;
+        const trashRoleCount = trashRows.filter((r) => matchesLocationRole(r, effectiveRole, usersMap)).length;
+        setTabCounts({ Vendor: vendorCount, HR: hrCount, all: activeRoleCount, document: activeRoleCount, trash: trashRoleCount });
+      } else {
+        const activeCount = activeRows.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length;
+        const trashCount = trashRows.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length;
+        setTabCounts({ all: activeCount, document: activeCount, trash: trashCount });
+      }
     });
-  }, [isPrivilegedAdmin, currentUser]);
+  }, [isPrivilegedAdmin, effectiveRole, usersMap, currentUser]);
 
   useEffect(() => { refreshCounts(); }, [refreshCounts]);
 
   const handleFetch = useCallback(
     async (params = {}) => {
-      const isTableTab = activeTab === "document" || activeTab === "trash";
-      const q = { ...params, page: isTableTab && isPrivilegedAdmin ? params.page || 1 : 1, limit: isTableTab && isPrivilegedAdmin ? params.limit || 10 : 500 };
-      const res = await getLocations(q);
-      if (!searchQuery.trim() && q.isActive === undefined) {
-        const cnt = isPrivilegedAdmin ? Number(res?.total ?? 0) : (Array.isArray(res?.items) ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length : 0);
-        setTabCounts((prev) => ({ ...prev, ...(activeTab === "trash" ? { trash: cnt } : { all: cnt, document: cnt }) }));
-      }
+      await getLocations({ ...params, page: 1, limit: 500 });
     },
-    [activeTab, isPrivilegedAdmin, getLocations, searchQuery, currentUser],
+    [getLocations],
   );
 
   const rows = useMemo(() => {
     const mapped = (Array.isArray(locations) ? locations : []).map((loc) => ({
       ...loc,
-      createdby: resolveUser(loc.createdby || loc.createdBy, usersMap) || loc.createdby || loc.createdBy || null,
-      vendorBy: resolveUser(loc.vendorBy || loc.VendorBy, usersMap) || loc.vendorBy || loc.VendorBy || null,
+      createdby: resolveUserRef(loc.createdby || loc.createdBy, usersMap) || loc.createdby || loc.createdBy || null,
+      vendorBy: resolveUserRef(loc.vendorBy || loc.VendorBy, usersMap) || loc.vendorBy || loc.VendorBy || null,
+      hrBy: resolveUserRef(loc.hrBy || loc.HrBy, usersMap) || loc.hrBy || loc.HrBy || null,
     }));
-    return isPrivilegedAdmin ? mapped : mapped.filter((r) => isOwnerOrAssignedVendor(r, currentUser));
-  }, [locations, usersMap, isPrivilegedAdmin, currentUser]);
+    return isPrivilegedAdmin
+      ? mapped.filter((r) => matchesLocationRole(r, effectiveRole, usersMap))
+      : mapped.filter((r) => isOwnerOrAssignedVendor(r, currentUser));
+  }, [locations, usersMap, isPrivilegedAdmin, effectiveRole, currentUser]);
 
   const mapRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -255,13 +223,8 @@ const Location = () => {
   const selectedItem = useMemo(() => mapRows.find((it) => it.id === selectedId) || mapRows[0] || null, [mapRows, selectedId]);
 
   const sidebarItems = useMemo(
-    () => (pageConfig.LayoutSidebar || []).map((s) => ({
-      ...s,
-      count: s.name === "Vendor"
-        ? rows.filter((r) => Boolean(r.vendorBy || r.VendorBy)).length
-        : (tabCounts.all ?? rows.length),
-    })),
-    [pageConfig.LayoutSidebar, rows, tabCounts.all],
+    () => (pageConfig.LayoutSidebar || []).map((s) => ({ ...s, count: tabCounts[s.name] ?? 0 })),
+    [pageConfig.LayoutSidebar, tabCounts],
   );
 
   const tabs = useMemo(() => {
@@ -284,10 +247,12 @@ const Location = () => {
     [activeTab],
   );
 
-  const visibleColumns = useMemo(
-    () => (isPrivilegedAdmin ? LOCATION_COLUMNS : LOCATION_COLUMNS.filter((c) => c?.accessor !== "vendorBy" && String(c?.header || "").trim().toLowerCase() !== "vendor")),
-    [isPrivilegedAdmin],
-  );
+  const visibleColumns = useMemo(() => {
+    const base = effectiveRole === "HR" ? HR_LOCATION_COLUMNS : LOCATION_COLUMNS;
+    return isPrivilegedAdmin
+      ? base
+      : base.filter((c) => !["vendorBy", "hrBy"].includes(c?.accessor) && !["vendor", "hr"].includes(String(c?.header || "").trim().toLowerCase()));
+  }, [effectiveRole, isPrivilegedAdmin]);
 
   const handleSelectItem = useCallback((item) => { setSelectedId(item.id); setFocusItem(item); }, []);
   const handleSearch = useCallback((v) => setSearchQuery(typeof v === "string" ? v : v?.target?.value ?? ""), []);
@@ -301,23 +266,28 @@ const Location = () => {
         : typeof rawImg === "string" ? rawImg.trim() : rawImg?.url || rawImg?.src || "";
       cleaned.lat = Number(cleaned.lat ?? 48.8584);
       cleaned.lng = Number(cleaned.lng ?? 2.2945);
-      const creatorId = currentUser?._id?.$oid || currentUser?._id || currentUser?.id || currentUser?.userId || "";
-      if (!editingItem && !cleaned.createdBy && creatorId) cleaned.createdBy = creatorId;
-      const v = cleaned.vendorBy ?? cleaned.VendorBy;
-      const vId = v && typeof v === "object" ? String(v._id?.$oid || v._id || v.id || v.value || "").trim() : String(v || "").trim();
-      if (vId && vId !== "[object Object]") cleaned.vendorBy = vId;
-      else if (editingItem) { cleaned.vendorBy = null; delete cleaned.VendorBy; }
-      else { delete cleaned.vendorBy; delete cleaned.VendorBy; }
-      return cleaned;
+      const isHrScope = effectiveRole === "HR";
+      const audited = applyAuditFields(
+        cleaned,
+        currentUser,
+        Boolean(editingItem),
+        isHrScope ? "hrBy" : "vendorBy",
+        isHrScope ? "HrBy" : "VendorBy",
+      );
+      if (isHr && !editingItem && !audited.hrBy && audited.createdBy) audited.hrBy = audited.createdBy;
+      return audited;
     },
-    [userRole, currentUser],
+    [userRole, currentUser, effectiveRole, isHr],
   );
 
   const handleAdd = useCallback(async (payload) => { const r = await addLocation(payload); refreshCounts(); if (r?.id) handleSelectItem(r); return r; }, [addLocation, refreshCounts, handleSelectItem]);
   const handleEdit = useCallback(async (id, payload) => { const r = await editLocation(id, payload); refreshCounts(); return r; }, [editLocation, refreshCounts]);
   const handleDelete = useCallback(async (id, permanent = false) => { const r = await removeLocation(id, permanent); refreshCounts(); return r; }, [removeLocation, refreshCounts]);
   const handleBulkDelete = useCallback(async (d) => { const r = await bulkRemoveLocations(d); refreshCounts(); return r; }, [bulkRemoveLocations, refreshCounts]);
-  const formFields = useCallback(({ editingItem }) => getLocationFormFields({ editingLocation: editingItem, vendorOptions, userRole }), [vendorOptions, userRole]);
+  const formFields = useCallback(
+    ({ editingItem }) => getLocationFormFields({ editingLocation: editingItem, vendorOptions, hrOptions, sidebarRole: effectiveRole, userRole }),
+    [vendorOptions, hrOptions, effectiveRole, userRole],
+  );
 
   return (
     <MainLayout
@@ -336,7 +306,7 @@ const Location = () => {
       onClearAllFilters={() => setSearchQuery("")}
       columns={visibleColumns}
       data={mapRows}
-      total={isPrivilegedAdmin ? total : mapRows.length}
+      total={mapRows.length}
       loading={loading}
       searchQuery={searchQuery}
       onSearchChange={handleSearch}

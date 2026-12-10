@@ -16,9 +16,8 @@ import { getSchedulesApi } from "../../api/endpoints/schedulerApi";
 import { getProductCategoriesApi } from "../../api/endpoints/productCategoryApi";
 import { getBlogCategoriesApi } from "../../api/endpoints/blogCategoryApi";
 import { getProductsApi } from "../../api/endpoints/productApi";
-import { getUsersApi } from "../../api/endpoints/userApi";
 import { useSchedules } from "../../feature/schedulerSlice";
-import { extractRows, isOwnerOrAssignedVendor } from "../../feature/useCatalogSection";
+import { applyAuditFields, extractRows, isOwnerOrAssignedVendor, useUserLookup } from "../../feature/useCatalogSection";
 import { DEFAULT_PAGE } from "../../utils/apiData";
 import { fileToBase64, isAdminOrDevAdmin, useCurrentUser } from "../../utils";
 
@@ -203,7 +202,8 @@ const Scheduler = () => {
   const [draftRole, setDraftRole] = useState(null);
   const [draftCategory, setDraftCategory] = useState(null);
   const [leadCat, setLeadCat] = useState(null);
-  const [lookups, setLookups] = useState({ prodCats: [], blogCats: [], products: [], vendors: [] });
+  const [lookups, setLookups] = useState({ prodCats: [], blogCats: [], products: [] });
+  const { vendorOptions } = useUserLookup(currentUser);
 
   useEffect(() => {
     let active = true;
@@ -211,22 +211,17 @@ const Scheduler = () => {
       getProductCategoriesApi({ limit: 100, isDeleted: false }),
       getBlogCategoriesApi({ limit: 100, isDeleted: false }),
       getProductsApi({ limit: 100, isDeleted: false }),
-      getUsersApi({ limit: 300, isDeleted: false }),
-    ]).then(([pcRes, bcRes, pRes, uRes]) => {
+    ]).then(([pcRes, bcRes, pRes]) => {
       if (!active) return;
       const scope = (r) => {
         const list = r.status === "fulfilled" ? extractRows(r.value).rows : [];
         return isPrivilegedAdmin ? list : list.filter((it) => isOwnerOrAssignedVendor(it, currentUser));
       };
       const toOpt = (it, key) => ({ label: it[key] || it.title || it.name || it.id, value: String(it._id || it.id), id: it._id || it.id, _id: it._id || it.id });
-      const vendors = (uRes.status === "fulfilled" ? extractRows(uRes.value).rows : [])
-        .filter((u) => String(u?.roleId?.rolename || u?.rolename || u?.role || "").toLowerCase().includes("vendor"))
-        .map((u) => ({ label: `${u.fullname || u.name || "Vendor"}${u.mobile ? ` (${u.mobile})` : ""}`, value: String(u._id || u.id) }));
       setLookups({
         prodCats: scope(pcRes).map((c) => toOpt(c, "categoryName")),
         blogCats: scope(bcRes).map((c) => toOpt(c, "categoryName")),
         products: scope(pRes).map((p) => toOpt(p, "productName")),
-        vendors,
       });
     });
     return () => { active = false; };
@@ -335,7 +330,7 @@ const Scheduler = () => {
         {
           name: "scheduledTime",
           label: "Scheduled Time",
-          type: "time",
+          type: "timepicker",
           defaultValue: toTime24(editingItem?.scheduledAt) || prefill?.scheduledTime || "10:00",
           validation: { required: true },
         },
@@ -345,14 +340,14 @@ const Scheduler = () => {
         prodCats: lookups.prodCats,
         blogCats: lookups.blogCats,
         products: lookups.products,
-        vendorOptions: lookups.vendors,
+        vendorOptions,
         userRole,
         leadCat,
         onLeadCatChange: setLeadCat,
       });
       return [...baseFields, ...modFields];
     },
-    [draftRole, draftCategory, activeRole, isPrivilegedAdmin, lookups, userRole, leadCat],
+    [draftRole, draftCategory, activeRole, isPrivilegedAdmin, lookups, vendorOptions, userRole, leadCat],
   );
 
   const transformPayload = useCallback(
@@ -364,7 +359,7 @@ const Scheduler = () => {
           prodCats: lookups.prodCats,
           blogCats: lookups.blogCats,
           products: lookups.products,
-          vendorOptions: lookups.vendors,
+          vendorOptions,
           userRole,
           leadCat,
           onLeadCatChange: setLeadCat,
@@ -384,9 +379,11 @@ const Scheduler = () => {
       ["price", "totalStock", "rating"].forEach((k) => { if (modRaw[k] !== undefined && modRaw[k] !== "") modRaw[k] = Number(modRaw[k]); });
       if (modRaw.noindex !== undefined) modRaw.noindex = modRaw.noindex === true || modRaw.noindex === "true";
 
-      const creatorId = currentUser?._id?.$oid || currentUser?._id || currentUser?.id || "";
-      if (!modRaw.createdBy && creatorId) modRaw.createdBy = creatorId;
-      const sanitizedMod = sanitizeCrudFormData(modRaw, { userRole, isEditing: Boolean(editingItem), entity: MODULE_SECTION_KEY[scheduleCat] || scheduleCat });
+      const sanitizedMod = sanitizeCrudFormData(applyAuditFields(modRaw, currentUser, Boolean(editingItem)), {
+        userRole,
+        isEditing: Boolean(editingItem),
+        entity: MODULE_SECTION_KEY[scheduleCat] || scheduleCat,
+      });
       const scheduledAt = basePayload.scheduledDate
         ? `${basePayload.scheduledDate}T${basePayload.scheduledTime || "10:00"}`
         : basePayload.scheduledAt;
@@ -401,7 +398,7 @@ const Scheduler = () => {
         payload: sanitizedMod,
       };
     },
-    [currentUser, draftCategory, lookups, userRole, leadCat, isPrivilegedAdmin, activeRole],
+    [currentUser, draftCategory, lookups, vendorOptions, userRole, leadCat, isPrivilegedAdmin, activeRole],
   );
 
   const sidebarItems = useMemo(

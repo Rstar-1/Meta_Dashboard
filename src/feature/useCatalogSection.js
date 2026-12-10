@@ -108,6 +108,92 @@ const resolveUserRef = (val, usersMap, fallbackName = "") => {
   return mapped || (fallbackName ? { fullname: fallbackName, mobile: "", avatar: "" } : null);
 };
 
+export { resolveUserRef };
+
+export const applyAuditFields = (payload = {}, currentUser, isEditing = false, assignKey = "vendorBy", assignAlias = "VendorBy") => {
+  const cleaned = { ...payload };
+  const creatorId = currentUser?._id?.$oid || currentUser?._id || currentUser?.id || currentUser?.userId || "";
+  if (!isEditing && !cleaned.createdBy && creatorId) cleaned.createdBy = creatorId;
+  const rawAssign = cleaned[assignKey] ?? cleaned[assignAlias];
+  const aId = rawAssign && typeof rawAssign === "object"
+    ? String(rawAssign._id?.$oid || rawAssign._id || rawAssign.id || rawAssign.value || "").trim()
+    : String(rawAssign || "").trim();
+  if (aId && aId !== "[object Object]") {
+    cleaned[assignKey] = aId;
+  } else if (isEditing) {
+    cleaned[assignKey] = null;
+    delete cleaned[assignAlias];
+  } else {
+    delete cleaned[assignKey];
+    delete cleaned[assignAlias];
+  }
+  return cleaned;
+};
+
+const buildRoleUserOptions = (users, matchFn, fallbackLabel) =>
+  users
+    .filter((u) => matchFn(String(u?.roleId?.rolename || u?.rolename || u?.role || "").toLowerCase()))
+    .map((u) => ({
+      label: `${u.fullname || u.name || fallbackLabel}${u.mobile ? ` (${u.mobile})` : ""}`,
+      value: String(u?._id?.$oid || u?._id || u?.id || "").trim(),
+    }))
+    .filter((o) => Boolean(o.value));
+
+export const useUserLookup = (currentUser) => {
+  const { users: usersList, getUsers } = useUsers();
+  const [allUsers, setAllUsers] = React.useState([]);
+
+  React.useEffect(() => {
+    let active = true;
+    getUsers({ isDeleted: false, limit: 500 }).catch(() => {});
+    getUsersApi({ isDeleted: false, limit: 500 })
+      .then((res) => {
+        if (!active) return;
+        const { rows: fetchedUsers } = extractRows(res);
+        if (fetchedUsers.length) setAllUsers(fetchedUsers);
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, [getUsers]);
+
+  const combinedUsers = React.useMemo(() => {
+    const byKey = new Map();
+    [...allUsers, ...usersList, ...(currentUser ? [currentUser] : [])].forEach((u) => {
+      if (!u || typeof u !== "object") return;
+      const k = normId(u._id) || normId(u.id) || String(u.email || "").toLowerCase();
+      if (k && !byKey.has(k)) byKey.set(k, u);
+    });
+    return Array.from(byKey.values());
+  }, [allUsers, usersList, currentUser]);
+
+  const usersMap = React.useMemo(() => {
+    const map = {};
+    combinedUsers.forEach((u) => {
+      const entry = { ...u, fullname: u.fullname || u.name || "User", avatar: u.avatar || u.image || "", mobile: u.mobile || u.phone || u.email || "" };
+      [u?._id?.$oid, u?._id, u?.id, u?.userId, u?.email].filter(Boolean).forEach((rawKey) => {
+        const key = String(rawKey).trim();
+        if (key) {
+          map[key] = entry;
+          map[key.toLowerCase()] = entry;
+        }
+      });
+    });
+    return map;
+  }, [combinedUsers]);
+
+  const vendorOptions = React.useMemo(
+    () => buildRoleUserOptions(combinedUsers, (r) => r.includes("vendor"), "Vendor"),
+    [combinedUsers],
+  );
+
+  const hrOptions = React.useMemo(
+    () => buildRoleUserOptions(combinedUsers, (r) => /\bhr\b/.test(r), "HR"),
+    [combinedUsers],
+  );
+
+  return { combinedUsers, usersMap, vendorOptions, hrOptions };
+};
+
 const matchesUserIdentity = (ref, cur) => {
   if (!ref || !cur) return false;
   const curIds = [normId(cur._id), normId(cur.id), normId(cur.userId)].filter(Boolean);
@@ -136,6 +222,8 @@ export const isOwnerOrAssignedVendor = (item, currentUser) =>
       [
         item.vendorBy,
         item.VendorBy,
+        item.hrBy,
+        item.HrBy,
         item.vendorId,
         item.vendor,
         item.vendorByName,
@@ -190,7 +278,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const seosSlice = useSeos();
   const leadsSlice = useLeads();
   const reviewsSlice = useReviews();
-  const { users: usersList, getUsers } = useUsers();
+  const { usersMap, vendorOptions } = useUserLookup(currentUser);
 
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
@@ -201,7 +289,6 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const [seoTypeFilter, setSeoTypeFilter] = React.useState("all");
   const [categoryOptions, setCategoryOptions] = React.useState([]);
   const [targetItems, setTargetItems] = React.useState([]);
-  const [allUsers, setAllUsers] = React.useState([]);
   const [leadCategory, setLeadCategory] = React.useState(null);
   const [tabCounts, setTabCounts] = React.useState({});
 
@@ -220,59 +307,6 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     };
     return map[activeSection] || map.Products;
   }, [activeSection, activeTab, productsSlice, productCategoriesSlice, blogsSlice, blogCategoriesSlice, seosSlice, leadsSlice, reviewsSlice]);
-
-  React.useEffect(() => {
-    let active = true;
-    getUsers({ isDeleted: false, limit: 500 }).catch(() => {});
-    getUsersApi({ isDeleted: false, limit: 500 })
-      .then((res) => {
-        if (!active) return;
-        const { rows: fetchedUsers } = extractRows(res);
-        if (fetchedUsers.length) setAllUsers(fetchedUsers);
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [getUsers]);
-
-  const combinedUsers = React.useMemo(() => {
-    const byKey = new Map();
-    [...allUsers, ...usersList, ...(currentUser ? [currentUser] : [])].forEach((u) => {
-      if (!u || typeof u !== "object") return;
-      const k = normId(u._id) || normId(u.id) || String(u.email || "").toLowerCase();
-      if (k && !byKey.has(k)) byKey.set(k, u);
-    });
-    return Array.from(byKey.values());
-  }, [allUsers, usersList, currentUser]);
-
-  const usersMap = React.useMemo(() => {
-    const map = {};
-    combinedUsers.forEach((u) => {
-      const entry = { ...u, fullname: u.fullname || u.name || "User", avatar: u.avatar || u.image || "", mobile: u.mobile || u.phone || u.email || "" };
-      [u?._id?.$oid, u?._id, u?.id, u?.userId, u?.email].filter(Boolean).forEach((rawKey) => {
-        const key = String(rawKey).trim();
-        if (key) {
-          map[key] = entry;
-          map[key.toLowerCase()] = entry;
-        }
-      });
-    });
-    return map;
-  }, [combinedUsers]);
-
-  const vendorOptions = React.useMemo(
-    () =>
-      combinedUsers
-        .filter((u) => String(u?.roleId?.rolename || u?.rolename || u?.role || "").toLowerCase().includes("vendor"))
-        .map((u) => {
-          const vId = String(u?._id?.$oid || u?._id || u?.id || "").trim();
-          return {
-            label: `${u.fullname || u.name || "Vendor"}${u.mobile ? ` (${u.mobile})` : ""}`,
-            value: vId,
-          };
-        })
-        .filter((o) => Boolean(o.value)),
-    [combinedUsers],
-  );
 
   React.useEffect(() => {
     const getter = activeSection === "Products" ? getProductCategoriesApi : activeSection === "Blogs" ? getBlogCategoriesApi : null;
@@ -440,25 +474,13 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       if (Array.isArray(cleaned.images)) {
         cleaned.images = (await Promise.all(cleaned.images.map((img) => (img instanceof File || img instanceof Blob ? fileToBase64(img) : typeof img === "string" ? img.trim() : img?.url || img?.src || "")))).filter(Boolean);
       }
-      ["price", "totalStock", "rating"].forEach((k) => { if (cleaned[k] !== undefined && cleaned[k] !== "") cleaned[k] = Number(cleaned[k]); });
-      if (cleaned.noindex !== undefined) cleaned.noindex = cleaned.noindex === true || cleaned.noindex === "true";
-      const creatorId = currentUser?._id?.$oid || currentUser?._id || currentUser?.id || currentUser?.userId || "";
-      if (!editingItem && !cleaned.createdBy && creatorId) cleaned.createdBy = creatorId;
-      const rawVendor = cleaned.vendorBy ?? cleaned.VendorBy;
-      const vId = rawVendor && typeof rawVendor === "object"
-        ? String(rawVendor._id?.$oid || rawVendor._id || rawVendor.id || rawVendor.value || "").trim()
-        : String(rawVendor || "").trim();
-      if (vId && vId !== "[object Object]") {
-        cleaned.vendorBy = vId;
-      } else if (editingItem) {
-        cleaned.vendorBy = null;
-        delete cleaned.VendorBy;
-      } else {
-        delete cleaned.vendorBy;
-        delete cleaned.VendorBy;
+      if (["price", "totalStock", "rating"].some((k) => cleaned[k] !== undefined)) {
+        ["price", "totalStock", "rating"].forEach((k) => { if (cleaned[k] !== undefined && cleaned[k] !== "") cleaned[k] = Number(cleaned[k]); });
       }
+      if (cleaned.noindex !== undefined) cleaned.noindex = cleaned.noindex === true || cleaned.noindex === "true";
+      const audited = applyAuditFields(cleaned, currentUser, Boolean(editingItem));
       if (activeSection === "Leads") setLeadCategory(null);
-      return cleaned;
+      return audited;
     },
     [activeTab, activeTabCfg.extraParams, userRole, currentUser, activeSection],
   );

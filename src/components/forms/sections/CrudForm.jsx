@@ -97,34 +97,44 @@ export const getPublishedStatusField = (editingItem, userRole) => {
     };
 };
 
-/**
- * Common Select Vendor dropdown field generator for Admin & Dev Admin roles only
- */
-export const getVendorSelectField = (editingItem, userRole, vendorOptions = []) => {
+const getRoleUserSelectField = (editingItem, userRole, options = [], { name, alias, label, placeholder }) => {
     if (!isAdminOrDevAdmin(userRole)) {
         return null;
     }
-    let vendorDefaultVal =
-        editingItem?.vendorBy?._id ||
-        editingItem?.vendorBy?.id ||
-        editingItem?.VendorBy?._id ||
-        editingItem?.VendorBy?.id ||
-        (typeof editingItem?.vendorBy === "string" ? editingItem.vendorBy : "") ||
-        (typeof editingItem?.VendorBy === "string" ? editingItem.VendorBy : "") ||
+    const raw =
+        editingItem?.[name]?._id ||
+        editingItem?.[name]?.id ||
+        editingItem?.[alias]?._id ||
+        editingItem?.[alias]?.id ||
+        (typeof editingItem?.[name] === "string" ? editingItem[name] : "") ||
+        (typeof editingItem?.[alias] === "string" ? editingItem[alias] : "") ||
         "";
-    if (vendorDefaultVal === "[object Object]") vendorDefaultVal = "";
+    const defaultValue = raw === "[object Object]" ? "" : String(raw || "");
     return {
-        name: "vendorBy",
-        label: "Select Vendor",
+        name,
+        label,
         type: "select",
-        options: [
-            { label: "Select Vendor (Optional)", value: "" },
-            ...vendorOptions,
-        ],
-        defaultValue: vendorDefaultVal ? String(vendorDefaultVal) : "",
-        placeholder: "Select Vendor (Optional)",
+        options: [{ label: placeholder, value: "" }, ...options],
+        defaultValue,
+        placeholder,
     };
 };
+
+export const getVendorSelectField = (editingItem, userRole, vendorOptions = []) =>
+    getRoleUserSelectField(editingItem, userRole, vendorOptions, {
+        name: "vendorBy",
+        alias: "VendorBy",
+        label: "Select Vendor",
+        placeholder: "Select Vendor (Optional)",
+    });
+
+export const getHrSelectField = (editingItem, userRole, hrOptions = []) =>
+    getRoleUserSelectField(editingItem, userRole, hrOptions, {
+        name: "hrBy",
+        alias: "HrBy",
+        label: "Select HR",
+        placeholder: "Select HR (Optional)",
+    });
 
 /**
  * Sanitizes form submission data: passes isActive=false on add only for vendor catalog/SEO entities
@@ -1113,9 +1123,11 @@ export const getSeoFormFields = ({
 /**
  * Generic field generator for Location & Map pins
  */
-export const getLocationFormFields = ({ editingLocation, vendorOptions = [], userRole } = {}) => {
+export const getLocationFormFields = ({ editingLocation, vendorOptions = [], hrOptions = [], sidebarRole = "Vendor", userRole } = {}) => {
     const statusField = getPublishedStatusField(editingLocation, userRole);
-    const vendorField = getVendorSelectField(editingLocation, userRole, vendorOptions);
+    const assignField = sidebarRole === "HR"
+        ? getHrSelectField(editingLocation, userRole, hrOptions)
+        : getVendorSelectField(editingLocation, userRole, vendorOptions);
 
     return [
         {
@@ -1172,7 +1184,59 @@ export const getLocationFormFields = ({ editingLocation, vendorOptions = [], use
                 ? (Array.isArray(editingLocation.image) ? editingLocation.image : [editingLocation.image])
                 : [],
         },
-        ...(vendorField ? [vendorField] : []),
+        ...(assignField ? [assignField] : []),
+        ...(statusField ? [statusField] : []),
+    ];
+};
+
+export const getCompanyFormFields = ({ editingCompany, hrOptions = [], userRole } = {}) => {
+    const statusField = getPublishedStatusField(editingCompany, userRole);
+    const hrField = getHrSelectField(editingCompany, userRole, hrOptions);
+
+    return [
+        { name: "companyName", label: "Company Name", type: "text", defaultValue: editingCompany?.companyName || editingCompany?.name || "", placeholder: "e.g. Acme Technologies", validation: { required: true } },
+        { name: "email", label: "Email", type: "email", defaultValue: editingCompany?.email || "", placeholder: "hr@company.com" },
+        { name: "phone", label: "Phone", type: "text", defaultValue: editingCompany?.phone || "", placeholder: "+91 9876543210" },
+        { name: "website", label: "Website", type: "text", defaultValue: editingCompany?.website || "", placeholder: "https://company.com" },
+        { name: "description", label: "Description", type: "textarea", defaultValue: editingCompany?.description || "", placeholder: "Company overview..." },
+        {
+            name: "image",
+            label: "Company Logo",
+            type: "dragfile",
+            accept: "image/*",
+            multiple: false,
+            defaultValue: editingCompany?.image ? (Array.isArray(editingCompany.image) ? editingCompany.image : [editingCompany.image]) : [],
+        },
+        ...(hrField ? [hrField] : []),
+        ...(statusField ? [statusField] : []),
+    ];
+};
+
+export const getEmployeeFormFields = ({ editingEmployee, companyOptions = [], hrOptions = [], userRole } = {}) => {
+    const statusField = getPublishedStatusField(editingEmployee, userRole);
+    const hrField = getHrSelectField(editingEmployee, userRole, hrOptions);
+    const rawCompanyId = editingEmployee?.companyId?._id || editingEmployee?.companyId?.id || editingEmployee?.companyId || "";
+    const joinVal = editingEmployee?.joiningDate ? String(editingEmployee.joiningDate).slice(0, 10) : "";
+
+    return [
+        { name: "employeeName", label: "Employee Name", type: "text", defaultValue: editingEmployee?.employeeName || editingEmployee?.name || "", placeholder: "e.g. Priya Sharma", validation: { required: true } },
+        { name: "email", label: "Email", type: "email", defaultValue: editingEmployee?.email || "", placeholder: "priya@company.com" },
+        { name: "mobile", label: "Mobile", type: "text", defaultValue: editingEmployee?.mobile || "", placeholder: "9876543210" },
+        { name: "companyId", label: "Company", type: "select", defaultValue: rawCompanyId ? String(rawCompanyId) : "", options: [{ label: "Select Company", value: "" }, ...companyOptions] },
+        { name: "department", label: "Department", type: "text", defaultValue: editingEmployee?.department || "", placeholder: "e.g. Engineering" },
+        { name: "designation", label: "Designation", type: "text", defaultValue: editingEmployee?.designation || "", placeholder: "e.g. Senior Developer" },
+        { name: "salary", label: "Salary", type: "number", defaultValue: editingEmployee?.salary ?? 0, placeholder: "0" },
+        { name: "joiningDate", label: "Joining Date", type: "datepicker", defaultValue: joinVal },
+        { name: "joiningTime", label: "Joining Time", type: "timepicker", defaultValue: editingEmployee?.joiningTime || "09:30" },
+        {
+            name: "image",
+            label: "Profile Photo",
+            type: "dragfile",
+            accept: "image/*",
+            multiple: false,
+            defaultValue: editingEmployee?.image ? (Array.isArray(editingEmployee.image) ? editingEmployee.image : [editingEmployee.image]) : [],
+        },
+        ...(hrField ? [hrField] : []),
         ...(statusField ? [statusField] : []),
     ];
 };
@@ -1214,6 +1278,12 @@ export const getCrudFormFields = (entity, config = {}) => {
         case "location":
         case "locations":
             return getLocationFormFields(config);
+        case "company":
+        case "companies":
+            return getCompanyFormFields(config);
+        case "employee":
+        case "employees":
+            return getEmployeeFormFields(config);
         default:
             return [];
     }

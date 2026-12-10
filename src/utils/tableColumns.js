@@ -43,10 +43,7 @@ export const SCHEDULE_COLUMNS = [
   col("Actions", "actions", "actions", 110, { allowAllRoleActions: true }),
 ];
 
-export const LOCATION_COLUMNS = [
-  checkCol(),
-  col("ID", "id", "code", 90),
-  ...auditCols(),
+const LOCATION_CORE_COLUMNS = [
   col("Location", "title", "profile", 240, { imageKey: "image", subKey: "address" }),
   col("City", "city", "badge", 100),
   col("Pin Label", "pinLabel", "badge", 120),
@@ -54,6 +51,21 @@ export const LOCATION_COLUMNS = [
   col("Longitude", "lng", "code", 100),
   col("Rating", "rating", "code", 80),
   ...commonTableColumns,
+];
+
+export const LOCATION_COLUMNS = [
+  checkCol(),
+  col("ID", "id", "code", 90),
+  ...auditCols(),
+  ...LOCATION_CORE_COLUMNS,
+];
+
+export const HR_LOCATION_COLUMNS = [
+  checkCol(),
+  col("ID", "id", "code", 90),
+  userCol("Created By", "createdby", 160),
+  userCol("HR", "hrBy", 160),
+  ...LOCATION_CORE_COLUMNS,
 ];
 
 export const rolesTableColumns = [
@@ -185,5 +197,36 @@ export const seoTableColumns = [
   col("Index Status", "status", "status", 120),
   col("Canonical URL", "canonical", "code", 220),
   col("Last Crawled", "lastCrawled", "date", 120),
+  ...commonTableColumns,
+];
+
+const hrAuditCols = [
+  userCol("Created By", "createdby", 180),
+  userCol("HR", "hrBy", 160),
+];
+
+export const companyTableColumns = [
+  checkCol(),
+  col("Company ID", "id", "code", 100),
+  ...hrAuditCols,
+  col("Company", "companyName", "profile", 220, { subKey: "website", imageKey: "image" }),
+  col("Email", "email", "text", 180),
+  col("Phone", "phone", "text", 130),
+  col("Website", "website", "code", 160),
+  ...commonTableColumns,
+];
+
+export const employeeTableColumns = [
+  checkCol(),
+  col("Employee ID", "id", "code", 100),
+  ...hrAuditCols,
+  col("Employee", "employeeName", "profile", 220, { subKey: "designation", imageKey: "image" }),
+  col("Company", "company", "badge", 150),
+  col("Department", "department", "badge", 130),
+  col("Email", "email", "text", 180),
+  col("Mobile", "mobile", "text", 130),
+  col("Salary", "salary", "code", 110),
+  col("Joining Date", "joiningDate", "date", 120),
+  col("Joining Time", "joiningTime", "code", 110),
   ...commonTableColumns,
 ];

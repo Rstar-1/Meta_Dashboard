@@ -47,6 +47,7 @@ export const normalizeLocation = (loc) => {
     createdby,
     createdBy: createdby,
     vendorBy: loc.vendorBy || loc.VendorBy || null,
+    hrBy: loc.hrBy || loc.HrBy || null,
     isActive: loc.isActive !== undefined ? Boolean(loc.isActive) : true,
     isDeleted: Boolean(loc.isDeleted),
     createdAt: loc.createdAt?.$date || loc.createdAt || new Date().toISOString(),
