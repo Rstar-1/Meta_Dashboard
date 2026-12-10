@@ -405,7 +405,7 @@ const ModalFormSkeleton = React.memo(({ fieldCount = 4 }) => {
 ModalFormSkeleton.displayName = "ModalFormSkeleton";
 
 const MainLayout = React.memo(
-  ({
+  React.forwardRef(({
     sidebarTitle,
     sidebarItems = [],
     selectedSidebarItem,
@@ -462,6 +462,7 @@ const MainLayout = React.memo(
     onBulkDelete,
     transformPayload,
     formFields,
+    onFormChange,
     addBtnText,
     showModal = true,
     showAddButton = true,
@@ -471,7 +472,7 @@ const MainLayout = React.memo(
     onPageChange: controlledOnPageChange,
     searchQuery: controlledSearch,
     onSearchChange: controlledOnSearchChange,
-  }) => {
+  }, ref) => {
     const dispatch = useDispatch();
     const { role: currentRole, user: currentUser, isAdmin } = useCurrentUser();
     const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
@@ -480,6 +481,7 @@ const MainLayout = React.memo(
     const [showFilters, setShowFilters] = React.useState(false);
     const [internalIsModalOpen, setInternalIsModalOpen] = React.useState(false);
     const [internalEditingItem, setInternalEditingItem] = React.useState(null);
+    const [addPrefill, setAddPrefill] = React.useState(null);
     const [isFormSubmitting, setIsFormSubmitting] = React.useState(false);
 
     const isPrivilegedUser = React.useMemo(() => {
@@ -653,6 +655,7 @@ const MainLayout = React.memo(
 
     const handleModalFormChange = React.useCallback(
       (name, value) => {
+        onFormChange?.(name, value);
         if (entityName === "Role") {
           if (name === "pages") handleRolePagesChange(value);
           else if (name === "permissions") handleRolePermissionsChange(value);
@@ -665,7 +668,7 @@ const MainLayout = React.memo(
           }
         }
       },
-      [entityName, handleRolePagesChange, handleRolePermissionsChange, internalEditingItem, projectSpecsOverride],
+      [onFormChange, entityName, handleRolePagesChange, handleRolePermissionsChange, internalEditingItem, projectSpecsOverride],
     );
 
     const activeTabConfig = React.useMemo(
@@ -878,6 +881,7 @@ const MainLayout = React.memo(
 
     const handleOpenAddModal = React.useCallback(() => {
       setInternalEditingItem(null);
+      setAddPrefill(null);
       resetModalOverrides(true);
       setInternalIsModalOpen(true);
     }, [resetModalOverrides]);
@@ -886,8 +890,10 @@ const MainLayout = React.memo(
       setIsFormSubmitting(false);
       setInternalIsModalOpen(false);
       setInternalEditingItem(null);
+      setAddPrefill(null);
+      onFormChange?.("__reset__", null);
       resetModalOverrides(false);
-    }, [resetModalOverrides]);
+    }, [onFormChange, resetModalOverrides]);
 
     const handleEdit = React.useCallback(
       (row) => {
@@ -903,6 +909,20 @@ const MainLayout = React.memo(
         setInternalIsModalOpen(true);
       },
       [entityName],
+    );
+
+    React.useImperativeHandle(
+      ref,
+      () => ({
+        openAdd: (defaults = null) => {
+          setInternalEditingItem(null);
+          setAddPrefill(defaults);
+          resetModalOverrides(true);
+          setInternalIsModalOpen(true);
+        },
+        openEdit: (row) => handleEdit(row),
+      }),
+      [handleEdit, resetModalOverrides],
     );
 
     const handleDelete = React.useCallback(
@@ -1096,17 +1116,19 @@ const MainLayout = React.memo(
 
     const resolvedFormFields = React.useMemo(() => {
       if (!internalIsModalOpen) return [];
-      if (entityConfig.formFields) return entityConfig.formFields({ editingItem: internalEditingItem });
-      if (typeof formFields === "function") return formFields({ editingItem: internalEditingItem, activeTab, entityName });
+      if (entityConfig.formFields) return entityConfig.formFields({ editingItem: internalEditingItem, prefill: addPrefill });
+      if (typeof formFields === "function") return formFields({ editingItem: internalEditingItem, prefill: addPrefill, activeTab, entityName });
       if (Array.isArray(formFields)) return formFields;
       if (Array.isArray(configFormFields)) {
         return configFormFields.map((f) => ({
           ...f,
-          defaultValue: internalEditingItem ? (internalEditingItem[f.name] ?? f.defaultValue) : f.name === "role" && selectedSidebarItem ? selectedSidebarItem : f.defaultValue,
+          defaultValue: internalEditingItem
+            ? (internalEditingItem[f.name] ?? f.defaultValue)
+            : (addPrefill?.[f.name] ?? (f.name === "role" && selectedSidebarItem ? selectedSidebarItem : f.defaultValue)),
         }));
       }
       return [];
-    }, [internalIsModalOpen, entityConfig, formFields, configFormFields, internalEditingItem, activeTab, entityName, selectedSidebarItem]);
+    }, [internalIsModalOpen, entityConfig, formFields, configFormFields, internalEditingItem, activeTab, entityName, selectedSidebarItem, addPrefill]);
 
     const resolvedData = React.useMemo(() => {
       let list = Array.isArray(data) ? data : [];
@@ -1286,7 +1308,7 @@ const MainLayout = React.memo(
                     <ModalFormSkeleton fieldCount={resolvedFormFields.length || 4} />
                   ) : (
                     <FormBuilder
-                      key={internalEditingItem ? internalEditingItem.id || internalEditingItem._id : "new-crud-item"}
+                      key={internalEditingItem ? `${internalEditingItem.id || internalEditingItem._id}` : `new-crud-item-${addPrefill?.scheduledDate || addPrefill?.scheduledAt || ""}`}
                       fields={resolvedFormFields}
                       submitType="json"
                       onChange={handleModalFormChange}
@@ -1305,7 +1327,7 @@ const MainLayout = React.memo(
         </div>
       </Container>
     );
-  },
+  }),
 );
 
 MainLayout.displayName = "MainLayout";

@@ -16,6 +16,7 @@ import productReducer, { reviewReducer } from "./productSlice.js";
 import productCategoryReducer from "./productCategorySlice.js";
 import seoReducer from "./seoSlice.js";
 import locationReducer from "./locationSlice.js";
+import scheduleReducer from "./schedulerSlice.js";
 
 // Re-export individual reducers
 export {
@@ -30,6 +31,7 @@ export {
   productCategoryReducer,
   seoReducer,
   locationReducer,
+  scheduleReducer,
   reviewReducer,
 };
 
@@ -45,6 +47,7 @@ export { productSlice, reviewSlice } from "./productSlice.js";
 export { productCategorySlice } from "./productCategorySlice.js";
 export { seoSlice } from "./seoSlice.js";
 export { locationSlice } from "./locationSlice.js";
+export { scheduleSlice } from "./schedulerSlice.js";
 
 // Combined reducer map for Redux store configuration
 export const featureReducers = {
@@ -59,6 +62,7 @@ export const featureReducers = {
   productCategories: productCategoryReducer,
   seos: seoReducer,
   locations: locationReducer,
+  schedules: scheduleReducer,
   reviews: reviewReducer,
 };
 
@@ -74,6 +78,7 @@ export * from "./productSlice.js";
 export * from "./productCategorySlice.js";
 export * from "./seoSlice.js";
 export * from "./locationSlice.js";
+export * from "./schedulerSlice.js";
 
 // Disambiguate shared exports between authSlice and userSlice
 export { resetPassword, useResetPasswordMutation } from "./authSlice.js";

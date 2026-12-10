@@ -12,6 +12,7 @@ const BADGE_THEMES = {
 
 const THEME_ALIASES = {
     approved: "success",
+    published: "success",
     active: "success",
     success: "success",
     rejected: "danger",
@@ -20,7 +21,9 @@ const THEME_ALIASES = {
     deleted: "danger",
     danger: "danger",
     pending: "warning",
+    paused: "warning",
     warning: "warning",
+    scheduled: "info",
     processing: "info",
     info: "info",
 };

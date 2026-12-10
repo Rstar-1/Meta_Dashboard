@@ -16,6 +16,7 @@ export * from "./productCategoryApi.js";
 export * from "./seoApi.js";
 export * from "./locationApi.js";
 export * from "./notificationApi.js";
+export * from "./schedulerApi.js";
 
 // Disambiguate shared exports between authApi and userApi
 export { resetPasswordApi, useResetPasswordMutation } from "./authApi.js";

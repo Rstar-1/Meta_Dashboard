@@ -16,11 +16,13 @@ const Container = React.memo(
       version = "v4",
       className = "",
       style,
-      as: Component = "section",
+      as: AsComponent = "section",
+      Component: ComponentProp,
       ...props
     },
     ref
   ) {
+    const Wrapper = ComponentProp || AsComponent;
     const containerClass = VERSION_CLASSES[version] || VERSION_CLASSES.v0;
 
     const hasBackground = style?.background || style?.backgroundImage;
@@ -35,11 +37,11 @@ const Container = React.memo(
         : undefined;
 
     return (
-      <Component ref={ref} style={style} {...props}>
+      <Wrapper ref={ref} style={style} {...props}>
         <div className={`${containerClass} ${className}`.trim()} style={innerStyle}>
           {children}
         </div>
-      </Component>
+      </Wrapper>
     );
   })
 );

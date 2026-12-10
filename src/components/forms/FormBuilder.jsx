@@ -79,6 +79,12 @@ const FormBuilder = React.memo(
       setForm((prev) => {
         let changed = false;
         const next = { ...prev };
+        fields.forEach((f) => {
+          if (next[f.name] === undefined) {
+            next[f.name] = f.value ?? f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
+            changed = true;
+          }
+        });
         Object.entries(overrides).forEach(([k, v]) => {
           if (!isEquivalent(v, prev[k])) {
             next[k] = v;
@@ -111,6 +117,7 @@ const FormBuilder = React.memo(
         const currentData = { ...formRef.current, ...(values && typeof values === "object" ? values : {}) };
         fields.forEach((f) => {
           if (f.value !== undefined) currentData[f.name] = f.value;
+          else if (currentData[f.name] === undefined) currentData[f.name] = f.defaultValue ?? TYPE_DEFAULTS[f.type] ?? "";
         });
 
         const newErrors = {};
