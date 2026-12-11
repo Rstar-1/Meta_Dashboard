@@ -3,37 +3,93 @@ import { NavLink } from "react-router-dom";
 
 import Icon from "../common/Icon";
 import Fields from "../forms/Fields";
-import { getSidebarPages } from "../../utils/apiData";
-import { useCurrentUser } from "../../utils";
 import Container from "../common/Container";
+import { DEFAULT_PAGE } from "../../utils/sidebar";
+
+/* ---------- shared constants & style helpers ---------- */
+
+const EASE = "cubic-bezier(0.4, 0, 0.2, 1)";
+const SYNC_EVENT = "sidebar-toggle-sync";
+const PADDING_TRANSITION = `padding 0.3s ${EASE}`;
+const FADE_TRANSITION = `opacity 0.2s ${EASE}, transform 0.25s ease`;
+
+const emitOpened = (who) => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { opened: who } }));
+
+const includesText = (text, q) => String(text || "").toLowerCase().includes(q);
+
+/** Padding used by the search box and the menu list. */
+const sectionPadding = (collapsed) => ({
+    padding: collapsed ? "0 8px 12px" : "0 10px 12px",
+    transition: PADDING_TRANSITION,
+});
+
+/** Text that fades and slides out when the sidebar collapses. */
+const fadeText = (collapsed, maxWidth, { marginLeft, shift = "-8px" } = {}) => ({
+    opacity: collapsed ? 0 : 1,
+    maxWidth: collapsed ? 0 : maxWidth,
+    ...(marginLeft && { marginLeft: collapsed ? 0 : marginLeft }),
+    transform: collapsed ? `translateX(${shift})` : "translateX(0)",
+    transition: [
+        `opacity 0.2s ${EASE}`,
+        `max-width 0.3s ${EASE}`,
+        marginLeft && `margin-left 0.3s ${EASE}`,
+        "transform 0.25s ease",
+    ]
+        .filter(Boolean)
+        .join(", "),
+    overflow: "hidden",
+    whiteSpace: "nowrap",
+});
+
+/* ---------- menu builder ---------- */
 
 const buildMenuFromPages = (pages = []) => {
     const menu = [];
-    const categoryGroups = new Map();
+    const groups = new Map();
 
-    pages.forEach((page) => {
-        if (!page) return;
+    pages.filter(Boolean).forEach((page) => {
         const item = {
             name: page.title || page.name || "",
             route: page.path || page.route || "/dashboard",
             icon: page.icon,
             status: page.status !== false,
         };
+        if (!page.category) return menu.push(item);
 
-        if (page.category) {
-            if (!categoryGroups.has(page.category)) {
-                const group = { name: page.category, status: true, category: [] };
-                categoryGroups.set(page.category, group);
-                menu.push(group);
-            }
-            categoryGroups.get(page.category).category.push(item);
-        } else {
-            menu.push(item);
+        if (!groups.has(page.category)) {
+            const group = { name: page.category, status: true, category: [] };
+            groups.set(page.category, group);
+            menu.push(group);
         }
+        groups.get(page.category).category.push(item);
     });
 
     return menu;
 };
+
+const filterMenu = (items = [], query = "") => {
+    const q = query.trim().toLowerCase();
+
+    return items.reduce((acc, item) => {
+        if (!item?.status) return acc;
+
+        if (!item.category?.length) {
+            if (!q || includesText(item.name, q)) acc.push(item);
+            return acc;
+        }
+
+        const activeSubs = item.category.filter((sub) => sub.status);
+        if (!activeSubs.length) return acc;
+        if (!q) return acc.concat({ ...item, category: activeSubs });
+
+        const matchedSubs = activeSubs.filter((sub) => includesText(sub.name, q));
+        if (includesText(item.name, q)) acc.push({ ...item, category: matchedSubs.length ? matchedSubs : activeSubs });
+        else if (matchedSubs.length) acc.push({ ...item, category: matchedSubs });
+        return acc;
+    }, []);
+};
+
+/* ---------- link ---------- */
 
 const SidebarLink = React.memo(({ to, label, iconName, shortcut, isCollapsed }) => {
     const [hovered, setHovered] = React.useState(false);
@@ -45,35 +101,19 @@ const SidebarLink = React.memo(({ to, label, iconName, shortcut, isCollapsed }) 
             onMouseLeave={() => setHovered(false)}
             title={isCollapsed ? label : undefined}
             className={({ isActive }) =>
-                `flex items-center small-text font-500 ${isCollapsed ? "my-4" : "mb-2"} ${isActive || hovered ? "bg-forth text-primary" : "text-gray"
-                }`
+                `flex items-center small-text font-500 ${isCollapsed ? "my-4" : "mb-2"} ${isActive || hovered ? "bg-forth text-primary" : "text-gray"}`
             }
             style={{
                 height: "40px",
-                padding: isCollapsed ? "2px 12px" : "2px 12px",
+                padding: "2px 12px",
                 justifyContent: isCollapsed ? "center" : "space-between",
-                transition: "background-color 0.15s ease, padding 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+                transition: `background-color 0.15s ease, ${PADDING_TRANSITION}`,
                 overflow: "hidden",
             }}
         >
             <div className="flex items-center" style={{ minWidth: 0, overflow: "hidden" }}>
-                {iconName && (
-                    <Icon name={iconName} width="16" height="16" />
-                )}
-                <span
-                    style={{
-                        opacity: isCollapsed ? 0 : 1,
-                        maxWidth: isCollapsed ? 0 : "140px",
-                        marginLeft: isCollapsed ? 0 : "10px",
-                        transform: isCollapsed ? "translateX(-8px)" : "translateX(0)",
-                        transition:
-                            "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s ease",
-                        overflow: "hidden",
-                        whiteSpace: "nowrap",
-                    }}
-                >
-                    {label}
-                </span>
+                {iconName && <Icon name={iconName} width="16" height="16" />}
+                <span style={fadeText(isCollapsed, "140px", { marginLeft: "10px" })}>{label}</span>
             </div>
 
             <div
@@ -81,8 +121,7 @@ const SidebarLink = React.memo(({ to, label, iconName, shortcut, isCollapsed }) 
                     opacity: isCollapsed ? 0 : 1,
                     maxWidth: isCollapsed ? 0 : "32px",
                     transform: isCollapsed ? "scale(0.8)" : "scale(1)",
-                    transition:
-                        "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s ease",
+                    transition: `opacity 0.2s ${EASE}, max-width 0.3s ${EASE}, transform 0.2s ease`,
                     overflow: "hidden",
                     whiteSpace: "nowrap",
                     flexShrink: 0,
@@ -100,100 +139,80 @@ const SidebarLink = React.memo(({ to, label, iconName, shortcut, isCollapsed }) 
         </NavLink>
     );
 });
-
 SidebarLink.displayName = "SidebarLink";
 
-const SidebarHeader = React.memo(({ isCollapsed, title, subtitle, onToggle }) => (
-    <div
-        className="flex items-center flex-shrink-0"
-        style={{
-            padding: isCollapsed ? "16px 8px 12px" : "16px 10px 12px",
-            justifyContent: isCollapsed ? "center" : "space-between",
-            transition: "padding 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        }}
-    >
-        <div className="flex items-center" style={{ minWidth: 0, overflow: "hidden" }}>
-            <div
-                className="bg-secondary rounded-5 cursor-pointer flex items-center justify-center"
-                style={{
-                    height: "46px",
-                    width: "55px",
-                }}
-                onClick={onToggle}
-                title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            >
-                <Icon name='Bot' width="24" height="24" stroke='white' />
+/* ---------- header ---------- */
+
+const SidebarHeader = React.memo(({ isCollapsed, title, subtitle, onToggle }) => {
+    const hiddenPointer = { pointerEvents: isCollapsed ? "none" : "auto" };
+    const noWrap = { margin: 0, whiteSpace: "nowrap" };
+
+    return (
+        <div
+            className="flex items-center flex-shrink-0"
+            style={{
+                padding: isCollapsed ? "16px 8px 12px" : "16px 10px 12px",
+                justifyContent: isCollapsed ? "center" : "space-between",
+                transition: PADDING_TRANSITION,
+            }}
+        >
+            <div className="flex items-center" style={{ minWidth: 0, overflow: "hidden" }}>
+                <div
+                    className="bg-secondary rounded-5 cursor-pointer flex items-center justify-center"
+                    style={{ height: "46px", width: "55px" }}
+                    onClick={onToggle}
+                    title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+                >
+                    <Icon name="Bot" width="24" height="24" stroke="white" />
+                </div>
+
+                <div style={{ ...fadeText(isCollapsed, "135px", { marginLeft: "10px" }), ...hiddenPointer }}>
+                    <h3 className="headmini-text text-secondary font-600 uppercase" style={noWrap}>
+                        {title}
+                    </h3>
+                    {subtitle && (
+                        <p className="mini-text text-gray capitalize" style={noWrap}>
+                            {subtitle}
+                        </p>
+                    )}
+                </div>
             </div>
 
             <div
+                className="text-gray cursor-pointer flex items-center justify-center"
                 style={{
                     opacity: isCollapsed ? 0 : 1,
-                    maxWidth: isCollapsed ? 0 : "135px",
-                    marginLeft: isCollapsed ? 0 : "10px",
-                    transform: isCollapsed ? "translateX(-8px)" : "translateX(0)",
-                    transition:
-                        "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1), margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s ease",
+                    maxWidth: isCollapsed ? 0 : "28px",
+                    transition: `opacity 0.2s ${EASE}, max-width 0.3s ${EASE}`,
                     overflow: "hidden",
-                    whiteSpace: "nowrap",
-                    pointerEvents: isCollapsed ? "none" : "auto",
+                    flexShrink: 0,
+                    ...hiddenPointer,
                 }}
+                onClick={onToggle}
+                title="Collapse sidebar"
             >
-                <h3
-                    className="headmini-text text-secondary font-600 uppercase"
-                    style={{ margin: 0, whiteSpace: "nowrap" }}
-                >
-                    {title}
-                </h3>
-                {subtitle && (
-                    <p className="mini-text text-gray capitalize" style={{ margin: 0, whiteSpace: "nowrap" }}>
-                        {subtitle}
-                    </p>
-                )}
+                <Icon name="Screen" width="20" height="20" strokeWidth="2" />
             </div>
         </div>
-
-        <div
-            className="text-gray cursor-pointer flex items-center justify-center"
-            style={{
-                opacity: isCollapsed ? 0 : 1,
-                maxWidth: isCollapsed ? 0 : "28px",
-                transition:
-                    "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-                overflow: "hidden",
-                flexShrink: 0,
-                pointerEvents: isCollapsed ? "none" : "auto",
-            }}
-            onClick={onToggle}
-            title="Collapse sidebar"
-        >
-            <Icon name="Screen" width="20" height="20" strokeWidth="2" />
-        </div>
-    </div>
-));
-
+    );
+});
 SidebarHeader.displayName = "SidebarHeader";
 
+/* ---------- search ---------- */
+
 const SidebarSearch = React.memo(({ isCollapsed, searchQuery, onSearchChange, onExpand }) => (
-    <div
-        style={{
-            padding: isCollapsed ? "0 8px 12px" : "0 10px 12px",
-            transition: "padding 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-        }}
-    >
+    <div style={sectionPadding(isCollapsed)}>
         <div className="relative w-full" style={{ height: "42px" }}>
             {/* Expanded search input */}
             <div
                 style={{
                     position: "absolute",
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
+                    inset: 0,
                     opacity: isCollapsed ? 0 : 1,
                     pointerEvents: isCollapsed ? "none" : "auto",
                     transform: isCollapsed ? "scaleX(0.9)" : "scaleX(1)",
                     transformOrigin: "left center",
-                    transition: "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s ease",
+                    transition: FADE_TRANSITION,
                     overflow: "hidden",
                 }}
             >
@@ -218,11 +237,11 @@ const SidebarSearch = React.memo(({ isCollapsed, searchQuery, onSearchChange, on
                     position: "absolute",
                     top: 0,
                     left: "50%",
-                    transform: `translateX(-50%) ${isCollapsed ? "scale(1)" : "scale(0.8)"}`,
+                    transform: `translateX(-50%) scale(${isCollapsed ? 1 : 0.8})`,
                     opacity: isCollapsed ? 1 : 0,
                     pointerEvents: isCollapsed ? "auto" : "none",
                     background: isCollapsed ? "var(--forth)" : "none",
-                    transition: "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s ease",
+                    transition: FADE_TRANSITION,
                     width: "55px",
                     height: "40px",
                 }}
@@ -234,184 +253,104 @@ const SidebarSearch = React.memo(({ isCollapsed, searchQuery, onSearchChange, on
         </div>
     </div>
 ));
-
 SidebarSearch.displayName = "SidebarSearch";
 
-const Sidebar = ({
-    isCollapsed,
-    setIsCollapsed,
-    menuItems,
-    logoText = "B",
-    title = "BARASINGHA",
-    subtitle = "AI Automate",
-}) => {
-    const [searchQuery, setSearchQuery] = React.useState("");
-    const { user: syncedUser, role: currentRole } = useCurrentUser();
+/* ---------- category group ---------- */
 
-    const activeRole = React.useMemo(
-        () =>
-            syncedUser?.role ||
-            syncedUser?.rolename ||
-            syncedUser?.roleId?.rolename ||
-            syncedUser?.roleId?.name ||
-            currentRole ||
-            "admin",
-        [syncedUser, currentRole],
-    );
+const SidebarGroup = React.memo(({ item, isCollapsed }) => (
+    <>
+        <div className="relative flex items-center overflow-hidden" style={{ height: isCollapsed ? "0px" : "30px" }}>
+            <p
+                className="mini-text text-gray font-500 uppercase"
+                style={{ ...fadeText(isCollapsed, "180px", { shift: "-6px" }), position: "absolute", left: 0 }}
+            >
+                {item.name}
+            </p>
+        </div>
+        <div
+            style={{
+                opacity: isCollapsed ? 1 : 0,
+                width: isCollapsed ? "50px" : 0,
+                margin: "0 auto",
+                height: "1px",
+                backgroundColor: "#e2e8f0",
+                transition: "opacity 0.2s ease, width 0.3s ease",
+            }}
+        />
+        {item.category.map((sub) => (
+            <SidebarLink key={sub.route || sub.name} to={sub.route} label={sub.name} iconName={sub.icon} isCollapsed={isCollapsed} />
+        ))}
+    </>
+));
+SidebarGroup.displayName = "SidebarGroup";
+
+/* ---------- sidebar ---------- */
+
+const Sidebar = ({ isCollapsed, setIsCollapsed, menuItems, title = "BARASINGHA", subtitle = "AI Automate" }) => {
+    const [searchQuery, setSearchQuery] = React.useState("");
 
     const resolvedMenuItems = React.useMemo(
-        () => (menuItems && menuItems.length > 0 ? menuItems : buildMenuFromPages(getSidebarPages(activeRole))),
-        [menuItems, activeRole],
+        () => (menuItems?.length ? menuItems : buildMenuFromPages(DEFAULT_PAGE)),
+        [menuItems],
     );
 
+    /* collapse when the page-level sidebar opens */
     React.useEffect(() => {
-        const handleSync = (e) => {
-            if (e.detail?.opened === "mainlayout") {
-                setIsCollapsed(true);
-                setSearchQuery("");
-            }
+        const onSync = (e) => {
+            if (e.detail?.opened !== "mainlayout") return;
+            setIsCollapsed(true);
+            setSearchQuery("");
         };
-        window.addEventListener("sidebar-toggle-sync", handleSync);
-        return () => window.removeEventListener("sidebar-toggle-sync", handleSync);
+        window.addEventListener(SYNC_EVENT, onSync);
+        return () => window.removeEventListener(SYNC_EVENT, onSync);
     }, [setIsCollapsed]);
-
-    const handleToggle = React.useCallback(() => {
-        const next = !isCollapsed;
-        if (next) setSearchQuery("");
-        setIsCollapsed(next);
-        if (!next && typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("sidebar-toggle-sync", { detail: { opened: "app" } }));
-        }
-    }, [isCollapsed, setIsCollapsed]);
 
     const handleExpand = React.useCallback(() => {
         setIsCollapsed(false);
-        if (typeof window !== "undefined") {
-            window.dispatchEvent(new CustomEvent("sidebar-toggle-sync", { detail: { opened: "app" } }));
-        }
+        emitOpened("app");
     }, [setIsCollapsed]);
-    const handleSearchChange = React.useCallback((val) => setSearchQuery(val), []);
 
-    const effectiveSearchQuery = isCollapsed ? "" : searchQuery;
+    const handleToggle = React.useCallback(() => {
+        if (!isCollapsed) {
+            setSearchQuery("");
+            return setIsCollapsed(true);
+        }
+        handleExpand();
+    }, [isCollapsed, setIsCollapsed, handleExpand]);
 
-    const filteredMenu = React.useMemo(() => {
-        const q = effectiveSearchQuery.trim().toLowerCase();
-
-        return (resolvedMenuItems || []).reduce((acc, item) => {
-            if (!item?.status) return acc;
-
-            if (item.category?.length) {
-                const activeSubs = item.category.filter((sub) => sub.status);
-                if (!activeSubs.length) return acc;
-
-                const matchedSubs = q
-                    ? activeSubs.filter((sub) => sub.name.toLowerCase().includes(q))
-                    : activeSubs;
-                const parentMatches = q && item.name.toLowerCase().includes(q);
-
-                if (!q || parentMatches || matchedSubs.length) {
-                    acc.push({
-                        ...item,
-                        category: parentMatches && !matchedSubs.length ? activeSubs : matchedSubs,
-                    });
-                }
-            } else if (!q || item.name.toLowerCase().includes(q)) {
-                acc.push(item);
-            }
-
-            return acc;
-        }, []);
-    }, [effectiveSearchQuery, resolvedMenuItems]);
+    const effectiveQuery = isCollapsed ? "" : searchQuery;
+    const filteredMenu = React.useMemo(() => filterMenu(resolvedMenuItems, effectiveQuery), [resolvedMenuItems, effectiveQuery]);
 
     return (
         <Container version="v0" className="relative h-full overflow-hidden" style={{ height: "100%" }}>
             <div className="flex flex-column h-full">
-                <SidebarHeader
-                    isCollapsed={isCollapsed}
-                    logoText={logoText}
-                    title={title}
-                    subtitle={subtitle}
-                    onToggle={handleToggle}
-                />
+                <SidebarHeader isCollapsed={isCollapsed} title={title} subtitle={subtitle} onToggle={handleToggle} />
 
                 <SidebarSearch
                     isCollapsed={isCollapsed}
-                    searchQuery={effectiveSearchQuery}
-                    onSearchChange={handleSearchChange}
+                    searchQuery={effectiveQuery}
+                    onSearchChange={setSearchQuery}
                     onExpand={handleExpand}
                 />
 
                 <div
                     className="overflow-y-auto overflow-x-hidden"
-                    style={{
-                        flex: 1,
-                        padding: isCollapsed ? "0 8px 12px" : "0 10px 12px",
-                        transition: "padding 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-                        scrollbarWidth: "none",
-                        minHeight: 0,
-                    }}
+                    style={{ ...sectionPadding(isCollapsed), flex: 1, scrollbarWidth: "none", minHeight: 0 }}
                 >
-                    {filteredMenu.map((item, idx) => {
-                        if (!item.route && item.category?.length > 0) {
-                            return (
-                                <React.Fragment key={idx}>
-                                    <div
-                                        className="relative flex items-center overflow-hidden"
-                                        style={{
-                                            height: isCollapsed ? "0px" : "30px",
-                                        }}
-                                    >
-                                        <p
-                                            className="mini-text text-gray font-500 uppercase"
-                                            style={{
-                                                opacity: isCollapsed ? 0 : 1,
-                                                maxWidth: isCollapsed ? 0 : "180px",
-                                                transform: isCollapsed ? "translateX(-6px)" : "translateX(0)",
-                                                transition:
-                                                    "opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), max-width 0.3s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s ease",
-                                                overflow: "hidden",
-                                                whiteSpace: "nowrap",
-                                                position: "absolute",
-                                                left: 0,
-                                            }}
-                                        >
-                                            {item.name}
-                                        </p>
-                                    </div>
-                                    <div
-                                        style={{
-                                            opacity: isCollapsed ? 1 : 0,
-                                            width: isCollapsed ? "50px" : 0,
-                                            margin: "0 auto",
-                                            height: "1px",
-                                            backgroundColor: "#e2e8f0",
-                                            transition: "opacity 0.2s ease, width 0.3s ease",
-                                        }}
-                                    />
-                                    {item.category.map((subItem, subIdx) => (
-                                        <SidebarLink
-                                            key={subIdx}
-                                            to={subItem.route}
-                                            label={subItem.name}
-                                            iconName={subItem.icon}
-                                            isCollapsed={isCollapsed}
-                                        />
-                                    ))}
-                                </React.Fragment>
-                            );
-                        }
-
-                        return (
+                    {filteredMenu.map((item, idx) =>
+                        !item.route && item.category?.length > 0 ? (
+                            <SidebarGroup key={item.name || idx} item={item} isCollapsed={isCollapsed} />
+                        ) : (
                             <SidebarLink
-                                key={idx}
+                                key={item.route || idx}
                                 to={item.route}
                                 label={item.name}
                                 iconName={item.icon}
                                 shortcut={item.name === "Dashboard" ? "⌘" : null}
                                 isCollapsed={isCollapsed}
                             />
-                        );
-                    })}
+                        ),
+                    )}
                 </div>
             </div>
         </Container>
