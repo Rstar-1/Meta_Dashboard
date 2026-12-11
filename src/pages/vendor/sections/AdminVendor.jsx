@@ -54,14 +54,14 @@ const AdminVendor = () => {
   return (
     <MainLayout
       showSidebar
-      sidebarTitle={vendorPage.title || "Vendor"}
+      sidebarTitle={vendorPage.title}
       sidebarItems={sidebarItems}
       selectedSidebarItem={activeSection.name}
       onSidebarItemClick={handleSidebarClick}
-      headerIcon={activeSection.icon || vendorPage.icon || "Users"}
-      headerTitle={activeSection.title || vendorPage.title || "Vendor"}
-      headerSub={activeSection.description || vendorPage.description || ""}
-      entityName={activeSection.layoutSidebar || activeSection.title || "Vendor"}
+      headerIcon={activeSection.icon || vendorPage.icon}
+      headerTitle={activeSection.title || vendorPage.title}
+      headerSub={activeSection.description || vendorPage.description}
+      entityName={activeSection.layoutSidebar || activeSection.title}
       tabs={tabs}
       activeTab={activeTab}
       onTabChange={handleTabChange}

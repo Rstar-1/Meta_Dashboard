@@ -7,6 +7,9 @@ const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
 const Components = React.lazy(() => import("../pages/components/Components"));
 const Vendor = React.lazy(() => import("../pages/vendor/Vendor"));
 const Manager = React.lazy(() => import("../pages/manager/Manager"));
+const HR = React.lazy(() => import("../pages/hr/HR"));
+const Accountant = React.lazy(() => import("../pages/accountant/Accountant"));
+const Builder = React.lazy(() => import("../pages/builder/Builder"));
 const Login = React.lazy(() => import("../pages/auth/Login"));
 const Register = React.lazy(() => import("../pages/auth/Register"));
 const ForgotPassword = React.lazy(() => import("../pages/auth/ForgotPassword"));
@@ -35,6 +38,11 @@ const AppRoutes = () => {
             <Route path="overview/vendor" element={<Vendor />} />
             <Route path="management/manager" element={<Manager />} />
             <Route path="overview/manager" element={<Manager />} />
+            <Route path="management/hr" element={<HR />} />
+            <Route path="overview/hr" element={<HR />} />
+            <Route path="management/accountant" element={<Accountant />} />
+            <Route path="overview/accountant" element={<Accountant />} />
+            <Route path="management/builder" element={<Builder />} />
             <Route path="profile" element={<Navigate to="/settings/profile" replace />} />
             <Route path="settings/profile" element={<Profile />} />
           </Route>
