@@ -674,6 +674,50 @@ export const VENDOR_PAGE = [
     description: "Manage Scheduler information",
   },
   {
+    name: "product-category",
+    path: "/overview/product-category",
+    icon: "Cart",
+    title: "Product Categories",
+    description: "Manage product categories information",
+    category: "Category",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-product-categories",
+            icon: "Settings",
+            title: "All Product Categories",
+            table: true,
+            filter: ["status", "id"],
+            columns: productCategoriesTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "blog-category",
+    path: "/overview/blog-category",
+    icon: "Media",
+    title: "Blog Categories",
+    description: "Manage blog categories information",
+    category: "Category",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-blog-categories",
+            icon: "Settings",
+            title: "All Blog Categories",
+            table: true,
+            filter: ["status", "id"],
+            columns: blogCategoriesTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
     name: "product",
     path: "/overview/product",
     icon: "Cart",
@@ -728,50 +772,6 @@ export const VENDOR_PAGE = [
             table: true,
             filter: ["status", "id"],
             columns: reviewsTableColumns,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    name: "product-category",
-    path: "/overview/product-category",
-    icon: "Cart",
-    title: "Product Categories",
-    description: "Manage product categories information",
-    category: "Overview",
-    layout: [
-      {
-        layoutTabs: [
-          {
-            name: "all-product-categories",
-            icon: "Settings",
-            title: "All Product Categories",
-            table: true,
-            filter: ["status", "id"],
-            columns: productCategoriesTableColumns,
-          },
-        ],
-      },
-    ],
-  },
-  {
-    name: "blog-category",
-    path: "/overview/blog-category",
-    icon: "Media",
-    title: "Blog Categories",
-    description: "Manage blog categories information",
-    category: "Overview",
-    layout: [
-      {
-        layoutTabs: [
-          {
-            name: "all-blog-categories",
-            icon: "Settings",
-            title: "All Blog Categories",
-            table: true,
-            filter: ["status", "id"],
-            columns: blogCategoriesTableColumns,
           },
         ],
       },
