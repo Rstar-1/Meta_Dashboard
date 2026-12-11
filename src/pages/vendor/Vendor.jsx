@@ -6,7 +6,7 @@ const RoleVendor = React.lazy(() => import("./sections/RoleVendor"));
 
 const Vendor = () => {
   const { pathname } = useLocation();
-  const isRoleVendor = React.useMemo(() => pathname.startsWith("/overview/vendor"), [pathname]);
+  const isRoleVendor = React.useMemo(() => pathname.startsWith("/overview/"), [pathname]);
 
   return (
     <React.Suspense fallback={null}>

@@ -4,7 +4,8 @@ import { NavLink } from "react-router-dom";
 import Icon from "../common/Icon";
 import Fields from "../forms/Fields";
 import Container from "../common/Container";
-import { DEFAULT_PAGE } from "../../utils/sidebar";
+import { getPagesForRole } from "../../utils/sidebar";
+import { useCurrentUser } from "../../utils";
 
 /* ---------- shared constants & style helpers ---------- */
 
@@ -288,10 +289,11 @@ SidebarGroup.displayName = "SidebarGroup";
 
 const Sidebar = ({ isCollapsed, setIsCollapsed, menuItems, title = "BARASINGHA", subtitle = "AI Automate" }) => {
     const [searchQuery, setSearchQuery] = React.useState("");
+    const { role } = useCurrentUser();
 
     const resolvedMenuItems = React.useMemo(
-        () => (menuItems?.length ? menuItems : buildMenuFromPages(DEFAULT_PAGE)),
-        [menuItems],
+        () => (menuItems?.length ? menuItems : buildMenuFromPages(getPagesForRole(role))),
+        [menuItems, role],
     );
 
     /* collapse when the page-level sidebar opens */

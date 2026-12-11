@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 
 import AuthLayout from "../../components/layout/sections/AuthLayout";
 import FormBuilder from "../../components/forms/FormBuilder";
-import { setCurrentUser, showToast } from "../../utils";
+import { useAuth } from "../../feature/authSlice";
+import { showToast } from "../../utils";
 
 const LOGIN_FIELDS = [
   {
@@ -28,20 +29,22 @@ const LOGIN_FIELDS = [
 
 const Login = () => {
   const navigate = useNavigate();
+  const { login, loading } = useAuth();
 
   const handleSubmit = useCallback(
-    (data) => {
-      setCurrentUser({
-        id: "USR-001",
-        fullname: "Admin User",
-        mobile: (data.mobile || "").trim(),
-        role: "admin",
-        rolename: "Admin",
-      });
-      showToast("Logged in successfully!", "success");
-      navigate("/dashboard");
+    async (data) => {
+      try {
+        await login({
+          mobile: (data.mobile || "").trim(),
+          password: data.password || "",
+        }).unwrap();
+        showToast("Logged in successfully!", "success");
+        navigate("/dashboard");
+      } catch (err) {
+        showToast(typeof err === "string" ? err : err?.message || "Invalid credentials", "danger");
+      }
     },
-    [navigate],
+    [login, navigate],
   );
 
   const subtitle = useMemo(
@@ -76,9 +79,10 @@ const Login = () => {
         fields={LOGIN_FIELDS}
         version="v1"
         submitType="json"
-        submitText="Login Now"
+        submitText={loading ? "Signing in..." : "Login Now"}
         buttonVersion="v3"
         buttonBg="#11181b"
+        isSubmitting={loading}
         onSubmit={handleSubmit}
       />
     </AuthLayout>

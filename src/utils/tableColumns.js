@@ -1,13 +1,22 @@
-const col = (header, accessor, ui, minWidth, extra = {}) => ({
-  header,
-  accessor,
-  ui,
-  style: { minWidth: `${minWidth}px`, ...(extra.style || {}) },
-  ...extra,
-});
+const col = (header, accessor, ui, minWidth, extra = {}) => {
+  const { maxWidth, style, ...rest } = extra;
+  return {
+    header,
+    accessor,
+    ui,
+    style: {
+      minWidth: `${minWidth}px`,
+      ...(maxWidth ? { maxWidth: `${maxWidth}px` } : {}),
+      ...style,
+    },
+    ...rest,
+  };
+};
 
-const checkCol = (maxWidth) =>
-  col("", "checkbox", "checkbox", 40, maxWidth ? { style: { minWidth: "40px", maxWidth: `${maxWidth}px` } } : {});
+const fixedCol = (header, accessor, ui, width, extra = {}) =>
+  col(header, accessor, ui, width, { maxWidth: width, ...extra });
+
+const checkCol = () => fixedCol("", "checkbox", "checkbox", 40);
 
 const userCol = (header, accessor, minWidth = 160) =>
   col(header, accessor, "profile", minWidth, { imageKey: "avatar", subKey: "mobile" });
@@ -18,7 +27,7 @@ const auditCols = (createdW = 160, vendorW = 160) => [
 ];
 
 export const commonTableColumns = [
-  col("Status", "isActive", "status", 80, { style: { minWidth: "80px", maxWidth: "80px" } }),
+  fixedCol("Status", "isActive", "status", 80),
   col("Created Date", "createdAt", "date", 120),
   col("Updated Date", "updatedAt", "date", 120),
   col("Actions", "actions", "actions", 130, {
@@ -29,59 +38,17 @@ export const commonTableColumns = [
   }),
 ];
 
-export const SCHEDULE_COLUMNS = [
+export const ROLECOLUMNS = [
   checkCol(),
-  col("Schedule ID", "id", "code", 95),
-  userCol("Created By", "createdby", 160),
-  col("Task Title", "title", "profile", 220, { subKey: "description" }),
-  col("Role", "role", "badge", 105),
-  col("Category", "category", "badge", 145),
-  col("Scheduled At", "scheduledAt", "date", 165, { dateFormat: "datetime-long" }),
-  col("Publish Status", "publishStatus", "status", 115),
-  col("Priority", "priority", "severity", 100),
-  col("Status", "isActive", "status", 95),
-  col("Actions", "actions", "actions", 110, { allowAllRoleActions: true }),
-];
-
-const LOCATION_CORE_COLUMNS = [
-  col("Location", "title", "profile", 240, { imageKey: "image", subKey: "address" }),
-  col("City", "city", "badge", 100),
-  col("Pin Label", "pinLabel", "badge", 120),
-  col("Latitude", "lat", "code", 100),
-  col("Longitude", "lng", "code", 100),
-  col("Rating", "rating", "code", 80),
-  ...commonTableColumns,
-];
-
-export const LOCATION_COLUMNS = [
-  checkCol(),
-  col("ID", "id", "code", 90),
-  ...auditCols(),
-  ...LOCATION_CORE_COLUMNS,
-];
-
-export const HR_LOCATION_COLUMNS = [
-  checkCol(),
-  col("ID", "id", "code", 90),
-  userCol("Created By", "createdby", 160),
-  userCol("HR", "hrBy", 160),
-  ...LOCATION_CORE_COLUMNS,
-];
-
-export const rolesTableColumns = [
-  checkCol(40),
   col("Role ID", "id", "code", 80),
-  col("Role Name", "rolename", "badge", 125, { style: { minWidth: "125px", maxWidth: "125px" } }),
-  col("Permissions", "permissions", "badge-list", 300, { style: { minWidth: "300px", maxWidth: "300px" } }),
-  col("Pages", "pages", "badge-list", 300, { style: { minWidth: "300px", maxWidth: "300px" } }),
-  col("Users Assigned", "usersassigned", "code", 110, {
-    className: "text-center",
-    style: { minWidth: "110px", maxWidth: "110px" },
-  }),
+  fixedCol("Role Name", "rolename", "badge", 125),
+  fixedCol("Permissions", "permissions", "badge-list", 240),
+  fixedCol("Pages", "pages", "badge-list", 240),
+  fixedCol("Users Assigned", "usersassigned", "code", 110, { className: "text-center" }),
   ...commonTableColumns,
 ];
 
-export const usersTableColumns = [
+export const USERCOLUMNS = [
   checkCol(),
   col("User ID", "id", "code", 80),
   col("Name", "fullname", "profile", 160, { imageKey: "image", subKey: "mobile" }),
@@ -155,7 +122,7 @@ export const reviewsTableColumns = [
   col("Product / Article", "itemName", "profile", 180, { subKey: "subText", imageKey: "image" }),
   col("Rating", "ratingDisplay", "code", 110),
   col("Comment", "comment", "desc", 260),
-  col("Status", "isActive", "status", 80, { style: { minWidth: "80px", maxWidth: "80px" } }),
+  fixedCol("Status", "isActive", "status", 80),
   col("Date", "createdAt", "date", 120),
   col("Actions", "actions", "actions", 110),
 ];
@@ -197,36 +164,5 @@ export const seoTableColumns = [
   col("Index Status", "status", "status", 120),
   col("Canonical URL", "canonical", "code", 220),
   col("Last Crawled", "lastCrawled", "date", 120),
-  ...commonTableColumns,
-];
-
-const hrAuditCols = [
-  userCol("Created By", "createdby", 180),
-  userCol("HR", "hrBy", 160),
-];
-
-export const companyTableColumns = [
-  checkCol(),
-  col("Company ID", "id", "code", 100),
-  ...hrAuditCols,
-  col("Company", "companyName", "profile", 220, { subKey: "website", imageKey: "image" }),
-  col("Email", "email", "text", 180),
-  col("Phone", "phone", "text", 130),
-  col("Website", "website", "code", 160),
-  ...commonTableColumns,
-];
-
-export const employeeTableColumns = [
-  checkCol(),
-  col("Employee ID", "id", "code", 100),
-  ...hrAuditCols,
-  col("Employee", "employeeName", "profile", 220, { subKey: "designation", imageKey: "image" }),
-  col("Company", "company", "badge", 150),
-  col("Department", "department", "badge", 130),
-  col("Email", "email", "text", 180),
-  col("Mobile", "mobile", "text", 130),
-  col("Salary", "salary", "code", 110),
-  col("Joining Date", "joiningDate", "date", 120),
-  col("Joining Time", "joiningTime", "code", 110),
   ...commonTableColumns,
 ];

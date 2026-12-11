@@ -1,3 +1,18 @@
+import {
+  ROLECOLUMNS,
+  USERCOLUMNS,
+  blogCategoriesTableColumns,
+  blogsTableColumns,
+  enquiryLeadsColumns,
+  leadsTableColumns,
+  manualLeadsColumns,
+  ordersLeadsColumns,
+  productCategoriesTableColumns,
+  productsTableColumns,
+  reviewsTableColumns,
+  seoTableColumns,
+} from "./tableColumns";
+
 export const DEFAULT_PAGE = [
   {
     name: "dashboard",
@@ -104,7 +119,7 @@ export const DEFAULT_PAGE = [
             title: "All Products",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: productsTableColumns,
           },
           {
             name: "review",
@@ -112,7 +127,7 @@ export const DEFAULT_PAGE = [
             title: "Review",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: reviewsTableColumns,
           },
           {
             name: "trash",
@@ -120,7 +135,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: productsTableColumns,
           },
         ],
       },
@@ -137,7 +152,7 @@ export const DEFAULT_PAGE = [
             title: "All Blogs",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: blogsTableColumns,
           },
           {
             name: "review",
@@ -145,7 +160,7 @@ export const DEFAULT_PAGE = [
             title: "Review",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: reviewsTableColumns,
           },
           {
             name: "trash",
@@ -153,7 +168,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: blogsTableColumns,
           },
         ],
       },
@@ -170,7 +185,7 @@ export const DEFAULT_PAGE = [
             title: "All Category",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: productCategoriesTableColumns,
           },
           {
             name: "trash",
@@ -178,7 +193,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: productCategoriesTableColumns,
           },
         ],
       },
@@ -195,7 +210,7 @@ export const DEFAULT_PAGE = [
             title: "All Category",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: blogCategoriesTableColumns,
           },
           {
             name: "trash",
@@ -203,7 +218,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: blogCategoriesTableColumns,
           },
         ],
       },
@@ -220,7 +235,7 @@ export const DEFAULT_PAGE = [
             title: "Enquiry",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: enquiryLeadsColumns,
           },
           {
             name: "orders",
@@ -228,7 +243,7 @@ export const DEFAULT_PAGE = [
             title: "Orders",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: ordersLeadsColumns,
           },
           {
             name: "manual",
@@ -236,7 +251,7 @@ export const DEFAULT_PAGE = [
             title: "Manual",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: manualLeadsColumns,
           },
           {
             name: "trash",
@@ -244,7 +259,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: leadsTableColumns,
           },
         ],
       },
@@ -261,7 +276,7 @@ export const DEFAULT_PAGE = [
             title: "SEO",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: seoTableColumns,
           },
           {
             name: "trash",
@@ -269,7 +284,7 @@ export const DEFAULT_PAGE = [
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: seoTableColumns,
           },
         ],
       },
@@ -557,35 +572,56 @@ export const DEFAULT_PAGE = [
     ],
   },
   {
+    name: "domain",
+    path: "/settings/domain",
+    icon: "Globe",
+    title: "Domain",
+    description: "Manage Domain information",
+    category: "Settings",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "domain",
+            icon: "Settings",
+            title: "Domain",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
     name: "users",
-    path: "/management/users",
+    path: "/settings/users",
     icon: "Customers",
     title: "System & Users",
     description: "Manage User information",
     category: "Settings",
     layout: [
       {
-        layoutSidebar: "System Settings",
-        name: "company",
-        icon: "Box",
-        title: "Company",
-        description: "Manage Company information",
+        layoutSidebar: "All Users",
+        name: "users",
+        icon: "Customers",
+        title: "All Users",
+        description: "Manage All Users information",
         tabs: [
           {
-            name: "Overview",
-            icon: "Box",
-            title: "Overview",
+            name: "all-users",
+            icon: "Customers",
+            title: "All Users",
             table: true,
             filter: ["status", "id"],
-            columns: [],
+            columns: USERCOLUMNS,
           },
           {
             name: "trash",
-            icon: "Box",
+            icon: "Trash",
             title: "Trash",
             table: true,
             filter: [],
-            columns: [],
+            columns: USERCOLUMNS,
           },
         ],
       },
@@ -593,7 +629,7 @@ export const DEFAULT_PAGE = [
   },
   {
     name: "roles",
-    path: "/management/roles",
+    path: "/settings/roles",
     icon: "Lock",
     title: "Roles & Permissions",
     description: "Manage Roles information",
@@ -603,14 +639,749 @@ export const DEFAULT_PAGE = [
         layoutTabs: [
           {
             name: "role",
-            icon: "Lock",
-            title: "Roles & Permissions",
+            icon: "Settings",
+            title: "Roles",
             table: true,
-            filter: [],
-            columns: [],
+            filter: ["status", "id"],
+            columns: ROLECOLUMNS,
           },
         ],
       },
     ],
   },
 ];
+
+export const VENDOR_PAGE = [
+  {
+    name: "dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    title: "Dashboard",
+    description: "Workspace overview and summary",
+  },
+  {
+    name: "location",
+    path: "/location",
+    icon: "Map",
+    title: "Location",
+    description: "Manage Location information",
+  },
+  {
+    name: "scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    title: "Scheduler",
+    description: "Manage Scheduler information",
+  },
+  {
+    name: "product",
+    path: "/overview/product",
+    icon: "Cart",
+    title: "Products",
+    description: "Manage product information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-products",
+            icon: "Settings",
+            title: "All Products",
+            table: true,
+            filter: ["status", "id"],
+            columns: productsTableColumns,
+          },
+          {
+            name: "reviews",
+            icon: "Settings",
+            title: "Reviews",
+            table: true,
+            filter: ["status", "id"],
+            columns: reviewsTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "blog",
+    path: "/overview/blog",
+    icon: "Media",
+    title: "Blogs",
+    description: "Manage blog information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-blogs",
+            icon: "Settings",
+            title: "All Blogs",
+            table: true,
+            filter: ["status", "id"],
+            columns: blogsTableColumns,
+          },
+          {
+            name: "reviews",
+            icon: "Settings",
+            title: "Reviews",
+            table: true,
+            filter: ["status", "id"],
+            columns: reviewsTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "product-category",
+    path: "/overview/product-category",
+    icon: "Cart",
+    title: "Product Categories",
+    description: "Manage product categories information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-product-categories",
+            icon: "Settings",
+            title: "All Product Categories",
+            table: true,
+            filter: ["status", "id"],
+            columns: productCategoriesTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "blog-category",
+    path: "/overview/blog-category",
+    icon: "Media",
+    title: "Blog Categories",
+    description: "Manage blog categories information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-blog-categories",
+            icon: "Settings",
+            title: "All Blog Categories",
+            table: true,
+            filter: ["status", "id"],
+            columns: blogCategoriesTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "seo",
+    path: "/overview/seo",
+    icon: "Media",
+    title: "SEO",
+    description: "Manage SEO information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "all-seo",
+            icon: "Settings",
+            title: "All SEO",
+            table: true,
+            filter: ["status", "id"],
+            columns: seoTableColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "leads",
+    path: "/overview/leads",
+    icon: "Media",
+    title: "Leads",
+    description: "Manage lead information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "enquiry",
+            icon: "Settings",
+            title: "Enquiry",
+            table: true,
+            filter: ["status", "id"],
+            columns: enquiryLeadsColumns,
+          },
+          {
+            name: "manual",
+            icon: "Settings",
+            title: "Manual",
+            table: true,
+            filter: ["status", "id"],
+            columns: manualLeadsColumns,
+          },
+          {
+            name: "orders",
+            icon: "Settings",
+            title: "Orders",
+            table: true,
+            filter: ["status", "id"],
+            columns: ordersLeadsColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "domain",
+    path: "/settings/domain",
+    icon: "Globe",
+    title: "Domain",
+    description: "Manage Domain information",
+    category: "Settings",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "domain",
+            icon: "Settings",
+            title: "Domain",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "users",
+    path: "/settings/users",
+    icon: "Customers",
+    title: "System & Users",
+    description: "Manage User information",
+    category: "Settings",
+    layout: [
+      {
+        layoutSidebar: "All Users",
+        name: "users",
+        icon: "Customers",
+        title: "All Users",
+        description: "Manage All Users information",
+        tabs: [
+          {
+            name: "all-users",
+            icon: "Customers",
+            title: "All Users",
+            table: true,
+            filter: ["status", "id"],
+            columns: USERCOLUMNS,
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: USERCOLUMNS,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const MANAGER_PAGE = [
+  {
+    name: "dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    title: "Dashboard",
+    description: "Workspace overview and summary",
+  },
+  {
+    name: "location",
+    path: "/location",
+    icon: "Map",
+    title: "Location",
+    description: "Manage Location information",
+  },
+  {
+    name: "scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    title: "Scheduler",
+    description: "Manage Scheduler information",
+  },
+  {
+    name: "whatsapp",
+    path: "/overview/whatsapp",
+    icon: "WhatsApp",
+    title: "WhatsApp",
+    description: "Manage WhatsApp information",
+    category: "Campaign",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "whatsapp",
+            icon: "WhatsApp",
+            title: "Campaign WhatsApp",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "gmail",
+    path: "/overview/gmail",
+    icon: "Google",
+    title: "Gmail",
+    description: "Manage Gmail information",
+    category: "Campaign",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "gmail",
+            icon: "Google",
+            title: "Campaign Gmail",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "sms",
+    path: "/overview/sms",
+    icon: "Reviews",
+    title: "SMS",
+    description: "Manage SMS information",
+    category: "Campaign",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "sms",
+            icon: "Reviews",
+            title: "Campaign SMS",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "youtube",
+    path: "/social/youtube",
+    icon: "YouTube",
+    title: "YouTube",
+    description: "Manage YouTube information",
+    category: "Social Media",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "post",
+            icon: "Plus",
+            title: "Create Post",
+            table: false,
+            filter: [],
+          },
+          {
+            name: "youtube",
+            icon: "YouTube",
+            title: "Overview",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "facebook",
+    path: "/social/facebook",
+    icon: "FacebookCircle",
+    title: "Facebook",
+    description: "Manage Facebook information",
+    category: "Social Media",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "post",
+            icon: "Plus",
+            title: "Create Post",
+            table: false,
+            filter: [],
+          },
+          {
+            name: "facebook",
+            icon: "Facebook",
+            title: "Overview",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "instagram",
+    path: "/social/instagram",
+    icon: "Instagram",
+    title: "Instagram",
+    description: "Manage Instagram information",
+    category: "Social Media",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "post",
+            icon: "Plus",
+            title: "Create Post",
+            table: false,
+            filter: [],
+          },
+          {
+            name: "instagram",
+            icon: "Instagram",
+            title: "Overview",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "domain",
+    path: "/settings/domain",
+    icon: "Globe",
+    title: "Domain",
+    description: "Manage Domain information",
+    category: "Settings",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "domain",
+            icon: "Settings",
+            title: "Domain",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "users",
+    path: "/settings/users",
+    icon: "Customers",
+    title: "System & Users",
+    description: "Manage User information",
+    category: "Settings",
+    layout: [
+      {
+        layoutSidebar: "All Users",
+        name: "users",
+        icon: "Customers",
+        title: "All Users",
+        description: "Manage All Users information",
+        tabs: [
+          {
+            name: "all-users",
+            icon: "Customers",
+            title: "All Users",
+            table: true,
+            filter: ["status", "id"],
+            columns: USERCOLUMNS,
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: USERCOLUMNS,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const HR_PAGE = [
+  {
+    name: "dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    title: "Dashboard",
+    description: "Workspace overview and summary",
+  },
+  {
+    name: "location",
+    path: "/location",
+    icon: "Map",
+    title: "Location",
+    description: "Manage Location information",
+  },
+  {
+    name: "scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    title: "Scheduler",
+    description: "Manage Scheduler information",
+  },
+  {
+    name: "company",
+    path: "/overview/company",
+    icon: "Building",
+    title: "Company",
+    description: "Manage company information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "overview",
+            icon: "Settings",
+            title: "Company Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "recruitment",
+    path: "/overview/recruitment",
+    icon: "Building",
+    title: "Recruitment",
+    description: "Manage recruitment information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "overview",
+            icon: "Settings",
+            title: "Recruitment Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "domain",
+    path: "/settings/domain",
+    icon: "Globe",
+    title: "Domain",
+    description: "Manage Domain information",
+    category: "Settings",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "domain",
+            icon: "Settings",
+            title: "Domain",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "users",
+    path: "/settings/users",
+    icon: "Customers",
+    title: "System & Users",
+    description: "Manage User information",
+    category: "Settings",
+    layout: [
+      {
+        layoutSidebar: "All Users",
+        name: "users",
+        icon: "Customers",
+        title: "All Users",
+        description: "Manage All Users information",
+        tabs: [
+          {
+            name: "all-users",
+            icon: "Customers",
+            title: "All Users",
+            table: true,
+            filter: ["status", "id"],
+            columns: USERCOLUMNS,
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: USERCOLUMNS,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const ACCOUNTANT_PAGE = [
+  {
+    name: "dashboard",
+    path: "/dashboard",
+    icon: "Grid",
+    title: "Dashboard",
+    description: "Workspace overview and summary",
+  },
+  {
+    name: "location",
+    path: "/location",
+    icon: "Map",
+    title: "Location",
+    description: "Manage Location information",
+  },
+  {
+    name: "scheduler",
+    path: "/scheduler",
+    icon: "Calendar",
+    title: "Scheduler",
+    description: "Manage Scheduler information",
+  },
+  {
+    name: "company",
+    path: "/overview/company",
+    icon: "Building",
+    title: "Company",
+    description: "Manage company information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "overview",
+            icon: "Settings",
+            title: "Company Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "statement",
+    path: "/overview/statement",
+    icon: "Building",
+    title: "Statement",
+    description: "Manage statement information",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "overview",
+            icon: "Settings",
+            title: "Statement Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "domain",
+    path: "/settings/domain",
+    icon: "Globe",
+    title: "Domain",
+    description: "Manage Domain information",
+    category: "Settings",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "domain",
+            icon: "Settings",
+            title: "Domain",
+            table: false,
+            filter: [],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "users",
+    path: "/settings/users",
+    icon: "Customers",
+    title: "System & Users",
+    description: "Manage User information",
+    category: "Settings",
+    layout: [
+      {
+        layoutSidebar: "All Users",
+        name: "users",
+        icon: "Customers",
+        title: "All Users",
+        description: "Manage All Users information",
+        tabs: [
+          {
+            name: "all-users",
+            icon: "Customers",
+            title: "All Users",
+            table: true,
+            filter: ["status", "id"],
+            columns: USERCOLUMNS,
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: USERCOLUMNS,
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const getPagesForRole = (role = "") => {
+  const normalizedRole = String(role).toLowerCase();
+  if (normalizedRole.includes("vendor")) return VENDOR_PAGE;
+  if (normalizedRole.includes("manager")) return MANAGER_PAGE;
+  if (normalizedRole.includes("accountant")) return ACCOUNTANT_PAGE;
+  if (normalizedRole.includes("human resource") || /(^|[^a-z])hr([^a-z]|$)/.test(normalizedRole)) return HR_PAGE;
+  return DEFAULT_PAGE;
+};
+
+export const getPageConfigByPath = (pagePath, role = "") => {
+  if (!pagePath) return undefined;
+  const rolePages = getPagesForRole(role);
+  const allPages = [DEFAULT_PAGE, VENDOR_PAGE, MANAGER_PAGE, HR_PAGE, ACCOUNTANT_PAGE].flat();
+  return rolePages.find((page) => page.path === pagePath) || allPages.find((page) => page.path === pagePath);
+};

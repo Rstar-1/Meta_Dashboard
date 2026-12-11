@@ -1,561 +1,322 @@
 import React from "react";
-
 import Container from "../../common/Container";
 import Badge from "../../common/Badge";
 import Button from "../../common/Button";
 import Tab from "../../common/Tab";
 import Icon from "../../common/Icon";
 import Table from "../../common/Table";
-import Modal from "../../common/Modal";
-import FilterForm from "../../forms/sections/FilterForm";
-import FormBuilder from "../../forms/FormBuilder";
-import { STATUS_OPTIONS } from "../../../utils/apiData";
-import { formatDate } from "../../../utils";
-
-/* ---------- constants ---------- */
+import { FilterBar, matchesFilters } from "../../forms/sections/FilterForm";
+import { CrudModal } from "../../forms/sections/CrudForm";
+import { getPageConfigByPath } from "../../../utils/sidebar";
+import { formatDate, useCurrentUser } from "../../../utils";
 
 const ITEMS_PER_PAGE = 5;
-const WIDTH_TRANSITION = "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)";
 const SYNC_EVENT = "sidebar-toggle-sync";
-
-const STATUS_MATCHERS = {
-  Active: (it) => it?.isActive !== false,
-  Inactive: (it) => it?.isActive === false,
-};
-
-/* ---------- generic helpers ---------- */
-
+const WIDTH_TRANSITION = "width 0.25s cubic-bezier(0.4, 0, 0.2, 1)";
 const getId = (it) => it?.id || it?._id;
-const getItemLabel = (it, fallback = "Item") => it?.title || it?.name || it?.label || fallback;
 const lower = (v) => String(v || "").toLowerCase();
+const readValue = (v, fb = "") => (typeof v === "string" ? v : v?.target?.value ?? v?.value ?? v?.name ?? fb);
+const mapTabs = (list = []) => list.map((t) => ({ ...t, name: t.title || t.name, value: t.value || t.name }));
+const findMatch = (list = [], val, keys = ["key", "name", "layoutSidebar", "title", "label"]) =>
+  val ? list.find((it) => keys.some((k) => it?.[k] && lower(it[k]) === lower(val))) : undefined;
 
-/** Reads a value from a string, an input event, or an option object. */
-const readValue = (v, fallback = "") =>
-  typeof v === "string" ? v : v?.target?.value || v?.value || v?.name || fallback;
-
-const getStatusText = (item, isTrash) =>
-  isTrash ? "Deleted" : item.isActive !== false ? "Active" : "Inactive";
-
-const matchesSearch = (item, q) =>
-  Object.values(item || {}).some((v) => typeof v !== "object" && lower(v).includes(q));
-
-/** Uses the parent's value when it is passed, otherwise local state. */
-const useControllable = (controlledValue, initialValue) => {
-  const [internal, setInternal] = React.useState(initialValue);
-  return [controlledValue !== undefined ? controlledValue : internal, setInternal];
+const useControllable = (controlled, init) => {
+  const [internal, setInternal] = React.useState(init);
+  return [controlled !== undefined ? controlled : internal, setInternal];
 };
 
-/* ---------- entity card ---------- */
-
-const EntityCard = React.memo(
-  ({ item, isTrash = false, defaultDescription = "", renderBody, onClick, onEdit, onDelete }) => {
-    const description = item.description || defaultDescription;
-    const actions = [
-      !isTrash && onEdit && { icon: "Edit", title: "Edit item", handler: onEdit },
-      onDelete && { icon: "Trash", title: isTrash ? "Delete permanently" : "Move to trash", handler: onDelete },
-    ].filter(Boolean);
-
-    return (
-      <div
-        onClick={onClick ? () => onClick(item) : undefined}
-        className={`bg-white px-16 py-14 relative rounded-5 ${onClick ? "cursor-pointer" : ""}`}
-      >
-        <div className="flex items-center justify-between gap-8 mb-6">
-          <p className="mini-text text-gray font-600">{item.id || "ITEM"}</p>
-          <Badge size="sm" variant="status" text={getStatusText(item, isTrash)} />
-        </div>
-        <h3 className="mid-text font-600 text-dark capitalize line-clamp1">{getItemLabel(item)}</h3>
-        {description && <p className="mini-text text-gray mt-2 line-clamp2">{description}</p>}
-        {renderBody?.(item)}
-        <div className="flex items-center justify-between gap-8 bordh py-4 mt-12" onClick={(e) => e.stopPropagation()}>
-          <p className="mini-text font-400 text-gray">{item.createdAt ? formatDate(item.createdAt) : ""}</p>
-          <div className="flex items-center gap-4">
-            {actions.map(({ icon, title, handler }) => (
-              <Button
-                key={icon}
-                version="none"
-                bg="transparent"
-                color="gray"
-                icon={icon}
-                title={title}
-                className="w-max p-1"
-                onClick={() => handler(item)}
-              />
-            ))}
-          </div>
-        </div>
+const EntityCard = React.memo(({ item, isTrash, defaultDescription = "", renderBody, onClick, onEdit, onDelete }) => (
+  <div onClick={onClick ? () => onClick(item) : undefined} className={`bg-white px-16 py-14 relative rounded-5 ${onClick ? "cursor-pointer" : ""}`}>
+    <div className="flex items-center justify-between gap-8 mb-6">
+      <p className="mini-text text-gray font-600">{item.id || "ITEM"}</p>
+      <Badge size="sm" variant="status" text={isTrash ? "Deleted" : item.isActive !== false ? "Active" : "Inactive"} />
+    </div>
+    <h3 className="mid-text font-600 text-dark capitalize line-clamp1">{item.title || item.name || item.label || "Item"}</h3>
+    {(item.description || defaultDescription) && <p className="mini-text text-gray mt-2 line-clamp2">{item.description || defaultDescription}</p>}
+    {renderBody?.(item)}
+    <div className="flex items-center justify-between gap-8 bordh py-4 mt-12" onClick={(e) => e.stopPropagation()}>
+      <p className="mini-text font-400 text-gray">{item.createdAt ? formatDate(item.createdAt) : ""}</p>
+      <div className="flex items-center gap-4">
+        {!isTrash && onEdit && <Button version="none" bg="transparent" color="gray" icon="Edit" title="Edit item" className="w-max p-1" onClick={() => onEdit(item)} />}
+        {onDelete && <Button version="none" bg="transparent" color="gray" icon="Trash" title={isTrash ? "Delete permanently" : "Move to trash"} className="w-max p-1" onClick={() => onDelete(item)} />}
       </div>
-    );
-  },
-);
+    </div>
+  </div>
+));
 EntityCard.displayName = "EntityCard";
 
-/* ---------- sidebar ---------- */
-
-const CategoryItem = React.memo(({ cat, selectedItem, onClick, isCollapsed }) => {
-  const sel = lower(selectedItem);
-  const isActive = Boolean(sel) && [cat.key, cat.name, cat.label].some((v) => v && lower(v) === sel);
-
-  return (
-    <div
-      onClick={onClick}
-      className={`flex items-center rounded-5 cursor-pointer ${isCollapsed ? "justify-center py-5" : "justify-between px-10 py-8"} ${isActive ? "bg-forth text-dark font-600" : "text-gray font-500"}`}
-      title={isCollapsed ? cat.name : ""}
-    >
-      <div className="flex items-center gap-8">
-        <div className={`${isCollapsed ? "icon-lg" : "icon-md"} rounded-5`} style={{ backgroundColor: cat.color || "var(--primary)" }}>
-          {cat.icon ? (
-            <Icon name={cat.icon} width="14" height="14" stroke="#ffffff" strokeWidth="2.5" />
-          ) : (
-            <p className="small-text text-white font-400">{cat.name?.charAt(0)?.toUpperCase()}</p>
-          )}
+const MainLayoutSidebar = React.memo(({ sidebarTitle, sidebarSub, items, selectedItem, isCollapsed, onToggleCollapse, onItemClick }) => (
+  <aside
+    className={`${isCollapsed ? "w-5" : "w-20 px-10"} bg-white py-6 bordr h-full overflow-y-auto overflow-x-hidden`}
+    style={{ transition: WIDTH_TRANSITION, flexShrink: 0, minWidth: isCollapsed ? 60 : 240, boxSizing: "border-box" }}
+  >
+    <div className={`flex items-center mt-6 mb-12 ${isCollapsed ? "justify-center" : "justify-between"}`}>
+      {!isCollapsed && (
+        <div>
+          <h4 className="mid-text text-dark font-600 text-muted uppercase">{sidebarTitle}</h4>
+          {sidebarSub && <p className="mini-text text-gray font-400 capitalize">{sidebarSub}</p>}
         </div>
-        {!isCollapsed && <p className="small-text line-clamp1">{cat.name || cat.label}</p>}
-      </div>
-      {!isCollapsed && typeof cat.count === "number" && (
-        <p className={`mini-text ${isActive ? "text-secondary font-500" : "text-gray"}`}>{cat.count.toLocaleString()}</p>
       )}
+      <Button onClick={onToggleCollapse} bg="tertiary" color="gray" colorHover="dark" version="icon" icon={isCollapsed ? "ChevronRight" : "ChevronLeft"} title={`${isCollapsed ? "Expand" : "Collapse"} ${sidebarTitle}`} className="p-13" />
     </div>
-  );
-});
-CategoryItem.displayName = "CategoryItem";
-
-const MainLayoutSidebar = React.memo(
-  ({ sidebarTitle, sidebarSub, items, selectedItem, isCollapsed, onToggleCollapse, onItemClick }) => (
-    <aside
-      className={`${isCollapsed ? "w-5" : "w-20 px-10"} bg-white py-6 bordr h-full overflow-y-auto overflow-x-hidden`}
-      style={{ transition: WIDTH_TRANSITION, flexShrink: 0, minWidth: isCollapsed ? 60 : 240, boxSizing: "border-box" }}
-    >
-      <div className={`flex items-center mt-6 mb-12 ${isCollapsed ? "justify-center" : "justify-between"}`}>
-        {!isCollapsed && (
-          <div>
-            <h4 className="mid-text text-dark font-600 text-muted uppercase">{sidebarTitle}</h4>
-            {sidebarSub && <p className="mini-text text-gray font-400 capitalize">{sidebarSub}</p>}
+    <div className="grid-cols-1 gap-4">
+      {items.map((cat, idx) => {
+        const active = Boolean(selectedItem) && Boolean(findMatch([cat], selectedItem, ["key", "name", "label"]));
+        return (
+          <div
+            key={cat.key || cat.name || idx}
+            onClick={() => onItemClick(cat)}
+            className={`flex items-center rounded-5 cursor-pointer ${isCollapsed ? "justify-center py-5" : "justify-between px-10 py-8"} ${active ? "bg-forth text-dark font-600" : "text-gray font-500"}`}
+            title={isCollapsed ? cat.name : ""}
+          >
+            <div className="flex items-center gap-8">
+              <div className={`${isCollapsed ? "icon-lg" : "icon-md"} rounded-5`} style={{ backgroundColor: cat.color || "var(--primary)" }}>
+                {cat.icon ? <Icon name={cat.icon} width="14" height="14" stroke="#ffffff" strokeWidth="2.5" /> : <p className="small-text text-white font-400">{cat.name?.charAt(0)?.toUpperCase()}</p>}
+              </div>
+              {!isCollapsed && <p className="small-text line-clamp1">{cat.name || cat.label}</p>}
+            </div>
+            {!isCollapsed && typeof cat.count === "number" && <p className={`mini-text ${active ? "text-secondary font-500" : "text-gray"}`}>{cat.count.toLocaleString()}</p>}
           </div>
-        )}
-        <Button
-          onClick={onToggleCollapse}
-          bg="tertiary"
-          color="gray"
-          colorHover="dark"
-          version="icon"
-          icon={isCollapsed ? "ChevronRight" : "ChevronLeft"}
-          title={`${isCollapsed ? "Expand" : "Collapse"} ${sidebarTitle}`}
-          className="p-13"
-        />
-      </div>
-      <div className="grid-cols-1 gap-4">
-        {items.map((item, idx) => (
-          <CategoryItem
-            key={item.key || item.name || idx}
-            cat={item}
-            selectedItem={selectedItem}
-            onClick={() => onItemClick(item)}
-            isCollapsed={isCollapsed}
-          />
-        ))}
-      </div>
-    </aside>
-  ),
-);
+        );
+      })}
+    </div>
+  </aside>
+));
 MainLayoutSidebar.displayName = "MainLayoutSidebar";
 
-/* ---------- header ---------- */
+const MainLayout = React.memo(React.forwardRef((props, ref) => {
+  const {
+    pagePath, pageConfig: customPageConfig, sidebarTitle, sidebarSub = "Barasingha Developer", sidebarItems = [],
+    selectedSidebarItem, onSidebarItemClick, showSidebar, headerIcon, headerTitle, headerSub, quickAction,
+    showTabControls = true, tabs = [], activeTab: controlledActiveTab, onTabChange: controlledOnTabChange,
+    filterDescription = "", filterFields = [], filter: controlledFilterKeys, showFilterBar = true, showStatusFilter = true,
+    hasActiveFilters: controlledHasActiveFilters, onClearAllFilters: controlledOnClearAllFilters, entityName, itemName = "items",
+    data = [], columns = [], loading = false, tableTitle, tableSubtitle, searchPlaceholder, maxVisibleColumns = 5,
+    minWidth = "1050px", collapsible = true, showTable = true, showCards = false, defaultDescription = "", renderCardBody,
+    onCardClick, showModal = true, showAddButton = true, addBtnText, formFields = [], onFormChange, onSubmitForm,
+    onDelete, onBulkDelete, customModal, children, modalsize = "sm",
+  } = props;
 
-const FilterActionButton = ({ icon, label, ...props }) => (
-  <Button version="v2" className="flex items-center gap-4" {...props}>
-    <Icon name={icon} width="12" height="12" strokeWidth="2.5" className="mr-4" />
-    {label}
-  </Button>
-);
+  const { role } = useCurrentUser();
+  const pageConfig = React.useMemo(() => customPageConfig || getPageConfigByPath(pagePath, role) || {}, [customPageConfig, pagePath, role]);
+  const sections = React.useMemo(() => (Array.isArray(pageConfig.layout) ? pageConfig.layout : []), [pageConfig]);
+  const hasLayoutSidebar = React.useMemo(() => sections.some((s) => Boolean(s?.layoutSidebar)), [sections]);
 
-const MainLayoutHeader = React.memo(
-  ({
-    headerIcon,
-    headerTitle,
-    headerSub,
-    quickAction,
-    showTabControls,
-    tabs,
-    activeTab,
-    onTabChange,
-    filterDescription,
-    filterInputs,
-    hasActiveFilters,
-    onClearAllFilters,
-    showFilters,
-    showFilterBar = true,
-    onToggleFilters,
-  }) => {
-    const showFilterControls = showFilterBar && showTabControls && (filterDescription || filterInputs || hasActiveFilters);
+  const derivedSidebar = React.useMemo(
+    () => (sidebarItems.length ? sidebarItems : hasLayoutSidebar ? sections.map((s) => ({ key: s.name || s.layoutSidebar, name: s.layoutSidebar || s.title || s.name, icon: s.icon || "Box" })) : []),
+    [sidebarItems, hasLayoutSidebar, sections],
+  );
 
-    return (
-      <div className="sticky top-0 left-0 w-full z-99">
-        <div className="flex items-center justify-between bg-white px-14 py-9 bordb">
-          <div className="flex items-center gap-12">
-            {headerIcon && (
-              <div className="bg-light-primary text-primary rounded-5 icon-lg">
-                {typeof headerIcon === "string" ? <Icon name={headerIcon} width="18" height="18" /> : headerIcon}
-              </div>
-            )}
-            <div>
-              <h2 className="headmini-text text-dark font-500">{headerTitle}</h2>
-              {headerSub && <p className="mini-text text-gray">{headerSub}</p>}
-            </div>
-          </div>
-          {quickAction && <div className="text-right">{quickAction}</div>}
-        </div>
+  const [activeSidebar, setSidebar] = useControllable(selectedSidebarItem, derivedSidebar[0]?.key || derivedSidebar[0]?.name || "");
+  const activeSidebarItem = React.useMemo(() => findMatch(derivedSidebar, activeSidebar, ["key", "name", "label"]) || derivedSidebar[0] || {}, [derivedSidebar, activeSidebar]);
+  const activeSection = React.useMemo(() => (hasLayoutSidebar && findMatch(sections, activeSidebar, ["name", "layoutSidebar", "title"])) || sections[0] || {}, [sections, hasLayoutSidebar, activeSidebar]);
 
-        {showTabControls && (
-          <div className="bg-white bordb">
-            {tabs?.length > 0 && <Tab tabs={tabs} activeTab={activeTab} onChange={onTabChange} />}
-            {showFilterControls && (
-              <div>
-                <div className="flex items-center justify-between py-12 px-12 bg-white">
-                  <p className="small-text text-gray">{filterDescription}</p>
-                  <div className="flex items-center gap-8">
-                    {filterInputs && (
-                      <FilterActionButton
-                        icon="Filter"
-                        label={showFilters ? "Hide Filters" : "Filters"}
-                        bg={showFilters ? "secondary" : "white"}
-                        color={showFilters ? "white" : "secondary"}
-                        border="secondary"
-                        onClick={onToggleFilters}
-                      />
-                    )}
-                    {hasActiveFilters && (
-                      <FilterActionButton icon="Close" label="Clear Filters" bg="forth" color="gray" onClick={onClearAllFilters} />
-                    )}
-                  </div>
-                </div>
-                {showFilters && filterInputs && <div className="p-12 bordh bg-forth">{filterInputs}</div>}
-              </div>
-            )}
-          </div>
+  const resolvedTabs = React.useMemo(() => (tabs.length ? tabs : mapTabs(activeSection.layoutTabs || activeSection.tabs || [])), [tabs, activeSection]);
+  const [activeTab, setTab] = useControllable(controlledActiveTab, () => resolvedTabs[0]?.value || resolvedTabs[0]?.name || "all");
+  const activeTabConfig = React.useMemo(() => findMatch(resolvedTabs, activeTab, ["value", "name"]) || resolvedTabs[0] || {}, [resolvedTabs, activeTab]);
+
+  const [isCollapsed, setIsCollapsed] = React.useState(true);
+  const [searchQuery, setSearchQuery] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState("all");
+  const [filterValues, setFilterValues] = React.useState({});
+  const [currentPage, setCurrentPage] = React.useState(1);
+  const [selectedIds, setSelectedIds] = React.useState([]);
+  const [modal, setModal] = React.useState({ open: false, item: null });
+
+  const hasSidebar = showSidebar ?? derivedSidebar.length > 0;
+  const resolvedEntity = entityName || activeSection.layoutSidebar || activeSection.title || pageConfig.title || "Item";
+  const resolvedColumns = columns.length ? columns : activeTabConfig.columns || [];
+  const hasModalFields = Array.isArray(formFields) ? formFields.length > 0 : typeof formFields === "function";
+  const isTrashTab = lower(activeTab) === "trash";
+  const hasTrashTab = resolvedTabs.some((t) => lower(t.value || t.name) === "trash");
+
+  React.useEffect(() => {
+    const onSync = (e) => e.detail?.opened === "app" && setIsCollapsed(true);
+    window.addEventListener(SYNC_EVENT, onSync);
+    return () => window.removeEventListener(SYNC_EVENT, onSync);
+  }, []);
+
+  const toggleSidebar = React.useCallback(() => {
+    setIsCollapsed((prev) => {
+      if (prev) window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { opened: "mainlayout" } }));
+      return !prev;
+    });
+  }, []);
+
+  const handleSidebarClick = React.useCallback((item) => {
+    setCurrentPage(1);
+    setSelectedIds([]);
+    if (onSidebarItemClick) return onSidebarItemClick(item);
+    const nextKey = item?.key || item?.name || "";
+    const nextSec = findMatch(sections, nextKey, ["name", "layoutSidebar"]);
+    setSidebar(nextKey);
+    setTab(mapTabs(nextSec?.layoutTabs || nextSec?.tabs || [])[0]?.value || "all");
+  }, [onSidebarItemClick, sections, setSidebar, setTab]);
+
+  const handleTabChange = React.useCallback((tab) => {
+    const next = readValue(tab, "all");
+    if (controlledOnTabChange) return controlledOnTabChange(next);
+    setTab(next);
+    setCurrentPage(1);
+    setSelectedIds([]);
+  }, [controlledOnTabChange, setTab]);
+
+  const openModal = React.useCallback((open, item = null) => {
+    onFormChange?.("__reset__", null);
+    setModal({ open, item });
+  }, [onFormChange]);
+
+  const handleOpenAdd = React.useCallback((p = null) => openModal(true, p && typeof p === "object" && !p.nativeEvent ? p : null), [openModal]);
+  const handleOpenEdit = React.useCallback((row) => openModal(true, row), [openModal]);
+  const handleCloseModal = React.useCallback(() => openModal(false, null), [openModal]);
+  const canAddHere = showAddButton && hasModalFields && !isTrashTab;
+  const editHandler = hasModalFields && !isTrashTab ? handleOpenEdit : undefined;
+
+  React.useImperativeHandle(ref, () => ({ openAdd: handleOpenAdd, openEdit: handleOpenEdit }), [handleOpenAdd, handleOpenEdit]);
+
+  const filteredData = React.useMemo(
+    () => (Array.isArray(data) ? data : []).filter((it) => (hasTrashTab ? Boolean(it?.isDeleted) === isTrashTab : it?.isDeleted !== true) && matchesFilters(it, { statusFilter, filterValues, searchQuery })),
+    [data, hasTrashTab, isTrashTab, statusFilter, filterValues, searchQuery],
+  );
+  const paginatedData = React.useMemo(
+    () => (filteredData.length > ITEMS_PER_PAGE ? filteredData.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE) : filteredData),
+    [filteredData, currentPage],
+  );
+  const hasActiveFilters = controlledHasActiveFilters ?? (statusFilter !== "all" || Boolean(searchQuery) || Object.values(filterValues).some((v) => Boolean(String(v || "").trim())));
+
+  const clearFilters = React.useCallback(() => {
+    if (controlledOnClearAllFilters) return controlledOnClearAllFilters();
+    setStatusFilter("all");
+    setFilterValues({});
+    setSearchQuery("");
+    setCurrentPage(1);
+  }, [controlledOnClearAllFilters]);
+
+  const resolvedHeaderIcon = headerIcon || activeSidebarItem.icon || activeSection.icon || pageConfig.icon || "Grid";
+  const resolvedHeaderTitle = headerTitle || activeSidebarItem.title || activeSection.title || activeSidebarItem.name || pageConfig.title || "Dashboard Section";
+  const resolvedHeaderSub = headerSub ?? (activeSidebarItem.description || activeSection.description || pageConfig.description);
+
+  const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canAddHere ? (
+    <div className="flex items-center gap-8">
+      {selectedIds.length > 0 && onBulkDelete && (
+        <Button text={`Delete (${selectedIds.length})`} version="v2" bg="danger" variant="outline" border="danger" color="white" icon="Trash" onClick={async () => { await onBulkDelete(selectedIds, isTrashTab); setSelectedIds([]); }} />
+      )}
+      {canAddHere && (
+        <Button text={addBtnText || `Add ${resolvedEntity}`} version="v2" bg="primary" variant="outline" border="primary" color="white" icon="Plus" onClick={() => handleOpenAdd(null)} />
+      )}
+    </div>
+  ) : null);
+
+  return (
+    <Container version="v0" style={{ height: "100%" }}>
+      <div className="flex w-full h-full overflow-hidden bg-forth">
+        {hasSidebar && (
+          <MainLayoutSidebar
+            sidebarTitle={sidebarTitle || pageConfig.title || "Categories"}
+            sidebarSub={sidebarSub}
+            items={derivedSidebar}
+            selectedItem={activeSidebar}
+            isCollapsed={isCollapsed}
+            onToggleCollapse={toggleSidebar}
+            onItemClick={handleSidebarClick}
+          />
         )}
-      </div>
-    );
-  },
-);
-MainLayoutHeader.displayName = "MainLayoutHeader";
 
-/* ---------- main layout ---------- */
+        <div className={`${!hasSidebar ? "w-full" : isCollapsed ? "w-95" : "w-80"} h-full overflow-y-auto`} style={{ transition: WIDTH_TRANSITION, minWidth: 0, flex: 1 }}>
+          <div className="sticky top-0 left-0 w-full z-99">
+            <div className="flex items-center justify-between bg-white px-14 py-9 bordb">
+              <div className="flex items-center gap-12">
+                {resolvedHeaderIcon && <div className="bg-light-primary text-primary rounded-5 icon-lg">{typeof resolvedHeaderIcon === "string" ? <Icon name={resolvedHeaderIcon} width="18" height="18" /> : resolvedHeaderIcon}</div>}
+                <div>
+                  <h2 className="headmini-text text-dark font-500">{resolvedHeaderTitle}</h2>
+                  {resolvedHeaderSub && <p className="mini-text text-gray">{resolvedHeaderSub}</p>}
+                </div>
+              </div>
+              {resolvedQuickAction && <div className="text-right">{resolvedQuickAction}</div>}
+            </div>
 
-const MainLayout = React.memo(
-  React.forwardRef(
-    (
-      {
-        sidebarTitle = "Categories",
-        sidebarSub = "Barasingha Developer",
-        sidebarItems = [],
-        selectedSidebarItem,
-        onSidebarItemClick,
-        showSidebar,
-        headerIcon = "Grid",
-        headerTitle = "Dashboard Section",
-        headerSub = "",
-        quickAction,
-        showTabControls = true,
-        tabs = [],
-        activeTab: controlledActiveTab,
-        onTabChange: controlledOnTabChange,
-        filterDescription = "",
-        filterFields = [],
-        showFilterBar = true,
-        showStatusFilter = true,
-        hasActiveFilters: controlledHasActiveFilters,
-        onClearAllFilters: controlledOnClearAllFilters,
-        entityName = "Item",
-        itemName = "items",
-        data = [],
-        columns = [],
-        tableTitle,
-        tableSubtitle,
-        searchPlaceholder,
-        maxVisibleColumns = 5,
-        minWidth = "1050px",
-        collapsible = true,
-        showTable = true,
-        showCards = false,
-        defaultDescription = "",
-        renderCardBody,
-        onCardClick,
-        showModal = true,
-        showAddButton = true,
-        addBtnText,
-        formFields = [],
-        onFormChange,
-        onSubmitForm,
-        customModal,
-        children,
-      },
-      ref,
-    ) => {
-      const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(true);
-      const [showFilters, setShowFilters] = React.useState(false);
-      const [searchQuery, setSearchQuery] = React.useState("");
-      const [statusFilter, setStatusFilter] = React.useState("all");
-      const [currentPage, setCurrentPage] = React.useState(1);
-      const [selectedIds, setSelectedIds] = React.useState([]);
-      const [modal, setModal] = React.useState({ open: false, item: null });
+            {showTabControls && (
+              <div className="bg-white bordb">
+                {resolvedTabs.length > 0 && <Tab tabs={resolvedTabs} activeTab={activeTab} onChange={handleTabChange} />}
+                <FilterBar
+                  entityName={resolvedEntity}
+                  filterDescription={filterDescription}
+                  filterFields={filterFields}
+                  filterKeys={controlledFilterKeys !== undefined ? controlledFilterKeys : activeTabConfig.filter}
+                  showFilterBar={showFilterBar}
+                  showStatusFilter={showStatusFilter}
+                  statusFilter={statusFilter}
+                  onStatusChange={(v) => { setStatusFilter(v); setCurrentPage(1); }}
+                  filterValues={filterValues}
+                  onFilterValueChange={(k, v) => { setFilterValues((p) => ({ ...p, [k]: v })); setCurrentPage(1); }}
+                  hasActiveFilters={hasActiveFilters}
+                  onClearAllFilters={clearFilters}
+                />
+              </div>
+            )}
+          </div>
 
-      const [activeTab, setInternalTab] = useControllable(controlledActiveTab, () => tabs[0]?.value || tabs[0]?.name || "all");
-      const [activeSidebar, setInternalSidebarItem] = useControllable(selectedSidebarItem, sidebarItems[0]?.name || "");
+          <div className="p-12 bg-forth">
+            {children}
 
-      const { open: isModalOpen, item: editingItem } = modal;
-      const hasSidebar = showSidebar ?? sidebarItems.length > 0;
-      const entityLower = entityName.toLowerCase();
-      const hasModalFields = Array.isArray(formFields) ? formFields.length > 0 : typeof formFields === "function";
+            {showCards && (
+              <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
+                {filteredData.map((item, idx) => (
+                  <EntityCard key={getId(item) || idx} item={item} isTrash={isTrashTab} defaultDescription={defaultDescription} renderBody={renderCardBody} onClick={onCardClick} onEdit={editHandler} onDelete={onDelete} />
+                ))}
+              </div>
+            )}
 
-      /* sidebar sync with the app sidebar */
-      React.useEffect(() => {
-        const onSync = (e) => e.detail?.opened === "app" && setIsSidebarCollapsed(true);
-        window.addEventListener(SYNC_EVENT, onSync);
-        return () => window.removeEventListener(SYNC_EVENT, onSync);
-      }, []);
+            {showTable && activeTabConfig.table !== false && resolvedColumns.length > 0 && (
+              <div className="bg-white p-14 rounded-10">
+                <Table
+                  title={tableTitle || `${resolvedEntity} List`}
+                  subtitle={tableSubtitle || `Manage ${resolvedEntity.toLowerCase()} records and status updates`}
+                  data={paginatedData}
+                  columns={resolvedColumns}
+                  totalItems={filteredData.length}
+                  itemsPerPage={ITEMS_PER_PAGE}
+                  page={currentPage}
+                  onPageChange={setCurrentPage}
+                  searchQuery={searchQuery}
+                  onSearchChange={(v) => { setSearchQuery(readValue(v)); setCurrentPage(1); }}
+                  searchPlaceholder={searchPlaceholder || `Search ${itemName}...`}
+                  itemName={itemName}
+                  entity={resolvedEntity}
+                  loading={loading}
+                  collapsible={collapsible}
+                  maxVisibleColumns={maxVisibleColumns}
+                  minWidth={minWidth}
+                  selectedRows={selectedIds}
+                  onSelectRow={(r) => { const id = typeof r === "object" ? getId(r) : r; if (id) setSelectedIds((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id])); }}
+                  onSelectAll={(checked) => setSelectedIds(checked ? filteredData.map(getId).filter(Boolean) : [])}
+                  onEdit={editHandler}
+                  onDelete={onDelete}
+                />
+              </div>
+            )}
 
-      const handleToggleSidebar = React.useCallback(() => {
-        const next = !isSidebarCollapsed;
-        setIsSidebarCollapsed(next);
-        if (!next) window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail: { opened: "mainlayout" } }));
-      }, [isSidebarCollapsed]);
-
-      const handleSidebarClick = React.useCallback(
-        (item) => {
-          if (onSidebarItemClick) return onSidebarItemClick(item);
-          setInternalSidebarItem(item?.key || item?.name || "");
-          setCurrentPage(1);
-        },
-        [onSidebarItemClick, setInternalSidebarItem],
-      );
-
-      const handleTabChange = React.useCallback(
-        (tab) => {
-          const next = readValue(tab, "all");
-          if (controlledOnTabChange) return controlledOnTabChange(next);
-          setInternalTab(next);
-          setCurrentPage(1);
-          setSelectedIds([]);
-        },
-        [controlledOnTabChange, setInternalTab],
-      );
-
-      /* modal */
-      const handleOpenAdd = React.useCallback((prefill = null) => {
-        const isItem = prefill && typeof prefill === "object" && !prefill.nativeEvent;
-        setModal({ open: true, item: isItem ? prefill : null });
-      }, []);
-      const handleOpenEdit = React.useCallback((row) => setModal({ open: true, item: row }), []);
-      const handleCloseModal = React.useCallback(() => setModal({ open: false, item: null }), []);
-      const editHandler = hasModalFields ? handleOpenEdit : undefined;
-
-      React.useImperativeHandle(ref, () => ({ openAdd: handleOpenAdd, openEdit: handleOpenEdit }), [handleOpenAdd, handleOpenEdit]);
-
-      /* data */
-      const filteredData = React.useMemo(() => {
-        const q = searchQuery.trim().toLowerCase();
-        const matchStatus = STATUS_MATCHERS[statusFilter];
-        return (Array.isArray(data) ? data : []).filter(
-          (it) => (!matchStatus || matchStatus(it)) && (!q || matchesSearch(it, q)),
-        );
-      }, [data, statusFilter, searchQuery]);
-
-      const paginatedData = React.useMemo(() => {
-        if (filteredData.length <= ITEMS_PER_PAGE) return filteredData;
-        const start = (currentPage - 1) * ITEMS_PER_PAGE;
-        return filteredData.slice(start, start + ITEMS_PER_PAGE);
-      }, [filteredData, currentPage]);
-
-      const resolvedFormFields = React.useMemo(() => {
-        if (!isModalOpen) return [];
-        return typeof formFields === "function" ? formFields({ editingItem, activeTab, entityName }) : formFields;
-      }, [isModalOpen, formFields, editingItem, activeTab, entityName]);
-
-      /* filters */
-      const filterInputs = React.useMemo(() => {
-        if (filterFields.length > 0) return <FilterForm fields={filterFields} className="sm-grid-cols-1" />;
-        if (!showStatusFilter) return null;
-        return (
-          <FilterForm
-            className="sm-grid-cols-1"
-            fields={[
-              {
-                type: "select",
-                label: `${entityName} Status`,
-                options: STATUS_OPTIONS,
-                value: statusFilter,
-                onChange: (v) => {
-                  setStatusFilter(readValue(v, "all"));
-                  setCurrentPage(1);
-                },
-              },
-            ]}
-          />
-        );
-      }, [filterFields, showStatusFilter, entityName, statusFilter]);
-
-      const hasActiveFilters = controlledHasActiveFilters ?? (statusFilter !== "all" || Boolean(searchQuery));
-
-      const handleClearAllFilters = React.useCallback(() => {
-        if (controlledOnClearAllFilters) return controlledOnClearAllFilters();
-        setStatusFilter("all");
-        setSearchQuery("");
-        setCurrentPage(1);
-      }, [controlledOnClearAllFilters]);
-
-      /* table handlers */
-      const handleSearchChange = React.useCallback((v) => {
-        setSearchQuery(readValue(v));
-        setCurrentPage(1);
-      }, []);
-
-      const handleSelectRow = React.useCallback((rowOrId) => {
-        const id = typeof rowOrId === "object" ? getId(rowOrId) : rowOrId;
-        if (id) setSelectedIds((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id]));
-      }, []);
-
-      const handleSelectAll = React.useCallback(
-        (checked) => setSelectedIds(checked ? filteredData.map(getId).filter(Boolean) : []),
-        [filteredData],
-      );
-
-      const handleSubmit = React.useCallback(
-        (formData) => {
-          onSubmitForm?.(formData, editingItem);
-          handleCloseModal();
-        },
-        [onSubmitForm, editingItem, handleCloseModal],
-      );
-
-      const defaultQuickAction =
-        showAddButton && hasModalFields ? (
-          <Button
-            text={addBtnText || `Add ${entityName}`}
-            version="v2"
-            bg="primary"
-            variant="outline"
-            border="primary"
-            color="white"
-            icon="Plus"
-            onClick={() => handleOpenAdd(null)}
-          />
-        ) : null;
-
-      return (
-        <Container version="v0" style={{ height: "100%" }}>
-          <div className="flex w-full h-full overflow-hidden bg-forth">
-            {hasSidebar && (
-              <MainLayoutSidebar
-                sidebarTitle={sidebarTitle}
-                sidebarSub={sidebarSub}
-                items={sidebarItems}
-                selectedItem={activeSidebar}
-                isCollapsed={isSidebarCollapsed}
-                onToggleCollapse={handleToggleSidebar}
-                onItemClick={handleSidebarClick}
+            {showModal && hasModalFields && (
+              <CrudModal
+                isOpen={modal.open}
+                onClose={handleCloseModal}
+                entityName={resolvedEntity}
+                editingItem={modal.item}
+                activeTab={activeTab}
+                formFields={formFields}
+                onFormChange={onFormChange}
+                onSubmit={onSubmitForm}
+                size={modalsize}
               />
             )}
 
-            <div
-              className={`${!hasSidebar ? "w-full" : isSidebarCollapsed ? "w-95" : "w-80"} h-full overflow-y-auto`}
-              style={{ transition: WIDTH_TRANSITION, minWidth: 0, flex: 1 }}
-            >
-              <MainLayoutHeader
-                headerIcon={headerIcon}
-                headerTitle={headerTitle}
-                headerSub={headerSub}
-                quickAction={quickAction || defaultQuickAction}
-                showTabControls={showTabControls}
-                tabs={tabs}
-                activeTab={activeTab}
-                onTabChange={handleTabChange}
-                filterDescription={filterDescription || `Filter ${entityLower}s by status or search keywords`}
-                filterInputs={filterInputs}
-                hasActiveFilters={hasActiveFilters}
-                onClearAllFilters={handleClearAllFilters}
-                showFilters={showFilters}
-                showFilterBar={showFilterBar}
-                onToggleFilters={() => setShowFilters((p) => !p)}
-              />
-
-              <div className="p-12 bg-forth">
-                {children}
-
-                {showCards && (
-                  <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
-                    {filteredData.map((item, idx) => (
-                      <EntityCard
-                        key={item._id || item.id || idx}
-                        item={item}
-                        isTrash={activeTab === "trash"}
-                        defaultDescription={defaultDescription}
-                        renderBody={renderCardBody}
-                        onClick={onCardClick}
-                        onEdit={editHandler}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {showTable && columns.length > 0 && (
-                  <div className="bg-white p-14 rounded-10">
-                    <Table
-                      title={tableTitle || `${entityName} List`}
-                      subtitle={tableSubtitle || `Manage ${entityLower} records and status updates`}
-                      data={paginatedData}
-                      columns={columns}
-                      totalItems={filteredData.length}
-                      itemsPerPage={ITEMS_PER_PAGE}
-                      page={currentPage}
-                      onPageChange={setCurrentPage}
-                      searchQuery={searchQuery}
-                      onSearchChange={handleSearchChange}
-                      searchPlaceholder={searchPlaceholder || `Search ${itemName}...`}
-                      itemName={itemName}
-                      entity={entityName}
-                      collapsible={collapsible}
-                      maxVisibleColumns={maxVisibleColumns}
-                      minWidth={minWidth}
-                      selectedRows={selectedIds}
-                      onSelectRow={handleSelectRow}
-                      onSelectAll={handleSelectAll}
-                      onEdit={editHandler}
-                    />
-                  </div>
-                )}
-
-                {showModal && hasModalFields && (
-                  <Modal
-                    isOpen={isModalOpen}
-                    onClose={handleCloseModal}
-                    title={editingItem ? `Edit ${entityName}` : `Add New ${entityName}`}
-                    size="md"
-                    type="sidebar"
-                    placement="right"
-                    footer={null}
-                  >
-                    <FormBuilder
-                      key={editingItem ? `${getId(editingItem)}` : "new-static-item"}
-                      fields={resolvedFormFields}
-                      submitType="json"
-                      onChange={onFormChange}
-                      onSubmit={handleSubmit}
-                      submitText={editingItem ? `Update ${entityName}` : `Save ${entityName}`}
-                      col="1"
-                    />
-                  </Modal>
-                )}
-
-                {customModal}
-              </div>
-            </div>
+            {customModal}
           </div>
-        </Container>
-      );
-    },
-  ),
-);
+        </div>
+      </div>
+    </Container>
+  );
+}));
 
 MainLayout.displayName = "MainLayout";
 export default MainLayout;

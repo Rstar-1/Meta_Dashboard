@@ -6,6 +6,13 @@ import Container from "../../components/common/Container";
 import Skeleton from "../../components/common/Skeleton";
 import FormBuilder from "../../components/forms/FormBuilder";
 import {
+    getUserProfileApi,
+    updateProfileApi,
+    getUserByIdApi,
+    updateUserApi,
+} from "../../api";
+import { resetPasswordApi } from "../../api/endpoints/userApi";
+import {
     getCurrentUser,
     setCurrentUser,
     resolveImagePath,
@@ -15,6 +22,9 @@ import {
     SOCIAL_HANDLES_CONFIG,
     showToast,
 } from "../../utils";
+import { useRoles } from "../../feature/roleSlice";
+import { useUsers, setUsersDirectly, userApi } from "../../feature/userSlice";
+import { useAuth, setAuthUser } from "../../feature/authSlice";
 
 const extractImageValue = (u) => {
     const raw = u?.image || u?.avatar || u?.profileImage || u?.profilePicture || u?.photo || "";
@@ -22,6 +32,13 @@ const extractImageValue = (u) => {
     if (typeof item === "string") return item.trim();
     if (item && typeof item === "object") return (item.url || item.src || item.path || item.secure_url || item.preview || "").trim();
     return "";
+};
+
+const unwrapUserPayload = (res) => {
+    let data = res?.data !== undefined ? res.data : res;
+    if (data?.data && typeof data.data === "object" && !Array.isArray(data.data)) data = data.data;
+    if (data?.user && typeof data.user === "object") return data.user;
+    return Array.isArray(data) ? data[0] : data;
 };
 
 // Navigation tabs array requested for mapping
@@ -859,82 +876,200 @@ CompleteProfileCard.displayName = "CompleteProfileCard";
 /**
  * Main Profile Component
  */
-const DEFAULT_PROFILE = {
-    _id: "",
-    id: "USR-001",
-    fullname: "Admin User",
-    email: "admin@example.com",
-    mobile: "9876543210",
-    image: "",
-    address: ["", ""],
-    social: [],
-    roleId: "",
-    roleName: "Admin",
-    isOtpVerified: false,
-    isActive: true,
-};
-
-const normalizeUserData = (u) => {
-    if (!u || typeof u !== "object") return null;
-
-    const rawId = u.id || u._id?.$oid || u._id || "USR-001";
-    const rName = u.roleId?.rolename || u.roleId?.name || u.rolename || u.role || "Admin";
-
-    let addrList = [];
-    if (Array.isArray(u.address)) {
-        addrList = u.address
-            .map((a) => (typeof a === "string" ? a : String(a || "")).trim())
-            .filter(Boolean);
-    } else if (typeof u.address === "string" && u.address.trim()) {
-        try {
-            const parsed = JSON.parse(u.address);
-            addrList = Array.isArray(parsed) ? parsed.map(String).map((s) => s.trim()).filter(Boolean) : [u.address.trim()];
-        } catch {
-            addrList = [u.address.trim()];
-        }
-    }
-    if (addrList.length === 0) addrList = [""];
-
-    let socialList = [];
-    if (Array.isArray(u.social)) {
-        socialList = u.social;
-    } else if (typeof u.social === "string" && u.social.trim()) {
-        try {
-            const parsed = JSON.parse(u.social);
-            if (Array.isArray(parsed)) socialList = parsed;
-        } catch {
-            // ignore invalid social JSON
-        }
-    } else if (u.social && typeof u.social === "object") {
-        socialList = Object.entries(u.social).map(([k, v]) => ({ [k]: v }));
-    }
-
-    return {
-        _id: u._id || rawId,
-        id: String(rawId),
-        fullname: u.fullname || u.name || "",
-        email: (u.email || "").toLowerCase().trim(),
-        mobile: u.mobile || "",
-        image: extractImageValue(u),
-        address: addrList,
-        social: socialList,
-        roleId: u.roleId?._id || u.roleId || "",
-        roleName: rName,
-        isOtpVerified: Boolean(u.isOtpVerified),
-        isActive: u.isActive !== undefined ? Boolean(u.isActive) : true,
-    };
-};
-
 const Profile = () => {
-    const loading = false;
+    const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
+    const { users, resetPassword: resetPasswordUser, dispatch } = useUsers();
+    const { user: authUser } = useAuth();
+
+    const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
     const [activeTab, setActiveTab] = useState("account"); // 'account' | 'password' | 'address'
-    const [profile, setProfile] = useState(() => normalizeUserData(getCurrentUser()) || DEFAULT_PROFILE);
-    const [previewImage, setPreviewImage] = useState(() => profile.image || "");
+    const [previewImage, setPreviewImage] = useState("");
 
     const fileInputRef = useRef(null);
+    const rolesRef = useRef(roles);
+    const authUserRef = useRef(authUser);
+    useEffect(() => {
+        rolesRef.current = roles;
+    }, [roles]);
+    useEffect(() => {
+        authUserRef.current = authUser;
+    }, [authUser]);
 
-    const resolvedRoleName = profile.roleName || "Admin";
+    // User schema state matching mongoose userSchema
+    const [profile, setProfile] = useState({
+        _id: "",
+        id: "",
+        fullname: "",
+        email: "",
+        mobile: "",
+        image: "",
+        address: ["", ""],
+        social: [],
+        roleId: "",
+        roleName: "Admin",
+        isOtpVerified: false,
+        isActive: true,
+    });
+
+    // Load roles on mount
+    useEffect(() => {
+        const loader = fetchRolesList || getRoles;
+        loader?.({ isDeleted: false, limit: 100 });
+    }, [fetchRolesList, getRoles]);
+
+    // Normalize user payload from API/storage according to userSchema
+    const normalizeUserData = useCallback(
+        (u) => {
+            if (!u || typeof u !== "object") return null;
+
+            const rawId = u.id || u._id?.$oid || u._id || "USR-001";
+            const rawRoleObj = typeof u.roleId === "object" ? u.roleId : null;
+            const currentRoles = rolesRef.current || [];
+            const matchedRole = currentRoles.find(
+                (r) =>
+                    String(r._id || r.id).toLowerCase() ===
+                    String(u.roleId?._id || u.roleId || "").toLowerCase()
+            );
+
+            const rName =
+                rawRoleObj?.rolename ||
+                matchedRole?.rolename ||
+                matchedRole?.name ||
+                u.rolename ||
+                u.role ||
+                "Admin";
+
+            let addrList = [];
+            if (Array.isArray(u.address)) {
+                addrList = u.address
+                    .map((a) => (typeof a === "string" ? a : String(a || "")).trim())
+                    .filter(Boolean);
+            } else if (typeof u.address === "string" && u.address.trim()) {
+                try {
+                    const parsed = JSON.parse(u.address);
+                    if (Array.isArray(parsed)) {
+                        addrList = parsed.map(String).map((s) => s.trim()).filter(Boolean);
+                    } else {
+                        addrList = [u.address.trim()];
+                    }
+                } catch {
+                    addrList = [u.address.trim()];
+                }
+            }
+            if (addrList.length === 0) {
+                addrList = [""];
+            }
+
+            let socialList = [];
+            if (Array.isArray(u.social)) {
+                socialList = u.social;
+            } else if (typeof u.social === "string" && u.social.trim()) {
+                try {
+                    const parsed = JSON.parse(u.social);
+                    if (Array.isArray(parsed)) socialList = parsed;
+                } catch {
+                    // ignore invalid social JSON
+                }
+            } else if (u.social && typeof u.social === "object") {
+                socialList = Object.entries(u.social).map(([k, v]) => ({ [k]: v }));
+            }
+
+            return {
+                _id: u._id || rawId,
+                id: String(rawId),
+                fullname: u.fullname || u.name || "",
+                email: (u.email || "").toLowerCase().trim(),
+                mobile: u.mobile || "",
+                image: extractImageValue(u),
+                address: addrList,
+                social: socialList,
+                roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
+                roleName: rName,
+                isOtpVerified: Boolean(u.isOtpVerified),
+                isActive: u.isActive !== undefined ? Boolean(u.isActive) : true,
+            };
+        },
+        []
+    );
+
+    useEffect(() => {
+        let active = true;
+
+        (async () => {
+            try {
+                const cached = getCurrentUser();
+                const reduxUser = authUserRef.current;
+                let remoteUser = null;
+                try {
+                    const res = await getUserProfileApi();
+                    remoteUser = unwrapUserPayload(res);
+                } catch {
+                    // fallback to getUserByIdApi below
+                }
+
+                const validRemote =
+                    remoteUser && typeof remoteUser === "object" && (remoteUser._id || remoteUser.id || remoteUser.email || remoteUser.fullname)
+                        ? remoteUser
+                        : null;
+
+                let byIdUser = null;
+                const lookupId = validRemote?._id || validRemote?.id || cached?._id || cached?.id || reduxUser?._id || reduxUser?.id;
+                if (lookupId && (!validRemote || !extractImageValue(validRemote))) {
+                    try {
+                        const byIdRes = await getUserByIdApi(lookupId);
+                        const parsed = unwrapUserPayload(byIdRes);
+                        if (parsed && typeof parsed === "object" && (parsed._id || parsed.id || parsed.email || parsed.fullname)) {
+                            byIdUser = parsed;
+                        }
+                    } catch {
+                        // keep remote/cached fallback
+                    }
+                }
+
+                const avatarCleared = Boolean(cached?._avatarCleared && !extractImageValue(validRemote) && !extractImageValue(byIdUser));
+                const resolvedImage = avatarCleared
+                    ? ""
+                    : extractImageValue(validRemote) ||
+                    extractImageValue(byIdUser) ||
+                    extractImageValue(cached) ||
+                    extractImageValue(reduxUser) ||
+                    "";
+
+                const mergedSource = {
+                    ...(cached || {}),
+                    ...(reduxUser || {}),
+                    ...(byIdUser || {}),
+                    ...(validRemote || {}),
+                    image: resolvedImage,
+                };
+                const normalized = normalizeUserData(mergedSource);
+                if (active && normalized) {
+                    setProfile(normalized);
+                    setPreviewImage(normalized.image || "");
+                    setCurrentUser({ ...normalized, avatar: normalized.image || "" });
+                }
+            } catch {
+                if (active) showToast("Unable to load latest profile from server", "warning");
+            } finally {
+                if (active) setLoading(false);
+            }
+        })();
+
+        return () => {
+            active = false;
+        };
+    }, [normalizeUserData]);
+
+    const resolvedRoleName = useMemo(() => {
+        if (roles?.length && profile.roleId) {
+            const matched = roles.find(
+                (r) => String(r._id || r.id).toLowerCase() === String(profile.roleId).toLowerCase()
+            );
+            if (matched?.rolename || matched?.name) return matched.rolename || matched.name;
+        }
+        return profile.roleName || "Admin";
+    }, [roles, profile.roleId, profile.roleName]);
 
     const parsedSocial = useMemo(() => parseSocialArray(profile.social), [profile.social]);
     const hasGstNumber = Boolean(String(parsedSocial.gst || "").trim());
@@ -963,30 +1098,116 @@ const Profile = () => {
     }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage, parsedSocial]);
 
     const saveProfilePatch = useCallback(
-        (patch, successMessage) => {
+        async (patch, successMessage, failMessage, rawFile = null) => {
             setSaving(true);
-            const isClearingImg = patch?.image === "";
-            const merged = normalizeUserData({
-                ...profile,
-                ...patch,
-                image: isClearingImg ? "" : patch?.image ?? profile.image ?? previewImage ?? "",
-            });
-            if (merged) {
-                const updatedUser = {
-                    ...merged,
-                    avatar: merged.image || "",
-                    _avatarCleared: isClearingImg,
-                    rolename: merged.roleName || profile.roleName || "Admin",
-                    role: String(merged.roleName || profile.roleName || "Admin").toLowerCase(),
+            try {
+                const payload = {
+                    id: profile.id,
+                    fullname: profile.fullname,
+                    email: profile.email,
+                    mobile: profile.mobile,
+                    image: profile.image || previewImage || "",
+                    address: profile.address || ["", ""],
+                    social: profile.social || [],
+                    isOtpVerified: Boolean(profile.isOtpVerified),
+                    isActive: Boolean(profile.isActive),
+                    ...patch,
                 };
-                setProfile(updatedUser);
-                setPreviewImage(isClearingImg ? "" : updatedUser.image || "");
-                setCurrentUser(updatedUser);
+
+                const buildFormData = (fileObj) => {
+                    const fd = new FormData();
+                    Object.entries(payload).forEach(([k, v]) => {
+                        if (k === "image" && fileObj) {
+                            fd.append("image", fileObj);
+                        } else if (Array.isArray(v) || (v && typeof v === "object")) {
+                            fd.append(k, JSON.stringify(v));
+                        } else if (v !== undefined) {
+                            fd.append(k, String(v));
+                        }
+                    });
+                    return fd;
+                };
+
+                let updated = null;
+                try {
+                    const res = await updateProfileApi(payload);
+                    updated = unwrapUserPayload(res);
+                } catch {
+                    if (rawFile) {
+                        try {
+                            const fdRes = await updateProfileApi(buildFormData(rawFile));
+                            updated = unwrapUserPayload(fdRes);
+                        } catch {
+                            const targetId = profile._id || profile.id;
+                            if (targetId) {
+                                const res = await updateUserApi(targetId, payload);
+                                updated = unwrapUserPayload(res);
+                            }
+                        }
+                    } else {
+                        const targetId = profile._id || profile.id;
+                        if (targetId) {
+                            const res = await updateUserApi(targetId, payload);
+                            updated = unwrapUserPayload(res);
+                        }
+                    }
+                }
+
+                const validUpdated =
+                    updated && typeof updated === "object" && (updated._id || updated.id || updated.email || updated.fullname)
+                        ? updated
+                        : null;
+                const isClearingImg = patch?.image === "";
+                const resolvedImg = isClearingImg
+                    ? ""
+                    : extractImageValue(validUpdated) || payload.image || "";
+                const normalized = normalizeUserData({
+                    ...profile,
+                    ...payload,
+                    ...(validUpdated || {}),
+                    image: resolvedImg,
+                });
+                const merged = normalized
+                    ? {
+                        ...normalized,
+                        image: resolvedImg,
+                        avatar: resolvedImg,
+                        _avatarCleared: isClearingImg,
+                        rolename: normalized.roleName || profile.roleName || "Admin",
+                        role: String(normalized.roleName || profile.roleName || "Admin").toLowerCase(),
+                    }
+                    : null;
+
+                if (merged) {
+                    setProfile(merged);
+                    setPreviewImage(isClearingImg ? "" : resolvedImg);
+                    setCurrentUser(merged);
+                    dispatch?.(setAuthUser(merged));
+                    dispatch?.(userApi.util.invalidateTags(["User", "Auth"]));
+                    if (Array.isArray(users) && users.length > 0) {
+                        const mIds = [merged._id, merged.id].filter(Boolean).map(String);
+                        const mEmail = String(merged.email || "").toLowerCase().trim();
+                        dispatch?.(
+                            setUsersDirectly(
+                                users.map((u) => {
+                                    const uIds = [u._id, u.id].filter(Boolean).map(String);
+                                    const uEmail = String(u.email || "").toLowerCase().trim();
+                                    const isSame =
+                                        uIds.some((id) => mIds.includes(id)) || (mEmail && uEmail === mEmail);
+                                    return isSame ? { ...u, ...merged, image: resolvedImg, avatar: resolvedImg } : u;
+                                })
+                            )
+                        );
+                    }
+                }
+                showToast(successMessage, "success");
+            } catch (err) {
+                showToast(err?.message || failMessage, "danger");
+            } finally {
+                setSaving(false);
             }
-            setSaving(false);
-            showToast(successMessage, "success");
         },
-        [profile, previewImage]
+        [profile, previewImage, normalizeUserData, dispatch, users]
     );
 
     // Handle Photo Upload (auto-save and sync across Header & User directory)
@@ -1031,7 +1252,7 @@ const Profile = () => {
 
     // Update Password via /api/auth/reset-password
     const handleUpdatePassword = useCallback(
-        (formData) => {
+        async (formData) => {
             const currentPassword = (formData.currentPassword || "").trim();
             const newPassword = (formData.newPassword || "").trim();
             const confirmPassword = (formData.confirmPassword || "").trim();
@@ -1042,10 +1263,30 @@ const Profile = () => {
             if (newPassword === currentPassword) return showToast("New password cannot be the same as current password", "danger");
             if (newPassword !== confirmPassword) return showToast("New passwords do not match", "danger");
 
-            showToast("Password updated successfully!", "success");
-            setActiveTab("account");
+            setSaving(true);
+            try {
+                const payload = {
+                    id: profile._id || profile.id,
+                    userId: profile.id || profile._id,
+                    email: profile.email || undefined,
+                    mobile: profile.mobile || undefined,
+                    currentPassword,
+                    password: newPassword,
+                };
+                if (typeof resetPasswordUser === "function") {
+                    await resetPasswordUser(payload).unwrap();
+                } else {
+                    await resetPasswordApi(payload);
+                }
+                showToast("Password updated successfully!", "success");
+                setActiveTab("account");
+            } catch (err) {
+                showToast(err?.message || (typeof err === "string" ? err : "Failed to change password"), "danger");
+            } finally {
+                setSaving(false);
+            }
         },
-        []
+        [profile._id, profile.id, profile.email, profile.mobile, resetPasswordUser]
     );
 
     // Update Address

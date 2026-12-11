@@ -2,6 +2,54 @@ export * from "./tableColumns";
 
 const crud = (key) => [`view_${key}`, `edit_${key}`, `trash_${key}`];
 
+const CUSTOMER_PAGES = {
+  Dashboard: ["view_dashboard"],
+  Profile: ["view_profile"],
+};
+
+const withBaseAccess = (extras = {}, { scheduler = true } = {}) => ({
+  Full_Access: ["Full_Access"],
+  ...CUSTOMER_PAGES,
+  Domain: ["view_domain"],
+  Location: crud("location"),
+  ...(scheduler ? { Scheduler: crud("scheduler") } : {}),
+  ...extras,
+  "System Users": crud("systemuser"),
+});
+
+export const ROLE_CONFIGS = {
+  admin: { Full_Access: ["Full_Access"] },
+  vendor: withBaseAccess({
+    "Products Category": crud("product_categories"),
+    "Blogs Category": crud("blog_categories"),
+    Products: crud("products"),
+    Blogs: crud("blogs"),
+    SEO: crud("seo"),
+    Leads: crud("leads"),
+  }),
+  manager: withBaseAccess({
+    Whatsapp: crud("whatsapp"),
+    Gmail: crud("gmail"),
+    SMS: crud("sms"),
+    YouTube: crud("youtube"),
+    Facebook: crud("facebook"),
+    Instagram: crud("instagram"),
+  }),
+  hr: withBaseAccess({
+    Company: crud("comapny"),
+    Recruitment: crud("recruitment"),
+  }),
+  accountant: withBaseAccess(
+    {
+      Statement: crud("statement"),
+      Company: crud("comapny"),
+      Recruitment: crud("recruitment"),
+    },
+    { scheduler: false },
+  ),
+  customer: CUSTOMER_PAGES,
+};
+
 export const ICON_NAMES = [
   "Home",
   "Grid",
@@ -135,23 +183,30 @@ export const AVATAR_PALETTE = [
   "#6366f1",
 ];
 
-export const ROLE_ACCESS_CONFIG = {
-  Full_Access: ["Full_Access"],
-  Dashboard: ["view_dashboard"],
-  Profile: ["view_profile"],
-  Domain: ["view_domain"],
-  "Products Category": crud("product_categories"),
-  "Blogs Category": crud("blog_categories"),
-  Products: crud("products"),
-  Blogs: crud("blogs"),
-  SEO: crud("seo"),
-  Leads: crud("leads"),
-  "System Users": crud("systemuser"),
-  Roles: crud("roles"),
+const mergeRoleConfigs = (configs = ROLE_CONFIGS) =>
+  Object.assign({}, ...Object.values(configs), configs.admin);
+
+export const ROLE_ACCESS_CONFIG = mergeRoleConfigs();
+
+export const resolveRoleAccessConfig = (roleName = "", configs = ROLE_CONFIGS) => {
+  const clean = String(roleName || "").trim().toLowerCase();
+  if (/admin|dev/.test(clean)) return configs.admin || ROLE_CONFIGS.admin;
+  const key = Object.keys(configs).find((k) => clean.includes(k));
+  return (key && configs[key]) || mergeRoleConfigs(configs);
 };
 
-export const getPermissionsForPages = (pages = []) =>
-  Array.from(new Set(pages.flatMap((p) => ROLE_ACCESS_CONFIG[p] || [])));
+export const getPermissionsForPages = (pages = [], roleName = "", configs = ROLE_CONFIGS) => {
+  const cfg = resolveRoleAccessConfig(roleName, configs);
+  const allCfg = mergeRoleConfigs(configs);
+  return Array.from(new Set((pages || []).flatMap((p) => cfg[p] || allCfg[p] || [])));
+};
+
+export const getDefaultRoleAccess = (roleName = "", configs = ROLE_CONFIGS) => {
+  const cfg = resolveRoleAccessConfig(roleName, configs);
+  const specific = Object.keys(cfg).filter((k) => k !== "Full_Access");
+  const pages = specific.length ? specific : ["Full_Access"];
+  return { pages, permissions: getPermissionsForPages(pages, roleName, configs) };
+};
 
 export const STATUS_OPTIONS = [
   { label: "All Status", value: "all" },

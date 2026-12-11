@@ -3,25 +3,17 @@ import { useLocation, useNavigate } from "react-router-dom";
 
 import { DEFAULT_PAGE } from "../../utils/sidebar";
 import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
+import {
+  useClearAllNotificationsMutation,
+  useGetNotificationsQuery,
+  useMarkNotificationReadMutation,
+  useRespondNotificationActionMutation,
+} from "../../api/endpoints/notificationApi";
 import Container from "../common/Container";
 import Button from "../common/Button";
 import Icon from "../common/Icon";
 import Image from "../common/Image";
 import Dropdown from "../common/Dropdown";
-
-/* ---------- constants ---------- */
-
-const STATIC_NOTIFICATIONS = [
-  {
-    id: "notif-1",
-    actorName: "System",
-    actionText: "initialized static dashboard",
-    targetName: "Starter Kit",
-    context: "Workspace",
-    unread: true,
-    createdAt: new Date().toISOString(),
-  },
-];
 
 const AVATAR_TONES = [
   ["#dbeafe", "#1d4ed8"],
@@ -30,8 +22,6 @@ const AVATAR_TONES = [
   ["#dcfce7", "#15803d"],
   ["#e2e8f0", "#334155"],
 ];
-
-/* ---------- helpers ---------- */
 
 const getInitials = (name = "S") => {
   const parts = String(name).trim().split(/\s+/).filter(Boolean);
@@ -50,44 +40,29 @@ const formatRelativeTime = (dateVal) => {
 };
 
 const titleFromPath = (path) =>
-  path
-    .split("/")
-    .filter(Boolean)
-    .pop()
-    ?.replace(/-/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase()) || "Dashboard";
+  path.split("/").filter(Boolean).pop()?.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) || "Dashboard";
 
 const getNotifId = (n) => n?.id || n?._id;
+const onRowEnter = (e) => { e.currentTarget.style.backgroundColor = "#f8fafc"; };
+const onRowLeave = (e) => { e.currentTarget.style.backgroundColor = "transparent"; };
 
-const setRowBg = (color) => (e) => {
-  e.currentTarget.style.backgroundColor = color;
-};
-const onRowEnter = setRowBg("#f8fafc");
-const onRowLeave = setRowBg("transparent");
-
-/* ---------- notification row ---------- */
-
-const NotificationItem = React.memo(({ item, index, isLast, onRead }) => {
+const NotificationItem = React.memo(({ item, index, isLast, busyId, onRead, onAction }) => {
   const [bg, fg] = AVATAR_TONES[index % AVATAR_TONES.length];
   const avatarSrc = resolveImagePath(item.actorAvatar || "");
+  const id = getNotifId(item);
+  const showPendingActions = item.requiresAction && item.actionStatus === "pending";
+  const resolvedBadge = item.actionStatus === "accepted" || item.actionStatus === "declined";
 
   return (
     <div
-      onClick={() => onRead(getNotifId(item))}
-      style={{
-        borderBottom: isLast ? "none" : "1px solid #f1f5f9",
-        transition: "background-color 0.15s ease",
-      }}
+      onClick={() => item.unread && onRead(id)}
+      style={{ borderBottom: isLast ? "none" : "1px solid #f1f5f9", transition: "background-color 0.15s ease" }}
       className="flex items-start gap-12 cursor-pointer p-10"
       onMouseEnter={onRowEnter}
       onMouseLeave={onRowLeave}
     >
       <div style={{ backgroundColor: bg, color: fg }} className="icon-lg rounded-5 overflow-hidden">
-        {avatarSrc ? (
-          <Image src={avatarSrc} alt={item.actorName || "User"} className="w-full h-full object-cover" />
-        ) : (
-          getInitials(item.actorName)
-        )}
+        {avatarSrc ? <Image src={avatarSrc} alt={item.actorName || "User"} className="w-full h-full object-cover" /> : getInitials(item.actorName)}
       </div>
       <div className="w-80">
         <h6 className="headmini-text line-clamp1 text-dark font-500">
@@ -97,16 +72,22 @@ const NotificationItem = React.memo(({ item, index, isLast, onRead }) => {
           {formatRelativeTime(item.createdAt)}
           {item.context ? ` \u2022 ${item.context}` : ""}
         </p>
+        {showPendingActions && (
+          <div className="flex items-center gap-8 mt-6" onClick={(e) => e.stopPropagation()}>
+            <Button text="Accept" version="v2" bg="success" color="white" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "accept")} />
+            <Button text="Decline" version="v2" bg="danger" variant="outline" border="danger" color="danger" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "decline")} />
+          </div>
+        )}
+        {!showPendingActions && resolvedBadge && (
+          <span className="inline-block mt-4 mini-text font-600 capitalize" style={{ color: item.actionStatus === "accepted" ? "#15803d" : "#b91c1c" }}>
+            {item.actionStatus}
+          </span>
+        )}
       </div>
-      <span
-        className="dot rounded-full mt-3"
-        style={{ backgroundColor: item.unread ? "#7c3aed" : "transparent" }}
-      />
+      <span className="dot rounded-full mt-3" style={{ backgroundColor: item.unread ? "#7c3aed" : "transparent" }} />
     </div>
   );
 });
-
-/* ---------- header ---------- */
 
 const Header = () => {
   const { pathname } = useLocation();
@@ -114,14 +95,32 @@ const Header = () => {
   const { user } = useCurrentUser();
 
   const [failedSrc, setFailedSrc] = React.useState(null);
-  const [notifications, setNotifications] = React.useState(STATIC_NOTIFICATIONS);
   const [openMenu, setOpenMenu] = React.useState(null);
-  const [isDarkMode, setIsDarkMode] = React.useState(() =>
-    document.body.classList.contains("dark-mode"),
-  );
+  const [busyId, setBusyId] = React.useState(null);
+  const [isDarkMode, setIsDarkMode] = React.useState(() => document.body.classList.contains("dark-mode"));
   const notifTriggerRef = React.useRef(null);
 
-  /* derived data */
+  const hasToken = Boolean(user && typeof localStorage !== "undefined" && localStorage.getItem("token"));
+  const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery({ limit: 5 }, { skip: !hasToken, pollingInterval: 30000 });
+  const [markNotificationRead] = useMarkNotificationReadMutation();
+  const [clearAllNotifications] = useClearAllNotificationsMutation();
+  const [respondNotificationAction] = useRespondNotificationActionMutation();
+
+  const notifData = notifRes?.data || notifRes || {};
+  const notifications = React.useMemo(
+    () => (Array.isArray(notifData.notifications) ? notifData.notifications.slice(0, 5) : []),
+    [notifData.notifications],
+  );
+  const unreadCount = Number(notifData.unreadCount ?? notifications.filter((n) => n.unread).length);
+  const hasNotifications = notifications.length > 0;
+
+  React.useEffect(() => {
+    if (!hasToken) return undefined;
+    const onMutated = () => refetchNotifications();
+    window.addEventListener("api-mutation-completed", onMutated);
+    return () => window.removeEventListener("api-mutation-completed", onMutated);
+  }, [hasToken, refetchNotifications]);
+
   const profile = React.useMemo(() => {
     const name = (user?.fullname || user?.name || "Admin User").trim();
     return {
@@ -133,66 +132,53 @@ const Header = () => {
   }, [user]);
 
   const showAvatarImg = Boolean(profile.image) && failedSrc !== profile.image;
-  const unreadCount = React.useMemo(() => notifications.filter((n) => n.unread).length, [notifications]);
-  const hasNotifications = notifications.length > 0;
 
   const { pageTitle, pageDescription } = React.useMemo(() => {
     const matched = DEFAULT_PAGE.find((p) => p.path === pathname);
-    return {
-      pageTitle: matched?.title || titleFromPath(pathname),
-      pageDescription: matched?.description || "",
-    };
+    return { pageTitle: matched?.title || titleFromPath(pathname), pageDescription: matched?.description || "" };
   }, [pathname]);
 
-  /* side effects */
-  React.useEffect(() => {
-    document.body.classList.toggle("dark-mode", isDarkMode);
-  }, [isDarkMode]);
+  React.useEffect(() => { document.body.classList.toggle("dark-mode", isDarkMode); }, [isDarkMode]);
+  React.useEffect(() => { document.title = pageTitle; }, [pageTitle]);
 
-  React.useEffect(() => {
-    document.title = pageTitle;
-  }, [pageTitle]);
-
-  /* handlers */
   const closeMenu = React.useCallback(() => setOpenMenu(null), []);
   const toggleMenu = React.useCallback((menu) => setOpenMenu((prev) => (prev === menu ? null : menu)), []);
   const toggleDarkMode = React.useCallback(() => setIsDarkMode((prev) => !prev), []);
-  const clearAll = React.useCallback(() => setNotifications([]), []);
-  const markRead = React.useCallback(
-    (id) => setNotifications((prev) => prev.map((n) => (getNotifId(n) === id ? { ...n, unread: false } : n))),
-    [],
-  );
+
+  const markRead = React.useCallback((id) => {
+    if (id) markNotificationRead(id).catch(() => {});
+  }, [markNotificationRead]);
+
+  const clearAll = React.useCallback(() => {
+    clearAllNotifications().catch(() => {});
+  }, [clearAllNotifications]);
+
+  const handleNotifAction = React.useCallback(async (id, action) => {
+    setBusyId(id);
+    try {
+      await respondNotificationAction({ id, action }).unwrap();
+      window.dispatchEvent(new CustomEvent("notification-action-completed"));
+      showToast(`Request ${action === "accept" ? "accepted" : "declined"}`, "success");
+    } catch (err) {
+      showToast(err?.data?.message || "Action failed", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }, [respondNotificationAction]);
 
   const handleLogout = React.useCallback(() => {
     setCurrentUser(null);
-    showToast({ title: "Signed out", message: "You have been logged out.", type: "info" });
+    showToast("You have been logged out.", "info");
     navigate("/login");
   }, [navigate]);
 
   const profileMenuItems = React.useMemo(
     () => [
-      {
-        label: "Profile",
-        icon: <Icon name="Users" width="14" height="14" />,
-        onClick: () => navigate("/settings/profile"),
-      },
-      {
-        label: "Help",
-        icon: <Icon name="Help" width="14" height="14" />,
-        onClick: () => showToast({ title: "Help", message: "Dashboard support & shortcuts.", type: "info" }),
-      },
-      {
-        label: isDarkMode ? "Light Mode" : "Dark Mode",
-        icon: <Icon name={isDarkMode ? "Sun" : "Moon"} width="14" height="14" />,
-        onClick: toggleDarkMode,
-      },
+      { label: "Profile", icon: <Icon name="Users" width="14" height="14" />, onClick: () => navigate("/settings/profile") },
+      { label: "Help", icon: <Icon name="Help" width="14" height="14" />, onClick: () => showToast("Dashboard support & shortcuts.", "info") },
+      { label: isDarkMode ? "Light Mode" : "Dark Mode", icon: <Icon name={isDarkMode ? "Sun" : "Moon"} width="14" height="14" />, onClick: toggleDarkMode },
       { divider: true },
-      {
-        label: "Logout",
-        icon: <Icon name="Logout" width="14" height="14" />,
-        danger: true,
-        onClick: handleLogout,
-      },
+      { label: "Logout", icon: <Icon name="Logout" width="14" height="14" />, danger: true, onClick: handleLogout },
     ],
     [isDarkMode, toggleDarkMode, navigate, handleLogout],
   );
@@ -216,46 +202,23 @@ const Header = () => {
           </div>
         </div>
 
-        {/* Right: notifications + profile */}
         <div className="flex items-center gap-12">
           <div className="relative">
             <span ref={notifTriggerRef} className="inline-flex relative">
-              <Button
-                icon="Bell"
-                version="icon"
-                bg="transparent"
-                color="gray"
-                border="gray"
-                onClick={() => toggleMenu("notifications")}
-                aria-label="Notifications"
-                className="p-11"
-              />
+              <Button icon="Bell" version="icon" bg="transparent" color="gray" border="gray" onClick={() => toggleMenu("notifications")} aria-label="Notifications" className="p-11" />
               {unreadCount > 0 && (
-                <p
-                  className="flex items-center justify-center bg-primary rounded-20 absolute text-white"
-                  style={{ top: "-17px", right: "-8px", width: "20px", height: "20px", fontSize: "9px" }}
-                >
+                <p className="flex items-center justify-center bg-primary rounded-20 absolute text-white" style={{ top: "-17px", right: "-8px", width: "20px", height: "20px", fontSize: "9px" }}>
                   {unreadCount}
                 </p>
               )}
             </span>
 
-            <Dropdown
-              isOpen={openMenu === "notifications"}
-              onClose={closeMenu}
-              triggerRef={notifTriggerRef}
-              align="right"
-              minWidth="360px"
-              style={{ maxWidth: "calc(100vw - 24px)", borderRadius: "5px" }}
-            >
+            <Dropdown isOpen={openMenu === "notifications"} onClose={closeMenu} triggerRef={notifTriggerRef} align="right" minWidth="360px" style={{ maxWidth: "calc(100vw - 24px)", borderRadius: "5px" }}>
               <div className="flex items-center justify-between p-10 bordb">
                 <h5 className="mid-text text-dark font-500">Notifications</h5>
                 <p
                   onClick={hasNotifications ? clearAll : undefined}
-                  style={{
-                    color: hasNotifications ? "var(--info)" : "var(--gray)",
-                    cursor: hasNotifications ? "pointer" : "default",
-                  }}
+                  style={{ color: hasNotifications ? "var(--info)" : "var(--gray)", cursor: hasNotifications ? "pointer" : "default" }}
                   className="mini-text font-400 capitalize"
                 >
                   Clear all
@@ -269,7 +232,9 @@ const Header = () => {
                       item={n}
                       index={index}
                       isLast={index === notifications.length - 1}
+                      busyId={busyId}
                       onRead={markRead}
+                      onAction={handleNotifAction}
                     />
                   ))
                 ) : (
@@ -282,39 +247,15 @@ const Header = () => {
           <div className="relative bg-forth p-5 rounded-5">
             <div onClick={() => toggleMenu("profile")} className="flex items-center gap-10 cursor-pointer">
               <div className="icon-lg rounded-5 overflow-hidden">
-                {showAvatarImg ? (
-                  <Image
-                    src={profile.image}
-                    alt={profile.name || "User"}
-                    className="w-full h-full object-cover"
-                    onError={() => setFailedSrc(profile.image)}
-                  />
-                ) : (
-                  profile.initials
-                )}
+                {showAvatarImg ? <Image src={profile.image} alt={profile.name || "User"} className="w-full h-full object-cover" onError={() => setFailedSrc(profile.image)} /> : profile.initials}
               </div>
-              <div className="">
+              <div>
                 <h5 className="headmini-text font-500 text-dark">{profile.name}</h5>
                 <p className="mini-text text-gray font-400">{profile.subtext}</p>
               </div>
-              <Icon
-                name="ChevronDown"
-                width="14"
-                height="14"
-                stroke="var(--dark)"
-                style={{
-                  transform: openMenu === "profile" ? "rotate(180deg)" : "rotate(0deg)",
-                  transition: "transform 0.2s ease",
-                }}
-              />
+              <Icon name="ChevronDown" width="14" height="14" stroke="var(--dark)" style={{ transform: openMenu === "profile" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }} />
             </div>
-            <Dropdown
-              isOpen={openMenu === "profile"}
-              onClose={closeMenu}
-              align="right"
-              minWidth="200px"
-              items={profileMenuItems}
-            />
+            <Dropdown isOpen={openMenu === "profile"} onClose={closeMenu} align="right" minWidth="200px" items={profileMenuItems} />
           </div>
         </div>
       </div>
