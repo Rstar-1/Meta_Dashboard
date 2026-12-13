@@ -369,19 +369,24 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     (activeSection === "Leads" || activeSection === "Products" ? getProductsApi : getBlogsApi)({
       limit: 100,
       isDeleted: false,
+      ...(activeSection === "Leads" ? { isActive: true } : {}),
       ...(!isPrivilegedAdmin && currentUserId ? { vendorBy: currentUserId } : {}),
     })
       .then((res) => {
         if (!active) return;
         const list = extractRows(res).rows;
-        setTargetItems(isPrivilegedAdmin ? list : list.filter((it) => isOwnerOrAssignedVendor(it, currentUser)));
+        const scoped = isPrivilegedAdmin ? list : list.filter((it) => isOwnerOrAssignedVendor(it, currentUser));
+        setTargetItems(activeSection === "Leads" ? scoped.filter((it) => it?.isActive === true && it?.isDeleted !== true) : scoped);
       })
       .catch(() => { if (active) setTargetItems([]); });
     return () => { active = false; };
   }, [activeSection, activeTab, isPrivilegedAdmin, currentUser, currentUserId]);
 
   const leadProductOptions = React.useMemo(
-    () => targetItems.map((p) => ({ label: p.productName || p.title || p.name || p.id || "Product", value: String(p._id || p.id) })),
+    () =>
+      targetItems
+        .filter((p) => p?.isActive === true && p?.isDeleted !== true)
+        .map((p) => ({ label: p.productName || p.title || p.name || p.id || "Product", value: String(p._id || p.id) })),
     [targetItems],
   );
 

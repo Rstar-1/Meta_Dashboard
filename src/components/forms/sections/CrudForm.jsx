@@ -503,7 +503,7 @@ export const useSchedulerCrud = () => {
     Promise.allSettled([
       getProductCategoriesApi({ page: 1, limit: 500, isDeleted: false }),
       getBlogCategoriesApi({ page: 1, limit: 500, isDeleted: false }),
-      getProductsApi({ page: 1, limit: 100, isDeleted: false }),
+      getProductsApi({ page: 1, limit: 100, isDeleted: false, isActive: true }),
     ]).then((results) => {
       if (!active) return;
       const readRows = (result) => (result.status === "fulfilled" ? extractRows(result.value).rows : []);
