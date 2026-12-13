@@ -38,7 +38,7 @@ export const getNestedValue = (obj, path, fallback = undefined) => {
   return fallback;
 };
 
-export const fileToBase64 = (file, maxSize = 512, quality = 0.82) =>
+export const fileToBase64 = (file, maxSize = 400, quality = 0.72) =>
   new Promise((resolve, reject) => {
     if (!file || typeof file === "string") return resolve(file || "");
     const reader = new FileReader();
@@ -51,7 +51,7 @@ export const fileToBase64 = (file, maxSize = 512, quality = 0.82) =>
       const img = new window.Image();
       img.onload = () => {
         const { width, height } = img;
-        if (!width || !height || (width <= maxSize && height <= maxSize && raw.length < 180000)) {
+        if (!width || !height || (width <= maxSize && height <= maxSize && raw.length < 80000)) {
           return resolve(raw);
         }
         const scale = Math.min(1, maxSize / Math.max(width, height));

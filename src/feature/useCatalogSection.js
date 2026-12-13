@@ -539,12 +539,17 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       if (editingItem && cleaned.isActive === undefined && editingItem.isActive !== undefined) {
         cleaned.isActive = Boolean(editingItem.isActive);
       }
-      if (typeof File !== "undefined" && (cleaned.image instanceof File || (typeof Blob !== "undefined" && cleaned.image instanceof Blob))) {
-        cleaned.image = await fileToBase64(cleaned.image);
-      }
-      if (Array.isArray(cleaned.images)) {
-        cleaned.images = (await Promise.all(cleaned.images.map((img) => (img instanceof File || img instanceof Blob ? fileToBase64(img) : typeof img === "string" ? img.trim() : img?.url || img?.src || "")))).filter(Boolean);
-      }
+      const isFileOrBlob = (v) => (typeof File !== "undefined" && v instanceof File) || (typeof Blob !== "undefined" && v instanceof Blob);
+      await Promise.all([
+        isFileOrBlob(cleaned.image)
+          ? fileToBase64(cleaned.image).then((res) => { cleaned.image = res; })
+          : Promise.resolve(),
+        Array.isArray(cleaned.images)
+          ? Promise.all(
+              cleaned.images.map((img) => (isFileOrBlob(img) ? fileToBase64(img) : typeof img === "string" ? img.trim() : img?.url || img?.src || "")),
+            ).then((res) => { cleaned.images = res.filter(Boolean); })
+          : Promise.resolve(),
+      ]);
       if (["price", "totalStock", "rating"].some((k) => cleaned[k] !== undefined)) {
         ["price", "totalStock", "rating"].forEach((k) => { if (cleaned[k] !== undefined && cleaned[k] !== "") cleaned[k] = Number(cleaned[k]); });
       }

@@ -5,6 +5,7 @@ import Button from "../../common/Button";
 import Tab from "../../common/Tab";
 import Icon from "../../common/Icon";
 import Table from "../../common/Table";
+import Skeleton from "../../common/Skeleton";
 import { FilterBar, matchesFilters } from "../../forms/sections/FilterForm";
 import { CrudModal } from "../../forms/sections/CrudForm";
 import { getPageConfigByPath } from "../../../utils/sidebar";
@@ -126,6 +127,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const [currentPage, setCurrentPage] = React.useState(1);
   const [selectedIds, setSelectedIds] = React.useState([]);
   const [modal, setModal] = React.useState({ open: false, item: null });
+  const [submitting, setSubmitting] = React.useState(false);
 
   const hasSidebar = showSidebar ?? derivedSidebar.length > 0;
   const resolvedEntity = entityName || activeSection.layoutSidebar || activeSection.title || pageConfig.title || "Item";
@@ -173,6 +175,15 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const handleOpenAdd = React.useCallback((p = null) => openModal(true, p && typeof p === "object" && !p.nativeEvent ? p : null), [openModal]);
   const handleOpenEdit = React.useCallback((row) => openModal(true, row), [openModal]);
   const handleCloseModal = React.useCallback(() => openModal(false, null), [openModal]);
+  const handleFormSubmit = React.useCallback(async (fd, editingItem) => {
+    if (!onSubmitForm) return;
+    setSubmitting(true);
+    try {
+      await onSubmitForm(fd, editingItem);
+    } finally {
+      setSubmitting(false);
+    }
+  }, [onSubmitForm]);
   const canAddHere = showAddButton && hasModalFields && !isTrashTab;
   const editHandler = hasModalFields && !isTrashTab ? handleOpenEdit : undefined;
 
@@ -278,30 +289,38 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
 
             {showTable && activeTabConfig.table !== false && resolvedColumns.length > 0 && (
               <div className="bg-white p-14 rounded-10">
-                <Table
-                  title={tableTitle || `${resolvedEntity} List`}
-                  subtitle={tableSubtitle || `Manage ${resolvedEntity.toLowerCase()} records and status updates`}
-                  data={paginatedData}
-                  columns={resolvedColumns}
-                  totalItems={filteredData.length}
-                  itemsPerPage={ITEMS_PER_PAGE}
-                  page={currentPage}
-                  onPageChange={setCurrentPage}
-                  searchQuery={searchQuery}
-                  onSearchChange={(v) => { setSearchQuery(readValue(v)); setCurrentPage(1); }}
-                  searchPlaceholder={searchPlaceholder || `Search ${itemName}...`}
-                  itemName={itemName}
-                  entity={resolvedEntity}
-                  loading={loading}
-                  collapsible={collapsible}
-                  maxVisibleColumns={maxVisibleColumns}
-                  minWidth={minWidth}
-                  selectedRows={selectedIds}
-                  onSelectRow={(r) => { const id = typeof r === "object" ? getId(r) : r; if (id) setSelectedIds((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id])); }}
-                  onSelectAll={(checked) => setSelectedIds(checked ? filteredData.map(getId).filter(Boolean) : [])}
-                  onEdit={editHandler}
-                  onDelete={onDelete}
-                />
+                {submitting ? (
+                  <div className="py-8">
+                    <h2 className="headmini-text text-dark font-500 mb-4">{tableTitle || `${resolvedEntity} List`}</h2>
+                    <p className="text-gray font-400 mini-text mb-12">{tableSubtitle || `Manage ${resolvedEntity.toLowerCase()} records and status updates`}</p>
+                    <Skeleton variant="table" count={6} />
+                  </div>
+                ) : (
+                  <Table
+                    title={tableTitle || `${resolvedEntity} List`}
+                    subtitle={tableSubtitle || `Manage ${resolvedEntity.toLowerCase()} records and status updates`}
+                    data={paginatedData}
+                    columns={resolvedColumns}
+                    totalItems={filteredData.length}
+                    itemsPerPage={ITEMS_PER_PAGE}
+                    page={currentPage}
+                    onPageChange={setCurrentPage}
+                    searchQuery={searchQuery}
+                    onSearchChange={(v) => { setSearchQuery(readValue(v)); setCurrentPage(1); }}
+                    searchPlaceholder={searchPlaceholder || `Search ${itemName}...`}
+                    itemName={itemName}
+                    entity={resolvedEntity}
+                    loading={loading}
+                    collapsible={collapsible}
+                    maxVisibleColumns={maxVisibleColumns}
+                    minWidth={minWidth}
+                    selectedRows={selectedIds}
+                    onSelectRow={(r) => { const id = typeof r === "object" ? getId(r) : r; if (id) setSelectedIds((p) => (p.includes(id) ? p.filter((i) => i !== id) : [...p, id])); }}
+                    onSelectAll={(checked) => setSelectedIds(checked ? filteredData.map(getId).filter(Boolean) : [])}
+                    onEdit={editHandler}
+                    onDelete={onDelete}
+                  />
+                )}
               </div>
             )}
 
@@ -314,7 +333,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
                 activeTab={activeTab}
                 formFields={formFields}
                 onFormChange={onFormChange}
-                onSubmit={onSubmitForm}
+                onSubmit={handleFormSubmit}
                 size={modalsize}
               />
             )}
