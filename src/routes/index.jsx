@@ -5,6 +5,8 @@ import Loader from "../components/common/generic/Loader";
 
 const Dashboard = React.lazy(() => import("../pages/dashboard/Dashboard"));
 const Components = React.lazy(() => import("../pages/components/Components"));
+const Location = React.lazy(() => import("../pages/generic/Location"));
+const Scheduler = React.lazy(() => import("../pages/generic/Scheduler"));
 const Vendor = React.lazy(() => import("../pages/vendor/Vendor"));
 const Manager = React.lazy(() => import("../pages/manager/Manager"));
 const HR = React.lazy(() => import("../pages/hr/HR"));
@@ -36,6 +38,8 @@ const AppRoutes = () => {
             <Route index element={<Navigate to="/dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="components" element={<Components />} />
+            <Route path="location" element={<Location />} />
+            <Route path="scheduler" element={<Scheduler />} />
             <Route path="management/vendor" element={<Vendor />} />
             <Route path="overview/vendor" element={<Vendor />} />
             <Route path="overview/product" element={<Vendor />} />

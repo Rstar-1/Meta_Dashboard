@@ -170,6 +170,10 @@ export const createCrudApi = (url) => ({
     ),
   bulkDelete: (data) =>
     handleRequest(() => axiosInstance.post(`${url}/bulk-delete`, data)),
+  exportCsv: (params) =>
+    handleRequest(() =>
+      axiosInstance.get(`${url}/exportcsv`, { params, responseType: "blob" })
+    ),
 });
 
 /**

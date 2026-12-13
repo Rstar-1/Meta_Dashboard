@@ -1,10 +1,10 @@
 import React from "react";
-import { getProductsApi, getReviewsApi } from "../api/endpoints/productApi";
-import { getProductCategoriesApi } from "../api/endpoints/productCategoryApi";
-import { getBlogsApi } from "../api/endpoints/blogApi";
-import { getBlogCategoriesApi } from "../api/endpoints/blogCategoryApi";
-import { getSeosApi } from "../api/endpoints/seoApi";
-import { getLeadsApi } from "../api/endpoints/leadApi";
+import { exportProductsCsvApi, getProductsApi, getReviewsApi } from "../api/endpoints/productApi";
+import { exportProductCategoriesCsvApi, getProductCategoriesApi } from "../api/endpoints/productCategoryApi";
+import { exportBlogsCsvApi, getBlogsApi } from "../api/endpoints/blogApi";
+import { exportBlogCategoriesCsvApi, getBlogCategoriesApi } from "../api/endpoints/blogCategoryApi";
+import { exportSeosCsvApi, getSeosApi } from "../api/endpoints/seoApi";
+import { exportLeadsCsvApi, getLeadsApi } from "../api/endpoints/leadApi";
 import { useProducts, useReviews } from "./productSlice";
 import { useProductCategories } from "./productCategorySlice";
 import { useBlogs } from "./blogSlice";
@@ -25,8 +25,18 @@ import {
   getSeoFormFields,
   isAdminOrDevAdmin,
   sanitizeCrudFormData,
+  showToast,
   useCurrentUser,
 } from "../utils";
+
+const EXPORT_CONFIG = {
+  Products: { api: exportProductsCsvApi, filename: "products" },
+  "Product Category": { api: exportProductCategoriesCsvApi, filename: "product-categories" },
+  Blogs: { api: exportBlogsCsvApi, filename: "blogs" },
+  "Blog Category": { api: exportBlogCategoriesCsvApi, filename: "blog-categories" },
+  Seo: { api: exportSeosCsvApi, filename: "seo" },
+  Leads: { api: exportLeadsCsvApi, filename: "leads" },
+};
 
 export const COUNT_APIS = {
   Products: getProductsApi,
@@ -139,12 +149,13 @@ const buildRoleUserOptions = (users, matchFn, fallbackLabel) =>
     }))
     .filter((o) => Boolean(o.value));
 
-export const useUserLookup = (currentUser) => {
+export const useUserLookup = (currentUser, { fetchAll = true } = {}) => {
   const { users: usersList, getUsers } = useUsers();
 
   React.useEffect(() => {
+    if (!fetchAll || usersList.length > 0) return;
     getUsers({ isDeleted: false, limit: 500 }).catch(() => {});
-  }, [getUsers]);
+  }, [fetchAll, usersList.length, getUsers]);
 
   const combinedUsers = React.useMemo(() => {
     const byKey = new Map();
@@ -184,7 +195,36 @@ export const useUserLookup = (currentUser) => {
   return { combinedUsers, usersMap, vendorOptions, hrOptions };
 };
 
-const matchesUserIdentity = (ref, cur) => {
+export const filterCategoriesByVendorList = (
+  categories = [],
+  vendorId = "",
+  usersMap = {},
+  { isPrivilegedAdmin = true, currentUser = null } = {},
+) => {
+  const cleanVendor = String(vendorId || "").trim();
+  const targetUser = isPrivilegedAdmin
+    ? (cleanVendor ? usersMap?.[cleanVendor.toLowerCase()] || { _id: cleanVendor, id: cleanVendor } : null)
+    : currentUser;
+  const matched = targetUser
+    ? (categories || []).filter((c) => {
+        const explicitVendorRefs = [c.vendorBy, c.VendorBy, c.vendorId, c.vendor, c.vendorByName].filter(Boolean);
+        const refs = explicitVendorRefs.length
+          ? explicitVendorRefs
+          : [c.createdby, c.createdBy, c.creator, c.userId, c.createdByName].filter(Boolean);
+        return refs.some((r) => matchesUserIdentity(r, targetUser));
+      })
+    : categories || [];
+  return matched
+    .map((c) => ({
+      label: c.categoryName || c.name || c.title || "Category",
+      value: String(c._id?.$oid || c._id || c.id || ""),
+      id: c._id?.$oid || c._id || c.id,
+      _id: c._id?.$oid || c._id || c.id,
+    }))
+    .filter((o) => o.value);
+};
+
+export const matchesUserIdentity = (ref, cur) => {
   if (!ref || !cur) return false;
   const curIds = [normId(cur._id), normId(cur.id), normId(cur.userId)].filter(Boolean);
   const curEmail = String(cur.email || "").trim().toLowerCase();
@@ -205,26 +245,26 @@ const matchesUserIdentity = (ref, cur) => {
   return Boolean(curName && refName && curName === refName);
 };
 
-export const isOwnerOrAssignedVendor = (item, currentUser) =>
-  Boolean(
-    item &&
-      currentUser &&
-      [
-        item.vendorBy,
-        item.VendorBy,
-        item.hrBy,
-        item.HrBy,
-        item.vendorId,
-        item.vendor,
-        item.vendorByName,
-        item.createdby,
-        item.createdBy,
-        item.creator,
-        item.userId,
-        item.author,
-        item.createdByName,
-      ].some((r) => matchesUserIdentity(r, currentUser)),
-  );
+export const isOwnerOrAssignedVendor = (item, currentUser) => {
+  if (!item || !currentUser) return false;
+  const explicitAssignees = [
+    item.vendorBy,
+    item.VendorBy,
+    item.hrBy,
+    item.HrBy,
+    item.managerBy,
+    item.ManagerBy,
+    item.accountantBy,
+    item.AccountantBy,
+    item.vendorId,
+    item.vendor,
+    item.vendorByName,
+  ].filter(Boolean);
+  const refs = explicitAssignees.length
+    ? explicitAssignees
+    : [item.createdby, item.createdBy, item.creator, item.userId, item.author, item.createdByName].filter(Boolean);
+  return refs.some((r) => matchesUserIdentity(r, currentUser));
+};
 
 const normalizeRow = (row, sectionKey, activeTab, usersMap = {}) => {
   if (!row || typeof row !== "object") return row;
@@ -260,6 +300,10 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const { user: currentUser, role: currentRole } = useCurrentUser();
   const userRole = currentUser || currentRole;
   const isPrivilegedAdmin = React.useMemo(() => isAdminOrDevAdmin(userRole), [userRole]);
+  const currentUserId = React.useMemo(
+    () => String(currentUser?._id?.$oid || currentUser?._id || currentUser?.id || currentUser?.userId || "").trim(),
+    [currentUser],
+  );
 
   const productsSlice = useProducts();
   const productCategoriesSlice = useProductCategories();
@@ -268,22 +312,27 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const seosSlice = useSeos();
   const leadsSlice = useLeads();
   const reviewsSlice = useReviews();
-  const { usersMap, vendorOptions } = useUserLookup(currentUser);
+  const { usersMap, vendorOptions } = useUserLookup(currentUser, { fetchAll: isPrivilegedAdmin });
 
   const [page, setPage] = React.useState(1);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("all");
+  const [vendorFilter, setVendorFilter] = React.useState("all");
+  const [exportingCsv, setExportingCsv] = React.useState(false);
   const [categoryFilter, setCategoryFilter] = React.useState("all");
   const [severityFilter, setSeverityFilter] = React.useState("all");
   const [noindexFilter, setNoindexFilter] = React.useState("all");
   const [seoTypeFilter, setSeoTypeFilter] = React.useState("all");
+  const [allCategories, setAllCategories] = React.useState([]);
   const [categoryOptions, setCategoryOptions] = React.useState([]);
   const [targetItems, setTargetItems] = React.useState([]);
   const [leadCategory, setLeadCategory] = React.useState(null);
+  const [selectedVendor, setSelectedVendor] = React.useState(null);
+  const [selectedCategoryId, setSelectedCategoryId] = React.useState(null);
   const [tabCounts, setTabCounts] = React.useState({});
 
   const lastBaseParamsRef = React.useRef({ page: 1, limit: 10, isDeleted: false });
-  const prevFiltersRef = React.useRef({ activeSection, activeTab, statusFilter: "all", categoryFilter: "all", severityFilter: "all", noindexFilter: "all", seoTypeFilter: "all" });
+  const prevFiltersRef = React.useRef({ activeSection, activeTab, statusFilter: "all", vendorFilter: "all", categoryFilter: "all", severityFilter: "all", noindexFilter: "all", seoTypeFilter: "all" });
 
   const activeSlice = React.useMemo(() => {
     if ((activeSection === "Products" || activeSection === "Blogs") && activeTab === "reviews") return toSlice(reviewsSlice, "reviews", "Review");
@@ -302,21 +351,26 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     const getter = activeSection === "Products" ? getProductCategoriesApi : activeSection === "Blogs" ? getBlogCategoriesApi : null;
     if (!getter) return undefined;
     let active = true;
-    getter({ limit: 100, isDeleted: false })
+    getter({ limit: 100, isDeleted: false, ...(!isPrivilegedAdmin && currentUserId ? { vendorBy: currentUserId } : {}) })
       .then((res) => {
         if (!active) return;
         const list = extractRows(res).rows;
         const scoped = isPrivilegedAdmin ? list : list.filter((c) => isOwnerOrAssignedVendor(c, currentUser));
+        setAllCategories(scoped);
         setCategoryOptions(scoped.map((c) => ({ label: c.categoryName || c.name || "Category", value: String(c._id || c.id), id: c._id || c.id, _id: c._id || c.id })));
       })
-      .catch(() => { if (active) setCategoryOptions([]); });
+      .catch(() => { if (active) { setAllCategories([]); setCategoryOptions([]); } });
     return () => { active = false; };
-  }, [activeSection, isPrivilegedAdmin, currentUser]);
+  }, [activeSection, isPrivilegedAdmin, currentUser, currentUserId]);
 
   React.useEffect(() => {
     if (activeTab !== "reviews" && activeSection !== "Leads") return undefined;
     let active = true;
-    (activeSection === "Leads" || activeSection === "Products" ? getProductsApi : getBlogsApi)({ limit: 100, isDeleted: false })
+    (activeSection === "Leads" || activeSection === "Products" ? getProductsApi : getBlogsApi)({
+      limit: 100,
+      isDeleted: false,
+      ...(!isPrivilegedAdmin && currentUserId ? { vendorBy: currentUserId } : {}),
+    })
       .then((res) => {
         if (!active) return;
         const list = extractRows(res).rows;
@@ -324,7 +378,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       })
       .catch(() => { if (active) setTargetItems([]); });
     return () => { active = false; };
-  }, [activeSection, activeTab, isPrivilegedAdmin, currentUser]);
+  }, [activeSection, activeTab, isPrivilegedAdmin, currentUser, currentUserId]);
 
   const leadProductOptions = React.useMemo(
     () => targetItems.map((p) => ({ label: p.productName || p.title || p.name || p.id || "Product", value: String(p._id || p.id) })),
@@ -333,6 +387,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
 
   const resetFiltersOnly = React.useCallback(() => {
     setStatusFilter("all");
+    setVendorFilter("all");
     setCategoryFilter("all");
     setSeverityFilter("all");
     setNoindexFilter("all");
@@ -344,6 +399,9 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const resetSectionContext = React.useCallback(() => {
     resetFiltersOnly();
     setLeadCategory(null);
+    setSelectedVendor(null);
+    setSelectedCategoryId(null);
+    setAllCategories([]);
     setCategoryOptions([]);
     setTargetItems([]);
   }, [resetFiltersOnly]);
@@ -355,10 +413,15 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
 
   const rows = React.useMemo(() => {
     const normalized = (activeSlice.items || []).map((r) => normalizeRow(r, activeSection, activeTab, usersMap));
-    return isPrivilegedAdmin ? normalized : normalized.filter((r) => isOwnerOrAssignedVendor(r, currentUser));
-  }, [activeSlice.items, activeSection, activeTab, usersMap, isPrivilegedAdmin, currentUser]);
+    if (!isPrivilegedAdmin) return normalized.filter((r) => isOwnerOrAssignedVendor(r, currentUser));
+    if (vendorFilter !== "all") {
+      const targetVendor = usersMap?.[vendorFilter.toLowerCase()] || { _id: vendorFilter, id: vendorFilter };
+      return normalized.filter((r) => isOwnerOrAssignedVendor(r, targetVendor));
+    }
+    return normalized;
+  }, [activeSlice.items, activeSection, activeTab, usersMap, isPrivilegedAdmin, currentUser, vendorFilter]);
 
-  const total = isPrivilegedAdmin ? (activeSlice.total ?? 0) : rows.length;
+  const total = !isPrivilegedAdmin || vendorFilter !== "all" ? rows.length : (activeSlice.total ?? 0);
 
   const visibleColumns = React.useMemo(() => {
     const cols = Array.isArray(activeTabCfg.columns) ? activeTabCfg.columns : [];
@@ -371,7 +434,15 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       lastBaseParamsRef.current = params;
       try {
         const q = { ...params, ...(activeTabCfg.extraParams || {}) };
-        if (!isPrivilegedAdmin) { q.page = 1; q.limit = 500; }
+        if (!isPrivilegedAdmin) {
+          q.page = 1;
+          q.limit = params.limit || 100;
+          if (currentUserId) q.vendorBy = currentUserId;
+        } else if (vendorFilter !== "all") {
+          q.page = 1;
+          q.limit = params.limit || 100;
+          q.vendorBy = vendorFilter;
+        }
         if (statusFilter !== "all") q.isActive = statusFilter === "Active";
         if (categoryFilter !== "all") q.categoryId = categoryFilter;
         if (severityFilter !== "all") q.severity = severityFilter;
@@ -381,17 +452,21 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
         const res = await fetchActiveSlice(q);
         const noFilters =
           statusFilter === "all" &&
+          vendorFilter === "all" &&
           categoryFilter === "all" &&
           severityFilter === "all" &&
           noindexFilter === "all" &&
           seoTypeFilter === "all" &&
           !search.trim();
         if (noFilters) {
-          const count = isPrivilegedAdmin
-            ? Number(res?.total ?? 0)
-            : Array.isArray(res?.items)
-              ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length
-              : 0;
+          const count = Number(
+            res?.total ??
+              (isPrivilegedAdmin
+                ? 0
+                : Array.isArray(res?.items)
+                  ? res.items.filter((r) => isOwnerOrAssignedVendor(r, currentUser)).length
+                  : 0),
+          );
           setTabCounts((prev) => ({ ...prev, [activeTab]: count }));
           if (onListCount && activeTab === "all" && activeSection !== "Leads") {
             onListCount(activeSection, count);
@@ -401,7 +476,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
         // slice captures error state
       }
     },
-    [fetchActiveSlice, activeTabCfg.extraParams, isPrivilegedAdmin, currentUser, activeSection, activeTab, statusFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, search, onListCount],
+    [fetchActiveSlice, activeTabCfg.extraParams, isPrivilegedAdmin, currentUser, currentUserId, activeSection, activeTab, statusFilter, vendorFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, search, onListCount],
   );
 
   const refreshTabCounts = React.useCallback(() => {
@@ -414,8 +489,9 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
         const apiFn = val === "reviews" ? getReviewsApi : baseApi;
         return apiFn({
           page: 1,
-          limit: isPrivilegedAdmin ? 100 : 500,
+          limit: 1,
           isDeleted: val === "trash",
+          ...(!isPrivilegedAdmin && currentUserId ? { vendorBy: currentUserId } : {}),
           ...(t.extraParams || {}),
         }).then((res) => ({ val, res }));
       }),
@@ -426,13 +502,13 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
         if (r.status === "fulfilled") {
           const { val, res } = r.value;
           const { rows: fetchedRows, total: fetchedTotal } = extractRows(res);
-          next[val] = isPrivilegedAdmin ? fetchedTotal : fetchedRows.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length;
+          next[val] = Number(fetchedTotal ?? (isPrivilegedAdmin ? 0 : fetchedRows.filter((it) => isOwnerOrAssignedVendor(it, currentUser)).length));
         }
       });
       setTabCounts(next);
     });
     return () => { active = false; };
-  }, [activeSection, sectionTabs, isPrivilegedAdmin, currentUser]);
+  }, [activeSection, sectionTabs, isPrivilegedAdmin, currentUser, currentUserId]);
 
   React.useEffect(() => refreshTabCounts(), [refreshTabCounts]);
 
@@ -448,10 +524,10 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   React.useEffect(() => {
     const prev = prevFiltersRef.current;
     const sameCtx = prev.activeSection === activeSection && prev.activeTab === activeTab;
-    const changed = prev.statusFilter !== statusFilter || prev.categoryFilter !== categoryFilter || prev.severityFilter !== severityFilter || prev.noindexFilter !== noindexFilter || prev.seoTypeFilter !== seoTypeFilter;
-    prevFiltersRef.current = { activeSection, activeTab, statusFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter };
+    const changed = prev.statusFilter !== statusFilter || prev.vendorFilter !== vendorFilter || prev.categoryFilter !== categoryFilter || prev.severityFilter !== severityFilter || prev.noindexFilter !== noindexFilter || prev.seoTypeFilter !== seoTypeFilter;
+    prevFiltersRef.current = { activeSection, activeTab, statusFilter, vendorFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter };
     if (sameCtx && changed) handleFetch(lastBaseParamsRef.current);
-  }, [activeSection, activeTab, statusFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, handleFetch]);
+  }, [activeSection, activeTab, statusFilter, vendorFilter, categoryFilter, severityFilter, noindexFilter, seoTypeFilter, handleFetch]);
 
   const transformPayload = React.useCallback(
     async (_formData, { editingItem, basePayload }) => {
@@ -480,16 +556,119 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     [activeTab, activeTabCfg.extraParams, userRole, currentUser, activeSection],
   );
 
-  const handleAdd = React.useCallback(async (payload) => { const r = await activeSlice.add(payload); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
-  const handleEdit = React.useCallback(async (id, payload) => { const r = await activeSlice.edit(id, payload); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
-  const handleDelete = React.useCallback(async (id, permanent = false) => { const r = await activeSlice.remove(id, permanent); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
-  const handleBulkDelete = React.useCallback(async (d) => { const r = await activeSlice.bulkRemove(d); refreshTabCounts(); onMutationSuccess?.(); return r; }, [activeSlice, refreshTabCounts, onMutationSuccess]);
+  const handleAdd = React.useCallback(async (payload) => {
+    const r = await activeSlice.add(payload);
+    setTabCounts((prev) => ({ ...prev, [activeTab]: (prev[activeTab] ?? total) + 1 }));
+    if (onListCount && activeTab === "all" && activeSection !== "Leads") {
+      onListCount(activeSection, (tabCounts.all ?? total) + 1);
+    }
+    onMutationSuccess?.(activeSection);
+    return r;
+  }, [activeSlice, activeTab, activeSection, total, tabCounts.all, onListCount, onMutationSuccess]);
+  const handleEdit = React.useCallback(async (id, payload) => {
+    const r = await activeSlice.edit(id, payload);
+    onMutationSuccess?.(activeSection);
+    return r;
+  }, [activeSlice, activeSection, onMutationSuccess]);
+  const handleDelete = React.useCallback(async (id, permanent = false) => {
+    const r = await activeSlice.remove(id, permanent);
+    setTabCounts((prev) => ({ ...prev, [activeTab]: Math.max(0, (prev[activeTab] ?? total) - 1) }));
+    refreshTabCounts();
+    onMutationSuccess?.(activeSection);
+    return r;
+  }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
+  const handleBulkDelete = React.useCallback(async (d) => {
+    const r = await activeSlice.bulkRemove(d);
+    const removed = Array.isArray(d?.ids) ? d.ids.length : 1;
+    setTabCounts((prev) => ({ ...prev, [activeTab]: Math.max(0, (prev[activeTab] ?? total) - removed) }));
+    refreshTabCounts();
+    onMutationSuccess?.(activeSection);
+    return r;
+  }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
+
+  const handleExportCsv = React.useCallback(async () => {
+    const cfg = EXPORT_CONFIG[activeSection];
+    if (!cfg || !isPrivilegedAdmin || exportingCsv || rows.length === 0) return;
+    setExportingCsv(true);
+    try {
+      const q = {
+        isDeleted: activeTab === "trash",
+        ...(activeTabCfg.extraParams || {}),
+        ...(statusFilter !== "all" ? { isActive: statusFilter === "Active" } : {}),
+        ...(vendorFilter !== "all" ? { vendorBy: vendorFilter } : {}),
+        ...(categoryFilter !== "all" ? { categoryId: categoryFilter } : {}),
+        ...(severityFilter !== "all" ? { severity: severityFilter } : {}),
+        ...(seoTypeFilter !== "all" ? { type: seoTypeFilter } : {}),
+        ...(search.trim() ? { search: search.trim() } : {}),
+      };
+      const payload = await cfg.api(q);
+      if (!payload) return;
+      const blob = payload instanceof Blob ? payload : new Blob([String(payload)], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${cfg.filename}${activeTab === "trash" ? "-trash" : ""}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast(`${activeSection} CSV exported successfully`, "success");
+    } catch (err) {
+      showToast(err?.message || `Failed to export ${activeSection} CSV`, "error");
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [activeSection, isPrivilegedAdmin, exportingCsv, rows.length, activeTab, activeTabCfg.extraParams, statusFilter, vendorFilter, categoryFilter, severityFilter, seoTypeFilter, search]);
+
+  const filterCategoriesByVendor = React.useCallback(
+    (vendorId) => filterCategoriesByVendorList(allCategories, vendorId, usersMap, { isPrivilegedAdmin, currentUser }),
+    [allCategories, isPrivilegedAdmin, usersMap, currentUser],
+  );
+
+  const handleVendorChange = React.useCallback(
+    (nextVendor) => {
+      const clean = String(nextVendor || "").trim();
+      setSelectedVendor(clean);
+      const nextOpts = filterCategoriesByVendor(clean);
+      setSelectedCategoryId(nextOpts[0]?.value || "");
+    },
+    [filterCategoriesByVendor],
+  );
 
   const formFields = React.useCallback(
     ({ editingItem }) => {
-      if (activeSection === "Products") return activeTab === "reviews" ? getProductReviewFormFields({ products: targetItems, userRole }) : getProductFormFields({ editingProduct: editingItem, categoryOptions, vendorOptions, userRole });
+      const itemVendor = editingItem?.vendorBy?._id?.$oid || editingItem?.vendorBy?._id || editingItem?.vendorBy?.id || (typeof editingItem?.vendorBy === "string" ? editingItem.vendorBy : "") || "";
+      const activeVendor = selectedVendor !== null ? selectedVendor : itemVendor;
+      const scopedCategories = filterCategoriesByVendor(activeVendor);
+      if (activeSection === "Products") {
+        return activeTab === "reviews"
+          ? getProductReviewFormFields({ products: targetItems, userRole })
+          : getProductFormFields({
+              editingProduct: editingItem,
+              categoryOptions: scopedCategories,
+              vendorOptions,
+              selectedVendor,
+              onVendorChange: handleVendorChange,
+              selectedCategoryId,
+              onCategoryChange: setSelectedCategoryId,
+              userRole,
+            });
+      }
       if (activeSection === "Product Category") return getProductCategoryFormFields({ editingCategory: editingItem, vendorOptions, userRole });
-      if (activeSection === "Blogs") return activeTab === "reviews" ? getBlogReviewFormFields({ blogs: targetItems, userRole }) : getBlogFormFields({ editingBlog: editingItem, categoryOptions, vendorOptions, userRole });
+      if (activeSection === "Blogs") {
+        return activeTab === "reviews"
+          ? getBlogReviewFormFields({ blogs: targetItems, userRole })
+          : getBlogFormFields({
+              editingBlog: editingItem,
+              categoryOptions: scopedCategories,
+              vendorOptions,
+              selectedVendor,
+              onVendorChange: handleVendorChange,
+              selectedCategoryId,
+              onCategoryChange: setSelectedCategoryId,
+              userRole,
+            });
+      }
       if (activeSection === "Blog Category") return getBlogCategoryFormFields({ editingCategory: editingItem, vendorOptions, userRole });
       if (activeSection === "Leads") {
         const defaultCat = activeTab === "orders" ? "product" : activeTab === "trash" ? "enquiry" : activeTab;
@@ -497,12 +676,15 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       }
       return getSeoFormFields({ editingSeo: editingItem, vendorOptions, userRole });
     },
-    [activeSection, activeTab, categoryOptions, targetItems, leadProductOptions, leadCategory, vendorOptions, userRole],
+    [activeSection, activeTab, filterCategoriesByVendor, selectedVendor, handleVendorChange, selectedCategoryId, targetItems, leadProductOptions, leadCategory, vendorOptions, userRole],
   );
 
   const filterFields = React.useMemo(() => {
     const pick = (setter) => (v) => { setter(typeof v === "string" ? v : v?.value || "all"); setPage(1); };
     const fields = [{ type: "select", label: "Status", options: STATUS_OPTIONS, value: statusFilter, onChange: pick(setStatusFilter) }];
+    if (isPrivilegedAdmin) {
+      fields.push({ type: "select", label: "Vendor", options: [{ label: "All Vendors", value: "all" }, ...vendorOptions], value: vendorFilter, onChange: pick(setVendorFilter) });
+    }
     if ((activeSection === "Products" || activeSection === "Blogs") && (activeTab === "all" || activeTab === "trash")) {
       fields.push({ type: "select", label: "Category", options: [{ label: "All Categories", value: "all" }, ...categoryOptions], value: categoryFilter, onChange: pick(setCategoryFilter) });
     }
@@ -515,9 +697,9 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       );
     }
     return fields;
-  }, [activeSection, activeTab, statusFilter, categoryFilter, categoryOptions, severityFilter, noindexFilter, seoTypeFilter]);
+  }, [isPrivilegedAdmin, vendorOptions, vendorFilter, activeSection, activeTab, statusFilter, categoryFilter, categoryOptions, severityFilter, noindexFilter, seoTypeFilter]);
 
-  const hasActiveFilters = Boolean(search || statusFilter !== "all" || categoryFilter !== "all" || severityFilter !== "all" || noindexFilter !== "all" || seoTypeFilter !== "all");
+  const hasActiveFilters = Boolean(search || statusFilter !== "all" || vendorFilter !== "all" || categoryFilter !== "all" || severityFilter !== "all" || noindexFilter !== "all" || seoTypeFilter !== "all");
 
   const tabsWithCounts = React.useMemo(
     () =>
@@ -548,9 +730,13 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     handleEdit,
     handleDelete,
     handleBulkDelete,
+    handleExportCsv,
+    exportingCsv,
     handleSearchChange,
     resetFiltersOnly,
     resetSectionContext,
     setLeadCategory,
+    setSelectedVendor,
+    setSelectedCategoryId,
   };
 };

@@ -36,6 +36,7 @@ export const createBlogCategoryApi = crud.create;
 export const updateBlogCategoryApi = crud.update;
 export const deleteBlogCategoryApi = crud.delete;
 export const bulkDeleteBlogCategoriesApi = crud.bulkDelete;
+export const exportBlogCategoriesCsvApi = crud.exportCsv;
 
 export default {
   getBlogCategories: getBlogCategoriesApi,

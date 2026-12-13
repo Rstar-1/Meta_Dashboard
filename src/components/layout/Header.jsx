@@ -46,11 +46,11 @@ const getNotifId = (n) => n?.id || n?._id;
 const onRowEnter = (e) => { e.currentTarget.style.backgroundColor = "#f8fafc"; };
 const onRowLeave = (e) => { e.currentTarget.style.backgroundColor = "transparent"; };
 
-const NotificationItem = React.memo(({ item, index, isLast, busyId, onRead, onAction }) => {
+const NotificationItem = React.memo(({ item, index, isLast, isAdmin, busyId, onRead, onAction }) => {
   const [bg, fg] = AVATAR_TONES[index % AVATAR_TONES.length];
   const avatarSrc = resolveImagePath(item.actorAvatar || "");
   const id = getNotifId(item);
-  const showPendingActions = item.requiresAction && item.actionStatus === "pending";
+  const showPendingActions = isAdmin && item.requiresAction && item.actionStatus === "pending";
   const resolvedBadge = item.actionStatus === "accepted" || item.actionStatus === "declined";
 
   return (
@@ -74,8 +74,8 @@ const NotificationItem = React.memo(({ item, index, isLast, busyId, onRead, onAc
         </p>
         {showPendingActions && (
           <div className="flex items-center gap-8 mt-6" onClick={(e) => e.stopPropagation()}>
-            <Button text="Accept" version="v2" bg="success" color="white" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "accept")} />
-            <Button text="Decline" version="v2" bg="danger" variant="outline" border="danger" color="danger" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "decline")} />
+            <Button text="Accept" version="v0" bg="success" color="white" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "accept")} />
+            <Button text="Decline" version="v0" bg="danger" variant="outline" border="danger" color="danger" className="px-10 py-4 mini-text" disabled={busyId === id} onClick={() => onAction(id, "decline")} />
           </div>
         )}
         {!showPendingActions && resolvedBadge && (
@@ -84,7 +84,7 @@ const NotificationItem = React.memo(({ item, index, isLast, busyId, onRead, onAc
           </span>
         )}
       </div>
-      <span className="dot rounded-full mt-3" style={{ backgroundColor: item.unread ? "#7c3aed" : "transparent" }} />
+      <span className="dot rounded-full mt-3" style={{ backgroundColor: item.unread ? "var(--success)" : "transparent" }} />
     </div>
   );
 });
@@ -92,7 +92,7 @@ const NotificationItem = React.memo(({ item, index, isLast, busyId, onRead, onAc
 const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const { user } = useCurrentUser();
+  const { user, isAdmin } = useCurrentUser();
 
   const [failedSrc, setFailedSrc] = React.useState(null);
   const [openMenu, setOpenMenu] = React.useState(null);
@@ -101,7 +101,10 @@ const Header = () => {
   const notifTriggerRef = React.useRef(null);
 
   const hasToken = Boolean(user && typeof localStorage !== "undefined" && localStorage.getItem("token"));
-  const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery({ limit: 5 }, { skip: !hasToken, pollingInterval: 30000 });
+  const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery(
+    { limit: 5 },
+    { skip: !hasToken, pollingInterval: 10000, refetchOnFocus: true, refetchOnReconnect: true, refetchOnMountOrArgChange: true },
+  );
   const [markNotificationRead] = useMarkNotificationReadMutation();
   const [clearAllNotifications] = useClearAllNotificationsMutation();
   const [respondNotificationAction] = useRespondNotificationActionMutation();
@@ -116,10 +119,23 @@ const Header = () => {
 
   React.useEffect(() => {
     if (!hasToken) return undefined;
-    const onMutated = () => refetchNotifications();
+    refetchNotifications();
+    let timer = null;
+    const onMutated = () => {
+      refetchNotifications();
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => refetchNotifications(), 750);
+    };
     window.addEventListener("api-mutation-completed", onMutated);
-    return () => window.removeEventListener("api-mutation-completed", onMutated);
-  }, [hasToken, refetchNotifications]);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("api-mutation-completed", onMutated);
+    };
+  }, [hasToken, user?._id, user?.id, refetchNotifications]);
+
+  React.useEffect(() => {
+    if (hasToken && openMenu === "notifications") refetchNotifications();
+  }, [hasToken, openMenu, refetchNotifications]);
 
   const profile = React.useMemo(() => {
     const name = (user?.fullname || user?.name || "Admin User").trim();
@@ -146,11 +162,11 @@ const Header = () => {
   const toggleDarkMode = React.useCallback(() => setIsDarkMode((prev) => !prev), []);
 
   const markRead = React.useCallback((id) => {
-    if (id) markNotificationRead(id).catch(() => {});
+    if (id) markNotificationRead(id).catch(() => { });
   }, [markNotificationRead]);
 
   const clearAll = React.useCallback(() => {
-    clearAllNotifications().catch(() => {});
+    clearAllNotifications().catch(() => { });
   }, [clearAllNotifications]);
 
   const handleNotifAction = React.useCallback(async (id, action) => {
@@ -232,6 +248,7 @@ const Header = () => {
                       item={n}
                       index={index}
                       isLast={index === notifications.length - 1}
+                      isAdmin={isAdmin}
                       busyId={busyId}
                       onRead={markRead}
                       onAction={handleNotifAction}

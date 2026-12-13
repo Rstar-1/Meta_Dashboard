@@ -114,10 +114,17 @@ const getPublishedStatusField = (editingItem, userRole) => {
     : null;
 };
 
-const getVendorSelectField = (editingItem, userRole, vendorOptions = []) => {
+const getVendorSelectField = (
+  editingItem,
+  userRole,
+  vendorOptions = [],
+  selectedVendor,
+  onVendorChange,
+) => {
   const role = userRole ?? getCurrentRole?.();
   if (role && !isAdminOrDevAdmin(role)) return null;
   const val =
+    editingItem?.vendorBy?._id?.$oid ||
     editingItem?.vendorBy?._id ||
     editingItem?.vendorBy?.id ||
     (typeof editingItem?.vendorBy === "string" ? editingItem.vendorBy : "") ||
@@ -127,6 +134,10 @@ const getVendorSelectField = (editingItem, userRole, vendorOptions = []) => {
     "Select Vendor",
     [opt("Select Vendor (Optional)", ""), ...vendorOptions],
     val,
+    {
+      ...(selectedVendor != null ? { value: selectedVendor } : {}),
+      ...(onVendorChange ? { onChange: (v) => onVendorChange(readVal(v)) } : {}),
+    },
   );
 };
 
@@ -288,6 +299,52 @@ export const getUserFormFields = ({
   ];
 };
 
+export const getLocationFormFields = ({
+  editingLocation,
+  vendorOptions = [],
+  managerOptions = [],
+  hrOptions = [],
+  accountantOptions = [],
+  sidebarRole = "Vendor",
+  userRole,
+} = {}) => {
+  const isAdmin = isAdminOrDevAdmin(userRole ?? getCurrentRole?.());
+  const fields = [
+    textF("title", "Location Name", editingLocation?.title || "", "e.g. Main Office", { validation: REQ }),
+    textF("city", "City", editingLocation?.city || "", "City name", { validation: REQ }),
+    areaF("address", "Address", editingLocation?.address || "", "Full address", { validation: REQ }),
+    textF("lat", "Latitude", editingLocation?.lat ?? 48.8584, "e.g. 48.8584", { validation: REQ }),
+    textF("lng", "Longitude", editingLocation?.lng ?? 2.2945, "e.g. 2.2945", { validation: REQ }),
+    textF("pinLabel", "Map Pin Label", editingLocation?.pinLabel || "", "Label shown on the map"),
+    selF(
+      "mapType",
+      "Map Marker Style",
+      [opt("Landmark", "landmark"), opt("Pill", "pill")],
+      editingLocation?.mapType || "landmark",
+      { validation: REQ },
+    ),
+    fld("rating", "Rating", "number", editingLocation?.rating ?? 4.5, { min: 0, max: 5, step: 0.1 }),
+    imgF("image", "Location Image", editingLocation?.image ? [editingLocation.image] : []),
+  ];
+  if (isAdmin) {
+    const roleKey = String(sidebarRole).toLowerCase();
+    const assignmentKey = `${roleKey}By`;
+    const aliasKey = `${roleKey.charAt(0).toUpperCase()}${roleKey.slice(1)}By`;
+    const assignedTo = { vendor: vendorOptions, manager: managerOptions, hr: hrOptions, accountant: accountantOptions }[roleKey] || [];
+    fields.push(
+      selF(
+        assignmentKey,
+        `Assign ${sidebarRole}`,
+        [opt(`Select ${sidebarRole} (Optional)`, ""), ...assignedTo],
+        editingLocation?.[assignmentKey]?._id || editingLocation?.[assignmentKey] ||
+          editingLocation?.[aliasKey]?._id || editingLocation?.[aliasKey] || "",
+      ),
+    );
+    fields.push(swF("isActive", "Active", editingLocation?.isActive !== false));
+  }
+  return fields;
+};
+
 export const getLeadFormFields = ({
   editingLead,
   userRole,
@@ -427,10 +484,20 @@ export const getProductFormFields = ({
   unitOptions = PRODUCT_UNIT_OPTIONS,
   severityOptions = SEVERITY_OPTIONS,
   vendorOptions = [],
+  selectedVendor,
+  onVendorChange,
+  selectedCategoryId,
+  onCategoryChange,
   userRole,
 } = {}) => {
   const status = getPublishedStatusField(editingProduct, userRole);
-  const vendor = getVendorSelectField(editingProduct, userRole, vendorOptions);
+  const vendor = getVendorSelectField(
+    editingProduct,
+    userRole,
+    vendorOptions,
+    selectedVendor,
+    onVendorChange,
+  );
   const activeUnit = editingProduct?.unit || "Pcs";
   const matchedUnit = unitOptions.find(
     (o) => low(typeof o === "object" ? o.value : o) === low(activeUnit),
@@ -455,7 +522,12 @@ export const getProductFormFields = ({
       "e.g. Standard PVC Strip Curtain",
       { validation: REQ },
     ),
+    ...(vendor ? [vendor] : []),
     selF("categoryId", "Product Category", cat.options, cat.defaultValue, {
+      ...(selectedCategoryId != null ? { value: selectedCategoryId } : {}),
+      ...(onCategoryChange
+        ? { onChange: (v) => onCategoryChange(readVal(v)) }
+        : {}),
       validation: REQ,
     }),
     fld(
@@ -542,7 +614,6 @@ export const getProductFormFields = ({
       "In Stock Availability",
       editingProduct ? editingProduct.stockStatus : true,
     ),
-    ...(vendor ? [vendor] : []),
     ...(status ? [status] : []),
   ];
 };
@@ -691,9 +762,19 @@ export const getBlogFormFields = ({
   categoryOptions = [],
   userRole,
   vendorOptions = [],
+  selectedVendor,
+  onVendorChange,
+  selectedCategoryId,
+  onCategoryChange,
 } = {}) => {
   const status = getPublishedStatusField(editingBlog, userRole);
-  const vendor = getVendorSelectField(editingBlog, userRole, vendorOptions);
+  const vendor = getVendorSelectField(
+    editingBlog,
+    userRole,
+    vendorOptions,
+    selectedVendor,
+    onVendorChange,
+  );
   const cat = resolveCategorySelect(editingBlog, categoryOptions);
   return [
     textF(
@@ -703,7 +784,12 @@ export const getBlogFormFields = ({
       "e.g. Complete PVC Curtain Installation & Thermal Guide",
       { validation: REQ },
     ),
+    ...(vendor ? [vendor] : []),
     selF("categoryId", "Blog Category", cat.options, cat.defaultValue, {
+      ...(selectedCategoryId != null ? { value: selectedCategoryId } : {}),
+      ...(onCategoryChange
+        ? { onChange: (v) => onCategoryChange(readVal(v)) }
+        : {}),
       validation: REQ,
     }),
     textF(
@@ -753,7 +839,6 @@ export const getBlogFormFields = ({
         ? editingBlog.specifications
         : [{ name: "", value: "" }],
     ),
-    ...(vendor ? [vendor] : []),
     ...(status ? [status] : []),
   ];
 };

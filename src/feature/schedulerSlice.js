@@ -31,6 +31,7 @@ export const normalizeSchedule = (s) => {
     payload: s.payload && typeof s.payload === "object" ? s.payload : {},
     createdby,
     createdBy: createdby,
+    vendorBy: s.vendorBy || s.VendorBy || s.payload?.vendorBy || s.payload?.VendorBy || null,
     isActive,
     isDeleted: Boolean(s.isDeleted),
     createdAt: s.createdAt?.$date || s.createdAt || new Date().toISOString(),

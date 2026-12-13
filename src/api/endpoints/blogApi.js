@@ -36,6 +36,7 @@ export const createBlogApi = crud.create;
 export const updateBlogApi = crud.update;
 export const deleteBlogApi = crud.delete;
 export const bulkDeleteBlogsApi = crud.bulkDelete;
+export const exportBlogsCsvApi = crud.exportCsv;
 
 export default {
   getBlogs: getBlogsApi,

@@ -5,13 +5,40 @@ import {
   blogsTableColumns,
   enquiryLeadsColumns,
   leadsTableColumns,
+  locationTableColumns,
   manualLeadsColumns,
   ordersLeadsColumns,
   productCategoriesTableColumns,
   productsTableColumns,
   reviewsTableColumns,
+  scheduleTableColumns,
   seoTableColumns,
 } from "./tableColumns";
+
+const locationTabs = [
+  { name: "all", icon: "MapPin", title: "All Locations", table: false, filter: [] },
+  { name: "documents", icon: "Files", title: "Document", table: true, filter: [], columns: locationTableColumns, adminOnly: true },
+  { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: locationTableColumns, adminOnly: true },
+];
+const locationRoleSection = (name, icon = "Box") => ({
+  layoutSidebar: name,
+  name: name.toLowerCase(),
+  title: name,
+  icon,
+  tabs: locationTabs,
+});
+const schedulerTabs = [
+  { name: "scheduler", icon: "Calendar", title: "Scheduler", table: false, filter: [] },
+  { name: "documents", icon: "Files", title: "Documents", table: true, filter: [], columns: scheduleTableColumns, adminOnly: true },
+  { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: scheduleTableColumns, adminOnly: true },
+];
+const schedulerRoleSection = (name) => ({
+  layoutSidebar: name,
+  name: name.toLowerCase(),
+  title: name,
+  icon: "Box",
+  tabs: schedulerTabs,
+});
 
 export const DEFAULT_PAGE = [
   {
@@ -27,6 +54,12 @@ export const DEFAULT_PAGE = [
     icon: "Map",
     title: "Location",
     description: "Manage Location information",
+    layout: [
+      locationRoleSection("Vendor"),
+      locationRoleSection("Manager"),
+      locationRoleSection("HR"),
+      locationRoleSection("Accountant"),
+    ],
   },
   {
     name: "scheduler",
@@ -34,6 +67,12 @@ export const DEFAULT_PAGE = [
     icon: "Calendar",
     title: "Scheduler",
     description: "Manage Scheduler information",
+    layout: [
+      schedulerRoleSection("Vendor"),
+      schedulerRoleSection("Manager"),
+      schedulerRoleSection("HR"),
+      schedulerRoleSection("Accountant"),
+    ],
   },
   {
     name: "projects",
@@ -1383,5 +1422,8 @@ export const getPageConfigByPath = (pagePath, role = "") => {
   if (!pagePath) return undefined;
   const rolePages = getPagesForRole(role);
   const allPages = [DEFAULT_PAGE, VENDOR_PAGE, MANAGER_PAGE, HR_PAGE, ACCOUNTANT_PAGE].flat();
-  return rolePages.find((page) => page.path === pagePath) || allPages.find((page) => page.path === pagePath);
+  const rolePage = rolePages.find((page) => page.path === pagePath);
+  const sharedPage = allPages.find((page) => page.path === pagePath && page.layout?.length);
+  if (rolePage?.layout?.length || !sharedPage) return rolePage || allPages.find((page) => page.path === pagePath);
+  return { ...sharedPage, ...rolePage, layout: sharedPage.layout };
 };

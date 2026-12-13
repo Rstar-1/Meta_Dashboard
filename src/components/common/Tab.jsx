@@ -60,7 +60,7 @@ const Tab = React.memo(({
             tabs.map((tab) => {
                 const isObj = tab && typeof tab === "object";
                 return {
-                    name: isObj ? getFirstValue(tab, ["name", "label"]) : tab,
+                    name: isObj ? getFirstValue(tab, ["title", "label", "name"]) : tab,
                     count: isObj ? tab.count : null,
                     icon: isObj ? tab.icon : null,
                     value: isObj ? getFirstValue(tab, ["value", "name", "label"]) : tab,

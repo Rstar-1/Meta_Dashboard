@@ -36,6 +36,7 @@ export const createSeoApi = crud.create;
 export const updateSeoApi = crud.update;
 export const deleteSeoApi = crud.delete;
 export const bulkDeleteSeosApi = crud.bulkDelete;
+export const exportSeosCsvApi = crud.exportCsv;
 
 export default {
   getSeos: getSeosApi,

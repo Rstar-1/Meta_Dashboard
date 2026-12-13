@@ -166,3 +166,28 @@ export const seoTableColumns = [
   col("Last Crawled", "lastCrawled", "date", 120),
   ...commonTableColumns,
 ];
+
+export const locationTableColumns = [
+  checkCol(),
+  col("Location ID", "id", "code", 90),
+  ...auditCols(),
+  col("Location", "title", "profile", 180, { imageKey: "image", subKey: "pinLabel" }),
+  col("City", "city", "text", 120),
+  col("Address", "address", "desc", 220),
+  col("Latitude", "lat", "code", 100),
+  col("Longitude", "lng", "code", 100),
+  col("Map Type", "mapType", "badge", 100),
+  ...commonTableColumns,
+];
+
+export const scheduleTableColumns = [
+  checkCol(),
+  col("Task", "title", "text", 220),
+  ...auditCols(),
+  col("Role", "role", "badge", 120),
+  col("Category", "category", "badge", 160),
+  col("Priority", "priority", "severity", 100),
+  col("Scheduled At", "scheduledAt", "date", 170),
+  col("Publish Status", "publishStatus", "status", 130),
+  ...commonTableColumns,
+];
