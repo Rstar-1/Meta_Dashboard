@@ -345,6 +345,62 @@ export const getLocationFormFields = ({
   return fields;
 };
 
+export const getProjectFormFields = ({
+  editingProject,
+  activeTab = "github",
+  userRole,
+} = {}) => {
+  const status = getPublishedStatusField(editingProject, userRole);
+  const specsDefault =
+    Array.isArray(editingProject?.specifications) && editingProject.specifications.length
+      ? editingProject.specifications.map((s) => ({
+          name: s?.name || "",
+          token: s?.token ?? s?.value ?? "",
+        }))
+      : [{ name: "", token: "" }];
+  const defaultType =
+    editingProject?.type ||
+    (["github", "hostinger", "socialmedia"].includes(activeTab) ? activeTab : "github");
+
+  return [
+    textF(
+      "title",
+      "Project Title",
+      editingProject?.title || "",
+      "e.g. Single Repo",
+      { validation: REQ },
+    ),
+    areaF(
+      "description",
+      "Description",
+      editingProject?.description || "",
+      "Describe this project workspace...",
+    ),
+    selF(
+      "type",
+      "Workspace Type",
+      [
+        opt("GitHub", "github"),
+        opt("Hostinger", "hostinger"),
+        opt("Social Media", "socialmedia"),
+      ],
+      defaultType,
+      { validation: REQ },
+    ),
+    bulkKv(
+      "specifications",
+      "Credentials & Environment Keys",
+      "name",
+      "Variable Name",
+      "token",
+      "Token / Value",
+      "Add Credential",
+      specsDefault,
+    ),
+    ...(status ? [status] : []),
+  ];
+};
+
 export const getLeadFormFields = ({
   editingLead,
   userRole,

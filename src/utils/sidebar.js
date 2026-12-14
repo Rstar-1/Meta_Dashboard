@@ -77,9 +77,10 @@ export const DEFAULT_PAGE = [
   {
     name: "projects",
     path: "/management/projects",
-    icon: "Management",
-    title: "Projects",
-    description: "Manage Projects information",
+    icon: "Builder",
+    title: "Project Workspaces",
+    description:
+      "Manage GitHub, Hostinger, and Social Media integration credentials & project workspaces",
     category: "Features",
     layout: [
       {
@@ -99,17 +100,18 @@ export const DEFAULT_PAGE = [
             filter: ["status", "id"],
           },
           {
-            name: "clarity",
-            icon: "Google Analytics",
-            title: "Clarity",
+            name: "socialmedia",
+            icon: "CopyLink",
+            title: "Social Media",
             table: false,
             filter: ["status", "id"],
           },
           {
-            name: "ai",
-            icon: "AI",
-            title: "AI",
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
             table: false,
+            adminOnly: true,
             filter: ["status", "id"],
           },
         ],
@@ -334,7 +336,7 @@ export const DEFAULT_PAGE = [
     path: "/management/manager",
     icon: "Box",
     title: "Manager",
-    description: "Manage manger information",
+    description: "Manage manager information",
     category: "Management",
     layout: [
       {
@@ -349,7 +351,7 @@ export const DEFAULT_PAGE = [
             icon: "WhatsApp",
             title: "WhatsApp",
             table: true,
-            filter: ["status", "id"],
+            filter: [],
             columns: [],
           },
           {
@@ -357,7 +359,7 @@ export const DEFAULT_PAGE = [
             icon: "Google",
             title: "Gmail",
             table: true,
-            filter: ["status", "id"],
+            filter: [],
             columns: [],
           },
           {
@@ -378,19 +380,11 @@ export const DEFAULT_PAGE = [
         description: "Manage Social Media information",
         tabs: [
           {
-            name: "Yoututbe",
+            name: "youtube",
             icon: "YouTube",
             title: "YouTube",
             table: true,
-            filter: ["status", "id"],
-            columns: [],
-          },
-          {
-            name: "gmail",
-            icon: "Google",
-            title: "Gmail",
-            table: true,
-            filter: ["status", "id"],
+            filter: [],
             columns: [],
           },
           {

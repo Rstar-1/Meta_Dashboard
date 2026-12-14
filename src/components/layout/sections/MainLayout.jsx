@@ -320,11 +320,30 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
             {children}
 
             {showCards && (
-              <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
-                {filteredData.map((item, idx) => (
-                  <EntityCard key={getId(item) || idx} item={item} isTrash={isTrashTab} defaultDescription={defaultDescription} renderBody={renderCardBody} onClick={onCardClick} onEdit={editHandler} onDelete={onDelete} />
-                ))}
-              </div>
+              (loading || submitting) && filteredData.length === 0 ? (
+                <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
+                  {[1, 2, 3].map((idx) => <Skeleton key={idx} variant="card" />)}
+                </div>
+              ) : filteredData.length === 0 ? (
+                <div className="bg-white rounded-5 p-24 text-center">
+                  <p className="small-text text-gray">No {itemName} found.</p>
+                </div>
+              ) : (
+                <div className="grid-cols-3 md-grid-cols-2 sm-grid-cols-1 gap-12">
+                  {filteredData.map((item, idx) => (
+                    <EntityCard
+                      key={getId(item) || idx}
+                      item={item}
+                      isTrash={isTrashTab}
+                      defaultDescription={defaultDescription}
+                      renderBody={renderCardBody}
+                      onClick={onCardClick ? (clicked) => onCardClick(clicked, editHandler) : undefined}
+                      onEdit={editHandler}
+                      onDelete={onDelete}
+                    />
+                  ))}
+                </div>
+              )
             )}
 
             {showTable && activeTabConfig.table !== false && resolvedColumns.length > 0 && (

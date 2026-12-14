@@ -119,12 +119,19 @@ export const socialApi = apiSlice.injectEndpoints({
       ],
     }),
     createSocialPost: builder.mutation({
-      query: ({ projectId, youtubeToken, facebookToken, instagramToken, ...data }) => ({
-        url: "/api/social/posts",
-        method: "POST",
-        data,
-        headers: buildSocialHeaders({ projectId, youtubeToken, facebookToken, instagramToken }),
-      }),
+      query: (arg = {}) => {
+        if (typeof FormData !== "undefined" && arg instanceof FormData) {
+          return { url: "/api/social/posts", method: "POST", data: arg };
+        }
+        const { projectId, youtubeToken, facebookToken, instagramToken, formData, ...data } = arg;
+        const payload = typeof FormData !== "undefined" && formData instanceof FormData ? formData : data;
+        return {
+          url: "/api/social/posts",
+          method: "POST",
+          data: payload,
+          headers: buildSocialHeaders({ projectId, youtubeToken, facebookToken, instagramToken }),
+        };
+      },
       invalidatesTags: [
         { type: "Social", id: "OVERVIEW" },
         { type: "Social", id: "POSTS" },
@@ -132,10 +139,11 @@ export const socialApi = apiSlice.injectEndpoints({
       ],
     }),
     updateSocialPost: builder.mutation({
-      query: ({ id, ...data }) => ({
+      query: ({ id, projectId, youtubeToken, facebookToken, instagramToken, formData, ...data }) => ({
         url: `/api/social/posts/${encodeURIComponent(id)}`,
         method: "PUT",
-        data,
+        data: typeof FormData !== "undefined" && formData instanceof FormData ? formData : data,
+        headers: buildSocialHeaders({ projectId, youtubeToken, facebookToken, instagramToken }),
       }),
       invalidatesTags: [
         { type: "Social", id: "OVERVIEW" },

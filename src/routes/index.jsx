@@ -12,6 +12,7 @@ const Manager = React.lazy(() => import("../pages/manager/Manager"));
 const HR = React.lazy(() => import("../pages/hr/HR"));
 const Accountant = React.lazy(() => import("../pages/accountant/Accountant"));
 const Builder = React.lazy(() => import("../pages/builder/Builder"));
+const Project = React.lazy(() => import("../pages/project/Project"));
 const Roles = React.lazy(() => import("../pages/settings/Roles"));
 const Users = React.lazy(() => import("../pages/settings/Users"));
 const Login = React.lazy(() => import("../pages/auth/Login"));
@@ -55,6 +56,7 @@ const AppRoutes = () => {
             <Route path="management/accountant" element={<Accountant />} />
             <Route path="overview/accountant" element={<Accountant />} />
             <Route path="management/builder" element={<Builder />} />
+            <Route path="management/projects" element={<Project />} />
             <Route path="profile" element={<Navigate to="/settings/profile" replace />} />
             <Route path="settings/profile" element={<Profile />} />
             <Route path="settings/roles" element={<Roles />} />
