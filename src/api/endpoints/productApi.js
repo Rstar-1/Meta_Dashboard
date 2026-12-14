@@ -49,6 +49,7 @@ export const createProductApi = crud.create;
 export const updateProductApi = crud.update;
 export const deleteProductApi = crud.delete;
 export const bulkDeleteProductsApi = crud.bulkDelete;
+export const bulkUploadProductsApi = crud.bulkUpload;
 export const exportProductsCsvApi = crud.exportCsv;
 
 const reviewCrud = createCrudApi("/api/reviews");

@@ -241,3 +241,9 @@ body.privacy-protected {
     outline: none !important;
     box-shadow: none !important;
 }
+
+.leaflet-popup-content-wrapper {
+    padding: 2px !important;
+    border-radius: 5px !important;
+    box-shadow: none !important;
+}

@@ -1,4 +1,5 @@
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import MainLayout from "../../components/layout/sections/MainLayout";
@@ -6,13 +7,56 @@ import Image from "../../components/common/Image";
 import Button from "../../components/common/Button";
 import { useLocationCrud } from "../../components/forms/sections/CrudForm";
 
-const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-}[char]));
+const MapToggle = React.memo(({ location, mode = "pin" }) => {
+  if (mode === "popup") {
+    return (
+      <div className="location-map-popup">
+        <h3 className="headmini-text text-dark font-500">
+          {location.title || location.city || "Location"}
+        </h3>
+        <p className="mini-text text-gray mt-2">{location.address || ""}</p>
+      </div>
+    );
+  }
+
+  if (mode === "card") {
+    return (
+      <div className="bg-white rounded-5 p-8 flex items-center gap-10" style={{ position: "absolute", left: 14, bottom: 14, maxWidth: 300, zIndex: 500 }}>
+        {location.image && <Image src={location.image} alt="" loading="eager" className="rounded-5 object-cover w-25 flex" style={{ height: 60 }} />}
+        <div className="w-75">
+          <div className="flex items-center gap-6">
+            <p className="mini-text font-400 text-danger">{location.city}</p>
+            <p className="mini-text font-400 text-dark">★ {Number(location.rating || 4.5).toFixed(1)}</p>
+          </div>
+          <h4 className="headmini-text font-500 text-dark line-clamp1 mt-2">{location.title}</h4>
+          <p className="mini-text text-gray line-clamp1">{location.address}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const isLandmark = location.mapType === "landmark" && location.image;
+  return (
+    <div
+      className="bg-white rounded-5 p-6 flex items-center gap-6"
+      style={{ maxWidth: "90px" }}
+    >
+      {isLandmark ? (
+        <Image
+          src={location.image}
+          alt=""
+          loading="eager"
+          className="object-cover flex rounded-5"
+          style={{ width: 20, height: 20 }}
+        />
+      ) : (
+        <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#2563eb" }} />
+      )}
+      <p className="mini-text text-gray font-500 line-clamp1">{location.title || location.pinLabel || "Pin"}</p>
+    </div>
+  );
+});
+MapToggle.displayName = "MapToggle";
 
 const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
   const mapElement = React.useRef(null);
@@ -51,23 +95,14 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
     markers.current = locations
       .filter((location) => Number.isFinite(location.lat) && Number.isFinite(location.lng))
       .map((location) => {
-        const pin = location.mapType === "landmark" && location.image
-          ? `<img src="${escapeHtml(location.image)}" alt="" style="width:20px;height:20px;border-radius:50%;object-fit:cover">`
-          : `<span style="width:8px;height:8px;border-radius:50%;background:#2563eb"></span>`;
         const icon = L.divIcon({
           className: "location-map-pin",
-          html: `<div style="display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:20px;background:#fff;color:#0f172a;border:1px solid #cbd5e1;box-shadow:0 3px 10px #0f172a38;font:600 11px sans-serif;white-space:nowrap">${pin}<span>${escapeHtml(location.pinLabel || location.rating || "Pin")}</span></div>`,
-          iconSize: [140, 32],
-          iconAnchor: [70, 16],
+          html: renderToStaticMarkup(<MapToggle location={location} mode="pin" />),
+          iconSize: [90, 32],
+          iconAnchor: [45, 16],
         });
         const marker = L.marker([location.lat, location.lng], { icon, locationId: location.id }).addTo(map);
-        const popup = document.createElement("div");
-        const title = document.createElement("strong");
-        title.textContent = location.title || location.city || "Location";
-        const address = document.createElement("p");
-        address.textContent = location.address || "";
-        popup.append(title, address);
-        marker.bindPopup(popup);
+        marker.bindPopup(renderToStaticMarkup(<MapToggle location={location} mode="popup" />));
         marker.on("click", () => onSelect(location));
         return marker;
       });
@@ -80,11 +115,14 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
   }, [locations, onSelect]);
 
   React.useEffect(() => {
-    const marker = markers.current.find((entry) => entry.options.locationId === selectedLocation?.id);
-    if (marker) {
-      marker.openPopup();
-      mapInstance.current?.panTo(marker.getLatLng());
-    }
+    markers.current.forEach((entry) => {
+      const isActive = entry.options.locationId === selectedLocation?.id;
+      entry.setZIndexOffset(isActive ? 1000 : 0);
+      if (isActive) {
+        entry.openPopup();
+        mapInstance.current?.panTo(entry.getLatLng());
+      }
+    });
   }, [selectedLocation?.id]);
 
   const fitPins = React.useCallback(() => {
@@ -97,19 +135,7 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
   return (
     <div className="relative w-full h-full overflow-hidden">
       <div ref={mapElement} style={{ position: "absolute", inset: 0, zIndex: 1 }} />
-      {selectedLocation && (
-        <div className="bg-white rounded-5 p-8 flex items-center gap-10" style={{ position: "absolute", left: 14, bottom: 14, maxWidth: 300, zIndex: 500 }}>
-          {selectedLocation.image && <Image src={selectedLocation.image} alt="" className="rounded-5 object-cover w-25 flex" style={{ height: 60 }} />}
-          <div className="w-75">
-            <div className="flex items-center gap-6">
-              <p className="mini-text font-400 text-danger">{selectedLocation.city}</p>
-              <p className="mini-text font-400 text-dark">★ {Number(selectedLocation.rating || 4.5).toFixed(1)}</p>
-            </div>
-            <h4 className="headmini-text font-500 text-dark line-clamp1 mt-2">{selectedLocation.title}</h4>
-            <p className="mini-text text-gray line-clamp1">{selectedLocation.address}</p>
-          </div>
-        </div>
-      )}
+      {selectedLocation && <MapToggle location={selectedLocation} mode="card" />}
       <div className="grid-cols-1 gap-6" style={{ position: "absolute", right: 12, bottom: 14, zIndex: 500 }}>
         <Button version="icon" bg="white" color="dark" icon="Send" title="Fit locations" onClick={fitPins} className="d-shadow border-ec" />
         <div className="bg-white rounded-5 grid-cols-1 overflow-hidden">

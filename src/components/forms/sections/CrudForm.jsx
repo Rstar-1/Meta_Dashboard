@@ -463,6 +463,8 @@ export const useVendorCrud = (initialSectionKey, { withSidebarCounts = true } = 
     onSubmitForm,
     onDelete,
     onBulkDelete,
+    onBulkUpload: isAdmin && catalogTab !== "reviews" ? catalog.handleBulkUpload : undefined,
+    bulkUploadFormat: isAdmin && catalogTab !== "reviews" ? catalog.bulkUploadFormat : null,
     onExportCsv: isAdmin ? catalog.handleExportCsv : undefined,
     exportingCsv: catalog.exportingCsv,
   };

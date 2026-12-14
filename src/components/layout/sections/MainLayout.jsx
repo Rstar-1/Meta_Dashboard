@@ -6,10 +6,12 @@ import Tab from "../../common/Tab";
 import Icon from "../../common/Icon";
 import Table from "../../common/Table";
 import Skeleton from "../../common/Skeleton";
+import Modal from "../../common/Modal";
+import Fields from "../../forms/Fields";
 import { FilterBar, matchesFilters } from "../../forms/sections/FilterForm";
 import { CrudModal } from "../../forms/sections/CrudForm";
 import { getPageConfigByPath } from "../../../utils/sidebar";
-import { formatDate, useCurrentUser } from "../../../utils";
+import { buildSampleCsv, formatDate, showToast, useCurrentUser } from "../../../utils";
 
 const ITEMS_PER_PAGE = 5;
 const SYNC_EVENT = "sidebar-toggle-sync";
@@ -94,7 +96,8 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
     hasActiveFilters: controlledHasActiveFilters, onClearAllFilters: controlledOnClearAllFilters, entityName, itemName = "items",
     data = [], columns = [], loading = false, tableTitle, tableSubtitle, searchPlaceholder, maxVisibleColumns = 5,
     minWidth = "1050px", collapsible = true, showTable = true, showCards = false, defaultDescription = "", renderCardBody,
-    onCardClick, showModal = true, showAddButton = true, addBtnText, onExportCsv, exportCsvText = "Export CSV", exportingCsv = false,
+    onCardClick, showModal = true, showAddButton = true, addBtnText, onBulkUpload, bulkUploadFormat = null,
+    onExportCsv, exportCsvText = "Export CSV", exportingCsv = false,
     formFields = [], onFormChange, onSubmitForm,
     onDelete, onBulkDelete, customModal, children, modalsize = "sm",
   } = props;
@@ -128,6 +131,10 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const [selectedIds, setSelectedIds] = React.useState([]);
   const [modal, setModal] = React.useState({ open: false, item: null });
   const [submitting, setSubmitting] = React.useState(false);
+  const [bulkModalOpen, setBulkModalOpen] = React.useState(false);
+  const [formatModalOpen, setFormatModalOpen] = React.useState(false);
+  const [bulkFile, setBulkFile] = React.useState(null);
+  const [bulkUploading, setBulkUploading] = React.useState(false);
 
   const hasSidebar = showSidebar ?? derivedSidebar.length > 0;
   const resolvedEntity = entityName || activeSection.layoutSidebar || activeSection.title || pageConfig.title || "Item";
@@ -184,6 +191,34 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
       setSubmitting(false);
     }
   }, [onSubmitForm]);
+  const handleBulkUploadSubmit = React.useCallback(async () => {
+    if (!onBulkUpload || !bulkFile || bulkUploading) return;
+    setBulkUploading(true);
+    setSubmitting(true);
+    try {
+      await onBulkUpload(bulkFile);
+      setBulkModalOpen(false);
+      setBulkFile(null);
+    } catch (err) {
+      showToast(err?.message || `Failed to upload ${resolvedEntity} CSV`, "error");
+    } finally {
+      setBulkUploading(false);
+      setSubmitting(false);
+    }
+  }, [onBulkUpload, bulkFile, bulkUploading, resolvedEntity]);
+  const handleDownloadSampleCsv = React.useCallback(() => {
+    const csv = buildSampleCsv(bulkUploadFormat);
+    if (!csv) return;
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = bulkUploadFormat?.filename || "sample.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }, [bulkUploadFormat]);
   const canAddHere = showAddButton && hasModalFields && !isTrashTab;
   const editHandler = hasModalFields && !isTrashTab ? handleOpenEdit : undefined;
 
@@ -212,17 +247,22 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const resolvedHeaderSub = headerSub ?? (activeSidebarItem.description || activeSection.description || pageConfig.description);
 
   const canExportCsv = Boolean(isAdmin && onExportCsv);
+  const canBulkAdd = Boolean(isAdmin && canAddHere && onBulkUpload);
+  const canViewFormat = Boolean(isAdmin && canAddHere && bulkUploadFormat);
   const isExportDisabled = exportingCsv || filteredData.length === 0;
-  const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canExportCsv || canAddHere ? (
+  const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canExportCsv || canBulkAdd || canViewFormat || canAddHere ? (
     <div className="flex items-center gap-8">
-      {selectedIds.length > 0 && onBulkDelete && (
-        <Button text={`Delete (${selectedIds.length})`} version="v2" bg="danger" variant="outline" border="danger" color="white" icon="Trash" onClick={async () => { await onBulkDelete(selectedIds, isTrashTab); setSelectedIds([]); }} />
-      )}
-      {canExportCsv && (
-        <Button text={exportingCsv ? "Exporting..." : exportCsvText} version="v2" bg="secondary" variant="outline" border="secondary" color="white" icon="Download" disabled={isExportDisabled} onClick={() => !isExportDisabled && onExportCsv()} />
+      {canBulkAdd && (
+        <Button text={`Bulk Add ${resolvedEntity}`} version="v2" bg="primary" border="primary" color="white" onClick={() => { setBulkFile(null); setBulkModalOpen(true); }} />
       )}
       {canAddHere && (
-        <Button text={addBtnText || `Add ${resolvedEntity}`} version="v2" bg="primary" variant="outline" border="primary" color="white" icon="Plus" onClick={() => handleOpenAdd(null)} />
+        <Button text={addBtnText || `Add ${resolvedEntity}`} version="v2" bg="primary" variant="outline" border="primary" color="white" onClick={() => handleOpenAdd(null)} />
+      )}
+      {selectedIds.length > 0 && onBulkDelete && (
+        <Button title={`Delete (${selectedIds.length})`} version="icon" bg="danger" variant="outline" border="danger" color="white" icon="Trash" onClick={async () => { await onBulkDelete(selectedIds, isTrashTab); setSelectedIds([]); }} />
+      )}
+      {canExportCsv && (
+        <Button title={exportingCsv ? "Exporting..." : exportCsvText} version="icon" bg="secondary" variant="outline" border="secondary" color="white" icon="Download" disabled={isExportDisabled} onClick={() => !isExportDisabled && onExportCsv()} />
       )}
     </div>
   ) : null);
@@ -336,6 +376,84 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
                 onSubmit={handleFormSubmit}
                 size={modalsize}
               />
+            )}
+
+            {canBulkAdd && bulkModalOpen && (
+              <Modal
+                isOpen={bulkModalOpen}
+                onClose={() => { if (!bulkUploading) { setBulkModalOpen(false); setBulkFile(null); } }}
+                title={`Bulk Add ${resolvedEntity}`}
+                size="md"
+                footer={null}
+              >
+                <div className="p-16 flex flex-column gap-12">
+                  <Fields
+                    type="dragfile"
+                    label={`Upload ${resolvedEntity} CSV (.csv exported from Excel)`}
+                    accept=".csv,text/csv"
+                    multiple={false}
+                    value={bulkFile ? [bulkFile] : []}
+                    onChange={(val) => {
+                      const picked = Array.isArray(val) ? val[0] : val;
+                      setBulkFile(picked || null);
+                    }}
+                  />
+                  {bulkUploadFormat && (
+                    <div className="flex items-center justify-between bg-forth p-10 rounded-5 border-ec">
+                      <p className="mini-text text-gray">Need the Excel/CSV column structure?</p>
+                      <div className="flex items-center gap-8">
+                        <Button text="View Format" version="v0" bg="white" color="primary" border="primary" variant="outline" onClick={() => setFormatModalOpen(true)} />
+                        <Button text="Sample CSV" version="v0" bg="secondary" color="white" icon="Download" onClick={handleDownloadSampleCsv} />
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-end gap-8 mt-6">
+                    <Button text="Cancel" version="v2" bg="forth" color="gray" disabled={bulkUploading} onClick={() => { setBulkModalOpen(false); setBulkFile(null); }} />
+                    <Button text={bulkUploading ? "Uploading..." : "Upload CSV"} version="v2" bg="primary" color="white" icon="Upload" disabled={!bulkFile || bulkUploading} onClick={handleBulkUploadSubmit} />
+                  </div>
+                </div>
+              </Modal>
+            )}
+
+            {canViewFormat && formatModalOpen && (
+              <Modal
+                isOpen={formatModalOpen}
+                onClose={() => setFormatModalOpen(false)}
+                title={bulkUploadFormat.title || `${resolvedEntity} Bulk CSV Format`}
+                size="lg"
+                footer={null}
+              >
+                <div className="p-16 flex flex-column gap-12">
+                  <div className="flex items-center justify-between gap-8">
+                    <p className="small-text text-gray">Save your Excel sheet as CSV (UTF-8) using the headers below before uploading.</p>
+                    <Button text="Download Sample CSV" version="v2" bg="primary" color="white" icon="Download" onClick={handleDownloadSampleCsv} />
+                  </div>
+                  <div className="border-ec rounded-5 overflow-auto" style={{ maxHeight: "55vh" }}>
+                    <table className="w-full" style={{ borderCollapse: "collapse" }}>
+                      <thead>
+                        <tr className="bg-primary text-white">
+                          <th className="p-10 text-left mini-text font-600">Column Header</th>
+                          <th className="p-10 text-left mini-text font-600">Required</th>
+                          <th className="p-10 text-left mini-text font-600">Notes / Allowed Values</th>
+                          <th className="p-10 text-left mini-text font-600">Example</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {bulkUploadFormat.columns.map((col) => (
+                          <tr key={col.header} className="bordb">
+                            <td className="p-10 small-text font-600 text-dark">{col.header}</td>
+                            <td className="p-10 mini-text">
+                              <Badge size="sm" variant="status" text={col.required ? "Required" : "Optional"} />
+                            </td>
+                            <td className="p-10 mini-text text-gray">{col.note}</td>
+                            <td className="p-10 mini-text text-primary font-500">{col.example}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </Modal>
             )}
 
             {customModal}

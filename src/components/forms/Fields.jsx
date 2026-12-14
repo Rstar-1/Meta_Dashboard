@@ -716,11 +716,11 @@ const BulkImageField = React.memo(({ value, onChange, cols = 3, max = 5, helperT
       files.map((file) =>
         file instanceof File
           ? new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onload = (ev) => resolve(ev.target.result);
-              reader.onerror = () => resolve("");
-              reader.readAsDataURL(file);
-            })
+            const reader = new FileReader();
+            reader.onload = (ev) => resolve(ev.target.result);
+            reader.onerror = () => resolve("");
+            reader.readAsDataURL(file);
+          })
           : Promise.resolve(file),
       ),
     ).then((items) => onChange?.([...rawImages, ...items.filter(Boolean)].slice(0, max)));
@@ -1157,6 +1157,151 @@ const SelectionGroup = React.memo(({ type, options = [], value, onChange, positi
   );
 });
 SelectionGroup.displayName = "SelectionGroup";
+
+const formatScheduleDateKey = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+const formatScheduleTime = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? "10:00 AM"
+    : date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true });
+};
+
+export const ScheduleCalendar = React.memo(({
+  items = [],
+  categoryFilter = "all",
+  categories = [],
+  onCategoryChange,
+  onDayAdd,
+  onItemEdit,
+  className = "",
+  style = {},
+}) => {
+  const today = React.useMemo(() => new Date(), []);
+  const [month, setMonth] = React.useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const monthIndex = month.getMonth();
+  const year = month.getFullYear();
+  const todayKey = formatScheduleDateKey(today);
+
+  const eventsByDay = React.useMemo(() => {
+    const grouped = {};
+    items.forEach((item) => {
+      const key = formatScheduleDateKey(item.scheduledAt);
+      if (key) (grouped[key] ||= []).push(item);
+    });
+    Object.values(grouped).forEach((events) => {
+      events.sort((left, right) => new Date(left.scheduledAt) - new Date(right.scheduledAt));
+    });
+    return grouped;
+  }, [items]);
+
+  const cells = React.useMemo(() => {
+    const offset = new Date(year, monthIndex, 1).getDay();
+    const days = new Date(year, monthIndex + 1, 0).getDate();
+    const total = Math.ceil((offset + days) / 7) * 7;
+    return Array.from({ length: total }, (_, index) => {
+      const day = index - offset + 1;
+      return day < 1 || day > days
+        ? null
+        : { day, key: `${year}-${pad(monthIndex + 1)}-${pad(day)}` };
+    });
+  }, [year, monthIndex]);
+
+  const shiftMonth = (amount) => setMonth((date) => new Date(date.getFullYear(), date.getMonth() + amount, 1));
+  const categoryOptions = React.useMemo(
+    () => [{ label: "All Categories", value: "all" }, ...categories.map((category) => ({ label: category, value: category }))],
+    [categories],
+  );
+
+  return (
+    <div className={className} style={style}>
+      <div className="flex items-center justify-between gap-12">
+        <div className="w-20">
+          <SelectMenu
+            variant="box"
+            value={categoryFilter}
+            options={categoryOptions}
+            onChange={(value) => onCategoryChange?.(typeof value === "string" ? value : value?.value || "all")}
+            placeholder="All Categories"
+            boxConfig={{ version: "v1" }}
+          />
+        </div>
+        <div className="flex items-center gap-8">
+          <Button type="button" icon="ChevronLeft" version="icon" bg="transparent" color="gray" border="gray" onClick={() => shiftMonth(-1)} aria-label="Previous month" />
+          <p className="px-18 py-8 rounded-5 small-text bg-white border-ec">{MONTH_NAMES[monthIndex]} {year}</p>
+          <Button type="button" icon="ChevronRight" version="icon" bg="transparent" color="gray" border="gray" onClick={() => shiftMonth(1)} aria-label="Next month" />
+        </div>
+      </div>
+
+      <div className="border-ec rounded-5 overflow-hidden mt-10">
+        <div className="grid-cols-7 bordb bg-primary">
+          {DAY_NAMES_SUN.map((day) => <div key={day} className="p-10 small-text font-500 text-white uppercase">{day}</div>)}
+        </div>
+        <div className="grid-cols-7 bordb">
+          {cells.map((cell, index) => {
+            const dayEvents = cell ? eventsByDay[cell.key] || [] : [];
+            const isToday = cell?.key === todayKey;
+            return (
+              <div
+                key={cell?.key || `empty-${index}`}
+                onClick={() => cell && onDayAdd?.(cell.key)}
+                style={{
+                  minHeight: 120,
+                  padding: 8,
+                  borderRight: (index + 1) % 7 === 0 ? "none" : "1px solid var(--tertiary)",
+                  borderBottom: index >= cells.length - 7 ? "none" : "1px solid var(--tertiary)",
+                  backgroundColor: cell ? "var(--white)" : "var(--forth)",
+                  cursor: cell ? "pointer" : "default",
+                }}
+              >
+                {cell && (
+                  <>
+                    <p className="small-text font-500 icon rounded-5" style={isToday ? { backgroundColor: "var(--primary)", color: "var(--white)" } : { color: "var(--gray)" }}>
+                      {cell.day}
+                    </p>
+                    <div className="grid-cols-1 gap-6 mt-6">
+                      {dayEvents.map((event) => {
+                        const published = event.publishStatus === "Published";
+                        const failed = event.publishStatus === "Failed";
+                        return (
+                          <div
+                            key={event.id}
+                            onClick={(clickEvent) => { clickEvent.stopPropagation(); onItemEdit?.(event); }}
+                            className="p-10 rounded-5 border cursor-pointer bg-forth"
+                          >
+                            <div className="grid-cols-2 items-center gap-4 mb-4">
+                              <p className="mini-text font-500 text-gray">
+                                {formatScheduleTime(event.scheduledAt)}
+                              </p>
+                              <p className="mini-text font-400 uppercase line-clamp1 text-right" style={{ color: published ? "var(--success)" : failed ? "var(--danger)" : "var(--primary)" }}>
+                                {published ? "Published" : failed ? "Failed" : event.category}
+                              </p>
+                            </div>
+                            <div className="flex items-center gap-6">
+                              <span className="rounded-5 flex items-center justify-center icon" style={{ backgroundColor: published ? "var(--success)" : failed ? "var(--danger)" : "var(--primary)", color: "var(--white)" }}>
+                                <Icon name={published ? "Check" : failed ? "Alert" : "Calendar"} width="10" height="10" />
+                              </span>
+                              <p className="small-text font-500 text-dark line-clamp1">{event.title}</p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <p className="mini-text text-gray mt-8">Select a date to create a schedule. Select an event to edit it.</p>
+    </div>
+  );
+});
+ScheduleCalendar.displayName = "ScheduleCalendar";
 
 const Fields = React.memo(
   ({
@@ -1598,12 +1743,26 @@ const Fields = React.memo(
             />
           );
 
+        case "schedule-calendar":
+          return (
+            <ScheduleCalendar
+              items={props.items}
+              categoryFilter={props.categoryFilter}
+              categories={props.categories}
+              onCategoryChange={props.onCategoryChange}
+              onDayAdd={props.onDayAdd}
+              onItemEdit={props.onItemEdit}
+              className={className}
+              style={style}
+            />
+          );
+
         default:
           return null;
       }
     };
 
-    if ((type === "quantity" || type === "rating") && !label && !error) {
+    if ((type === "quantity" || type === "rating" || type === "schedule-calendar") && !label && !error) {
       return renderField();
     }
 

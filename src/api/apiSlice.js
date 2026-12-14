@@ -170,6 +170,15 @@ export const createCrudApi = (url) => ({
     ),
   bulkDelete: (data) =>
     handleRequest(() => axiosInstance.post(`${url}/bulk-delete`, data)),
+  bulkUpload: (data) =>
+    handleRequest(() => {
+      const isForm = typeof FormData !== "undefined" && data instanceof FormData;
+      return axiosInstance.post(
+        `${url}/bulk-upload`,
+        data,
+        isForm ? { headers: { "Content-Type": "multipart/form-data" } } : undefined
+      );
+    }),
   exportCsv: (params) =>
     handleRequest(() =>
       axiosInstance.get(`${url}/exportcsv`, { params, responseType: "blob" })

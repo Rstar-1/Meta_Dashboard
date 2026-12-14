@@ -36,6 +36,7 @@ export const createProductCategoryApi = crud.create;
 export const updateProductCategoryApi = crud.update;
 export const deleteProductCategoryApi = crud.delete;
 export const bulkDeleteProductCategoriesApi = crud.bulkDelete;
+export const bulkUploadProductCategoriesApi = crud.bulkUpload;
 export const exportProductCategoriesCsvApi = crud.exportCsv;
 
 export default {

@@ -1,10 +1,10 @@
 import React from "react";
-import { exportProductsCsvApi, getProductsApi, getReviewsApi } from "../api/endpoints/productApi";
-import { exportProductCategoriesCsvApi, getProductCategoriesApi } from "../api/endpoints/productCategoryApi";
-import { exportBlogsCsvApi, getBlogsApi } from "../api/endpoints/blogApi";
-import { exportBlogCategoriesCsvApi, getBlogCategoriesApi } from "../api/endpoints/blogCategoryApi";
-import { exportSeosCsvApi, getSeosApi } from "../api/endpoints/seoApi";
-import { exportLeadsCsvApi, getLeadsApi } from "../api/endpoints/leadApi";
+import { bulkUploadProductsApi, exportProductsCsvApi, getProductsApi, getReviewsApi } from "../api/endpoints/productApi";
+import { bulkUploadProductCategoriesApi, exportProductCategoriesCsvApi, getProductCategoriesApi } from "../api/endpoints/productCategoryApi";
+import { bulkUploadBlogsApi, exportBlogsCsvApi, getBlogsApi } from "../api/endpoints/blogApi";
+import { bulkUploadBlogCategoriesApi, exportBlogCategoriesCsvApi, getBlogCategoriesApi } from "../api/endpoints/blogCategoryApi";
+import { bulkUploadSeosApi, exportSeosCsvApi, getSeosApi } from "../api/endpoints/seoApi";
+import { bulkUploadLeadsApi, exportLeadsCsvApi, getLeadsApi } from "../api/endpoints/leadApi";
 import { useProducts, useReviews } from "./productSlice";
 import { useProductCategories } from "./productCategorySlice";
 import { useBlogs } from "./blogSlice";
@@ -12,7 +12,7 @@ import { useBlogCategories } from "./blogCategorySlice";
 import { useSeos } from "./seoSlice";
 import { useLeads } from "./leadSlice";
 import { useUsers } from "./userSlice";
-import { STATUS_OPTIONS } from "../utils/apiData";
+import { BULK_UPLOAD_FORMATS, STATUS_OPTIONS } from "../utils/apiData";
 import {
   fileToBase64,
   getBlogCategoryFormFields,
@@ -36,6 +36,15 @@ const EXPORT_CONFIG = {
   "Blog Category": { api: exportBlogCategoriesCsvApi, filename: "blog-categories" },
   Seo: { api: exportSeosCsvApi, filename: "seo" },
   Leads: { api: exportLeadsCsvApi, filename: "leads" },
+};
+
+const BULK_UPLOAD_APIS = {
+  Products: bulkUploadProductsApi,
+  "Product Category": bulkUploadProductCategoriesApi,
+  Blogs: bulkUploadBlogsApi,
+  "Blog Category": bulkUploadBlogCategoriesApi,
+  Seo: bulkUploadSeosApi,
+  Leads: bulkUploadLeadsApi,
 };
 
 export const COUNT_APIS = {
@@ -596,6 +605,31 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     return r;
   }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
 
+  const handleBulkUpload = React.useCallback(async (fileOrCsv) => {
+    const apiFn = BULK_UPLOAD_APIS[activeSection];
+    if (!apiFn || !isPrivilegedAdmin) return null;
+    const payload = typeof File !== "undefined" && (fileOrCsv instanceof File || (typeof Blob !== "undefined" && fileOrCsv instanceof Blob))
+      ? (() => {
+          const fd = new FormData();
+          fd.append("file", fileOrCsv);
+          return fd;
+        })()
+      : { csv: String(fileOrCsv || "") };
+    const res = await apiFn(payload);
+    const summary = res?.data || res || {};
+    const created = Number(summary.createdCount ?? 0);
+    const failed = Number(summary.failedCount ?? 0);
+    if (failed > 0 && summary.errors?.[0]?.message) {
+      showToast(`${created} ${activeSection} uploaded, ${failed} failed (${summary.errors[0].message})`, created > 0 ? "warning" : "error");
+    } else {
+      showToast(`${created} ${activeSection} uploaded successfully`, "success");
+    }
+    await handleFetch(lastBaseParamsRef.current);
+    refreshTabCounts();
+    onMutationSuccess?.(activeSection);
+    return res;
+  }, [activeSection, isPrivilegedAdmin, handleFetch, refreshTabCounts, onMutationSuccess]);
+
   const handleExportCsv = React.useCallback(async () => {
     const cfg = EXPORT_CONFIG[activeSection];
     if (!cfg || !isPrivilegedAdmin || exportingCsv || rows.length === 0) return;
@@ -740,6 +774,8 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     handleEdit,
     handleDelete,
     handleBulkDelete,
+    handleBulkUpload,
+    bulkUploadFormat: BULK_UPLOAD_FORMATS[activeSection] || null,
     handleExportCsv,
     exportingCsv,
     handleSearchChange,
