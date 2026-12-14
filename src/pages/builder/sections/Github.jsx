@@ -11,29 +11,8 @@ import {
   useLazyGetGithubRepoCommitsQuery,
   useLazyGetGithubRepoWorkflowsQuery,
 } from "../../../api/endpoints/githubApi";
-import { useGetProjectsQuery } from "../../../api/endpoints/projectApi";
-import {
-  Card,
-  EntityListCard,
-  KpiGrid,
-  PartialErrorsBanner,
-  ProjectWarningBanner,
-  StatSelect,
-  SubTabPills,
-} from "./shared";
-import {
-  formatProjectOptionLabel,
-  readProjectSpec,
-  statusTheme,
-} from "./helpers";
-
-const VIEW_TABS = [
-  { key: "overview", label: "Overview", icon: "Analytic" },
-  { key: "repos", label: "Repositories", icon: "GitHub" },
-  { key: "pulls", label: "Pull Requests", icon: "Code" },
-  { key: "issues", label: "Issues", icon: "Alert" },
-  { key: "workflows", label: "Workflows", icon: "Zap" },
-];
+import { filterTableRows, readProjectSpec, statusTheme } from "./helpers";
+import { Card, KpiGrid, PartialErrorsBanner, ProjectWarningBanner } from "./shared";
 
 const COLUMNS = {
   repos: [
@@ -88,7 +67,7 @@ const readRepoOwnerAndName = (repoObj, fallbackOwner = "") => {
   };
 };
 
-const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbackOwner, onSelectRepo, onBack }) => {
+const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, onBack }) => {
   const { owner, repo, fullName } = selectedRepo;
   const { data: detailsRes, isLoading, isFetching, error, refetch } = useGetGithubRepoDetailsQuery(
     { owner, repo, token: token || undefined, projectId: projectId || undefined },
@@ -99,10 +78,7 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
   const [triggerWorkflows, { data: extraWorkflowsRes, isFetching: fetchingWorkflows }] = useLazyGetGithubRepoWorkflowsQuery();
 
   const details = detailsRes?.data || null;
-  const repoInfo = useMemo(
-    () => details?.repository || repos.find((r) => r.full_name === fullName) || {},
-    [details, repos, fullName],
-  );
+  const repoInfo = useMemo(() => details?.repository || repos.find((r) => r.full_name === fullName) || {}, [details, repos, fullName]);
   const branches = useMemo(() => (Array.isArray(details?.branches) ? details.branches : []), [details]);
   const pulls = useMemo(
     () =>
@@ -130,7 +106,6 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
       })),
     [details, fullName],
   );
-
   const commitRows = useMemo(() => {
     const raw = extraCommitsRes?.data || details?.commits || [];
     return (Array.isArray(raw) ? raw : []).map((c, idx) => ({
@@ -141,7 +116,6 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
       dateLabel: formatDate(c.commit?.author?.date || c.commit?.committer?.date),
     }));
   }, [extraCommitsRes, details]);
-
   const workflowRows = useMemo(() => {
     const raw = extraWorkflowsRes?.data || details?.workflows || [];
     return (Array.isArray(raw) ? raw : []).map((w, idx) => ({
@@ -154,17 +128,6 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
       updatedLabel: formatDate(w.updated_at || w.created_at),
     }));
   }, [extraWorkflowsRes, details, fullName]);
-
-  const repoOptions = useMemo(
-    () =>
-      repos
-        .map((r) => {
-          const parsed = readRepoOwnerAndName(r, fallbackOwner);
-          return parsed.owner && parsed.repo ? { value: `${parsed.owner}/${parsed.repo}`, label: `${parsed.owner}/${parsed.repo}` } : null;
-        })
-        .filter(Boolean),
-    [repos, fallbackOwner],
-  );
 
   const kpis = useMemo(
     () => [
@@ -190,35 +153,9 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-8">
-          {repoOptions.length > 0 && (
-            <StatSelect
-              ariaLabel="Select Repository"
-              value={`${owner}/${repo}`}
-              onChange={(val) => {
-                const [nextOwner, nextRepo] = String(val || "").split("/");
-                if (nextOwner && nextRepo) onSelectRepo({ owner: nextOwner, repo: nextRepo, fullName: val });
-              }}
-              options={repoOptions}
-            />
-          )}
-          <Button
-            version="v0"
-            variant="outline"
-            bg="primary"
-            color="primary"
-            border="primary"
-            icon={isFetching ? "Loading" : "Refresh"}
-            text="Refresh"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          />
+          <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={isFetching ? "Loading" : "Refresh"} text="Refresh" onClick={() => refetch()} disabled={isFetching} />
           {repoInfo.html_url && (
-            <a
-              href={repoInfo.html_url}
-              target="_blank"
-              rel="noreferrer"
-              className="px-12 py-6 rounded-5 border-ec bg-forth mini-text font-600 text-primary flex items-center gap-6"
-            >
+            <a href={repoInfo.html_url} target="_blank" rel="noreferrer" className="px-12 py-6 rounded-5 border-ec bg-forth mini-text font-600 text-primary flex items-center gap-6">
               <Icon name="ExternalLink" width="13" height="13" />
               <span>Open on GitHub</span>
             </a>
@@ -227,116 +164,37 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
       </Card>
 
       {errMsg ? (
-        <Card style={{ borderLeft: "4px solid var(--danger)" }}>
-          <p className="small-text font-600 text-danger">Failed to load repository telemetry</p>
-          <p className="mini-text text-gray mt-4">{errMsg}</p>
-        </Card>
+        <ProjectWarningBanner title="Failed to load repository telemetry" message={errMsg} />
       ) : (
         <>
           <PartialErrorsBanner errors={details?.errors} />
           <KpiGrid items={kpis} />
-
           <Card>
             <div className="flex flex-wrap items-center justify-between gap-8 mb-8">
               <h4 className="small-text font-600 text-dark">Branches ({branches.length})</h4>
               <span className="mini-text text-gray">Visibility: {repoInfo.private ? "Private" : "Public"}</span>
             </div>
             <div className="flex flex-wrap gap-6">
-              {branches.length > 0 ? (
-                branches.slice(0, 16).map((b, idx) => (
-                  <Badge key={b.name || idx} size="sm" color={b.name === repoInfo.default_branch ? "success" : "info"} text={b.name || "-"} />
-                ))
-              ) : (
-                <p className="mini-text text-gray">No branch data returned</p>
-              )}
+              {branches.length > 0 ? branches.slice(0, 16).map((b, idx) => <Badge key={b.name || idx} size="sm" color={b.name === repoInfo.default_branch ? "success" : "info"} text={b.name || "-"} />) : <p className="mini-text text-gray">No branch data returned</p>}
             </div>
           </Card>
-
           <Card>
             <div className="flex items-center justify-between gap-8 mb-10">
               <h4 className="small-text font-600 text-dark">Recent Commits ({commitRows.length})</h4>
-              <Button
-                version="v0"
-                variant="outline"
-                bg="primary"
-                color="primary"
-                border="primary"
-                icon={fetchingCommits ? "Loading" : "Refresh"}
-                text="Fetch 30 Commits"
-                disabled={fetchingCommits}
-                onClick={() => triggerCommits({ owner, repo, per_page: 30, token: token || undefined, projectId: projectId || undefined })}
-              />
+              <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingCommits ? "Loading" : "Refresh"} text="Fetch 30 Commits" disabled={fetchingCommits} onClick={() => triggerCommits({ owner, repo, per_page: 30, token: token || undefined, projectId: projectId || undefined })} />
             </div>
-            <Table
-              columns={COLUMNS.commits}
-              data={commitRows}
-              loading={isLoading && !details}
-              totalItems={commitRows.length}
-              itemsPerPage={commitRows.length || 10}
-              page={1}
-              showControls={false}
-              minWidth="100%"
-              itemName="commits"
-            />
+            <Table columns={COLUMNS.commits} data={commitRows} loading={isLoading && !details} totalItems={commitRows.length} itemsPerPage={commitRows.length || 10} page={1} showControls={false} minWidth="100%" itemName="commits" />
           </Card>
-
           <Card>
             <div className="flex items-center justify-between gap-8 mb-10">
               <h4 className="small-text font-600 text-dark">GitHub Actions Workflows ({workflowRows.length})</h4>
-              <Button
-                version="v0"
-                variant="outline"
-                bg="primary"
-                color="primary"
-                border="primary"
-                icon={fetchingWorkflows ? "Loading" : "Refresh"}
-                text="Refresh Runs"
-                disabled={fetchingWorkflows}
-                onClick={() => triggerWorkflows({ owner, repo, per_page: 25, token: token || undefined, projectId: projectId || undefined })}
-              />
+              <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingWorkflows ? "Loading" : "Refresh"} text="Refresh Runs" disabled={fetchingWorkflows} onClick={() => triggerWorkflows({ owner, repo, per_page: 25, token: token || undefined, projectId: projectId || undefined })} />
             </div>
-            <Table
-              columns={COLUMNS.workflows}
-              data={workflowRows}
-              loading={isLoading && !details}
-              totalItems={workflowRows.length}
-              itemsPerPage={workflowRows.length || 10}
-              page={1}
-              showControls={false}
-              minWidth="100%"
-              itemName="workflow runs"
-            />
+            <Table columns={COLUMNS.workflows} data={workflowRows} loading={isLoading && !details} totalItems={workflowRows.length} itemsPerPage={workflowRows.length || 10} page={1} showControls={false} minWidth="100%" itemName="workflow runs" />
           </Card>
-
           <div className="grid-cols-2 md-grid-cols-1 gap-12">
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Pull Requests ({pulls.length})</h4>
-              <Table
-                columns={COLUMNS.pulls}
-                data={pulls}
-                loading={isLoading && !details}
-                totalItems={pulls.length}
-                itemsPerPage={pulls.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                itemName="pull requests"
-              />
-            </Card>
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Issues ({issues.length})</h4>
-              <Table
-                columns={COLUMNS.issues}
-                data={issues}
-                loading={isLoading && !details}
-                totalItems={issues.length}
-                itemsPerPage={issues.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                itemName="issues"
-              />
-            </Card>
+            <Card><Table title={`Pull Requests (${pulls.length})`} columns={COLUMNS.pulls} data={pulls} loading={isLoading && !details} totalItems={pulls.length} itemsPerPage={pulls.length || 10} page={1} showControls={false} minWidth="100%" itemName="pull requests" /></Card>
+            <Card><Table title={`Issues (${issues.length})`} columns={COLUMNS.issues} data={issues} loading={isLoading && !details} totalItems={issues.length} itemsPerPage={issues.length || 10} page={1} showControls={false} minWidth="100%" itemName="issues" /></Card>
           </div>
         </>
       )}
@@ -346,46 +204,35 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, fallbac
 RepoTelemetryView.displayName = "RepoTelemetryView";
 
 const Github = ({
-  projects: propProjects,
-  selectedProjectId: propProjectId,
-  onSelectProject: propOnSelectProject,
-  onManageProjects,
+  activeTab = "overview",
+  projects = [],
+  selectedProjectId = "",
+  selectedRepo: controlledRepo,
+  onSelectRepo: controlledOnSelectRepo,
+  overviewRes: propOverviewRes,
+  isLoading: propLoading,
+  error: propError,
 }) => {
-  const { data: projectsRes, isLoading: projectsLoading } = useGetProjectsQuery(
-    { limit: 100 },
-    { skip: Array.isArray(propProjects) },
+  const [internalRepo, setInternalRepo] = useState(null);
+  const selectedRepo = controlledRepo !== undefined ? controlledRepo : internalRepo;
+  const setSelectedRepo = useCallback(
+    (repo) => (controlledOnSelectRepo ? controlledOnSelectRepo(repo) : setInternalRepo(repo)),
+    [controlledOnSelectRepo],
   );
 
-  const githubProjects = useMemo(() => {
-    const raw = Array.isArray(propProjects)
-      ? propProjects
-      : Array.isArray(projectsRes?.data)
-        ? projectsRes.data
-        : Array.isArray(projectsRes?.projects)
-          ? projectsRes.projects
-          : [];
-    return raw.filter((p) => !p?.isDeleted && (p?.type || "github") === "github");
-  }, [propProjects, projectsRes]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const perPage = 10;
 
-  const [internalProjectId, setInternalProjectId] = useState(() => {
-    try {
-      return localStorage.getItem("github_active_project_id") || "";
-    } catch {
-      return "";
-    }
-  });
-
-  const activeProjectId = propProjectId !== undefined ? propProjectId : internalProjectId;
-  const activeProject = useMemo(() => {
-    if (!githubProjects.length) return null;
-    return (
-      githubProjects.find((p) => String(p._id || p.id) === String(activeProjectId)) ||
-      githubProjects.find((p) => p.isActive !== false) ||
-      githubProjects[0]
-    );
-  }, [githubProjects, activeProjectId]);
-
-  const resolvedProjectId = activeProject ? activeProject._id || activeProject.id : activeProjectId || "";
+  const activeProject = useMemo(
+    () =>
+      projects.find((p) => String(p._id || p.id) === String(selectedProjectId)) ||
+      projects.find((p) => p.isActive !== false) ||
+      projects[0] ||
+      null,
+    [projects, selectedProjectId],
+  );
+  const resolvedProjectId = activeProject ? String(activeProject._id || activeProject.id) : selectedProjectId || "";
   const resolvedToken = useMemo(() => {
     const specToken = readProjectSpec(activeProject, /^github_token$/i, /token/i);
     if (specToken) return specToken;
@@ -395,7 +242,6 @@ const Github = ({
       return "";
     }
   }, [activeProject]);
-
   const resolvedOwner = useMemo(() => {
     const specOwner = readProjectSpec(activeProject, /^github_owner$/i);
     if (specOwner) return specOwner;
@@ -405,8 +251,7 @@ const Github = ({
       return "";
     }
   }, [activeProject]);
-
-  const resolvedRepo = useMemo(() => {
+  const resolvedRepoName = useMemo(() => {
     const specRepo = readProjectSpec(activeProject, /^github_repo$/i);
     if (specRepo) return specRepo;
     try {
@@ -416,38 +261,14 @@ const Github = ({
     }
   }, [activeProject]);
 
-  const handleProjectChange = useCallback(
-    (nextId) => {
-      const matched = githubProjects.find((p) => String(p._id || p.id) === String(nextId));
-      const token = readProjectSpec(matched, /^github_token$/i, /token/i);
-      const owner = readProjectSpec(matched, /^github_owner$/i);
-      const repo = readProjectSpec(matched, /^github_repo$/i);
-      try {
-        localStorage.setItem("github_active_project_id", nextId);
-        localStorage.setItem("github_active_project_token", token || "");
-        localStorage.setItem("github_active_project_owner", owner || "");
-        localStorage.setItem("github_active_project_repo", repo || "");
-      } catch {
-        /* ignore storage errors */
-      }
-      if (propOnSelectProject) {
-        propOnSelectProject(matched || nextId);
-      } else {
-        setInternalProjectId(nextId);
-      }
-    },
-    [githubProjects, propOnSelectProject],
+  const fallbackQuery = useGetGithubOverviewQuery(
+    { token: resolvedToken || undefined, owner: resolvedOwner || undefined, repo: resolvedRepoName || undefined, projectId: resolvedProjectId || undefined },
+    { skip: propOverviewRes !== undefined },
   );
 
-  const [viewMode, setViewMode] = useState("overview");
-  const [selectedRepo, setSelectedRepo] = useState(null);
-
-  const { data: overviewRes, isLoading, isFetching, error, refetch } = useGetGithubOverviewQuery({
-    token: resolvedToken || undefined,
-    owner: resolvedOwner || undefined,
-    repo: resolvedRepo || undefined,
-    projectId: resolvedProjectId || undefined,
-  });
+  const overviewRes = propOverviewRes !== undefined ? propOverviewRes : fallbackQuery.data;
+  const isLoading = propLoading !== undefined ? propLoading : fallbackQuery.isLoading;
+  const error = propError !== undefined ? propError : fallbackQuery.error;
 
   const overview = useMemo(() => overviewRes?.data || {}, [overviewRes]);
   const summary = useMemo(() => overview?.summary || {}, [overview]);
@@ -456,177 +277,64 @@ const Github = ({
   const issues = useMemo(() => (Array.isArray(overview?.issues) ? overview.issues : []), [overview]);
   const workflows = useMemo(() => (Array.isArray(overview?.workflows) ? overview.workflows : []), [overview]);
 
-  const projectOptions = useMemo(
-    () => githubProjects.map((p) => ({ value: String(p._id || p.id), label: formatProjectOptionLabel(p) })),
-    [githubProjects],
-  );
-
   const inspectRepo = useCallback(
     (repoObj) => {
       const parsed = readRepoOwnerAndName(repoObj, overview?.owner || resolvedOwner);
       if (parsed.owner && parsed.repo) setSelectedRepo(parsed);
     },
-    [overview?.owner, resolvedOwner],
+    [overview?.owner, resolvedOwner, setSelectedRepo],
   );
 
   const kpis = useMemo(
     () => [
-      {
-        label: "Repositories",
-        value: summary.reposCount ?? repos.length,
-        note: `${summary.publicReposCount ?? 0} public • Owner: ${overview?.owner || resolvedOwner || "Account"}`,
-        theme: "info",
-      },
-      {
-        label: "Pull Requests",
-        value: summary.pullsCount ?? pulls.length,
-        note: `${summary.openPullsCount ?? 0} open PRs`,
-        theme: (summary.openPullsCount ?? 0) > 0 ? "warning" : "success",
-      },
-      {
-        label: "Issues",
-        value: summary.issuesCount ?? issues.length,
-        note: `${summary.openIssuesCount ?? 0} open issues`,
-        theme: (summary.openIssuesCount ?? 0) > 0 ? "warning" : "success",
-      },
-      {
-        label: "Workflow Runs",
-        value: summary.workflowsCount ?? workflows.length,
-        note: workflows[0]?.conclusion ? `Latest: ${workflows[0].conclusion}` : "GitHub Actions CI/CD",
-        theme: statusTheme(workflows[0]?.conclusion || workflows[0]?.status || "info"),
-      },
+      { label: "Repositories", value: summary.reposCount ?? repos.length, note: `${summary.publicReposCount ?? 0} public • Owner: ${overview?.owner || resolvedOwner || "Account"}`, theme: "info" },
+      { label: "Pull Requests", value: summary.pullsCount ?? pulls.length, note: `${summary.openPullsCount ?? 0} open PRs`, theme: (summary.openPullsCount ?? 0) > 0 ? "warning" : "success" },
+      { label: "Issues", value: summary.issuesCount ?? issues.length, note: `${summary.openIssuesCount ?? 0} open issues`, theme: (summary.openIssuesCount ?? 0) > 0 ? "warning" : "success" },
+      { label: "Workflow Runs", value: summary.workflowsCount ?? workflows.length, note: workflows[0]?.conclusion ? `Latest: ${workflows[0].conclusion}` : "GitHub Actions CI/CD", theme: statusTheme(workflows[0]?.conclusion || workflows[0]?.status || "info") },
     ],
     [summary, repos.length, pulls.length, issues.length, workflows, overview?.owner, resolvedOwner],
   );
 
-  const repoListItems = useMemo(
-    () =>
-      repos.map((r, idx) => ({
-        key: r.id || r.full_name || idx,
-        initial: (r.name || "GH").slice(0, 2).toUpperCase(),
-        title: r.full_name || r.name || "Repository",
-        subtitle: `${r.language || "Code"} • ★ ${r.stargazers_count ?? 0} • Branch: ${r.default_branch || "main"}`,
-        hint: "Inspect →",
-        badgeText: r.private ? "Private" : "Public",
-        badgeTheme: r.private ? "warning" : "success",
-        raw: r,
-      })),
+  const repoRows = useMemo(
+    () => repos.map((r, idx) => ({ id: r.id || r.full_name || `repo-${idx}`, ...r, full_name: r.full_name || r.name || "-", visibilityLabel: r.private ? "Private" : "Public", languageLabel: r.language || "-", pushedLabel: formatDate(r.pushed_at || r.updated_at) })),
     [repos],
   );
-
-  const pullListItems = useMemo(
-    () =>
-      pulls.slice(0, 8).map((p, idx) => ({
-        key: p.id || `pr-${idx}`,
-        initial: "PR",
-        title: `#${p.number ?? ""} ${p.title || "Pull Request"}`,
-        subtitle: `${p.repository || "-"} • ${p.user?.login || "-"} • ${formatDate(p.updated_at || p.created_at)}`,
-        badgeText: p.merged_at ? "Merged" : p.state || "open",
-        badgeTheme: statusTheme(p.merged_at ? "merged" : p.state),
-      })),
+  const pullRows = useMemo(
+    () => pulls.map((p, idx) => ({ id: p.id || `pr-${idx}`, number: `#${p.number ?? idx}`, title: p.title || "-", repository: p.repository || "-", authorLabel: p.user?.login || "-", state: p.merged_at ? "merged" : p.state || "open", updatedLabel: formatDate(p.updated_at || p.created_at) })),
     [pulls],
   );
-
-  const issueListItems = useMemo(
-    () =>
-      issues.slice(0, 8).map((i, idx) => ({
-        key: i.id || `issue-${idx}`,
-        initial: "IS",
-        title: `#${i.number ?? ""} ${i.title || "Issue"}`,
-        subtitle: `${i.repository || "-"} • ${i.user?.login || "-"} • ${formatDate(i.updated_at || i.created_at)}`,
-        badgeText: i.state || "open",
-        badgeTheme: statusTheme(i.state),
-      })),
+  const issueRows = useMemo(
+    () => issues.map((i, idx) => ({ id: i.id || `issue-${idx}`, number: `#${i.number ?? idx}`, title: i.title || "-", repository: i.repository || "-", authorLabel: i.user?.login || "-", state: i.state || "open", updatedLabel: formatDate(i.updated_at || i.created_at) })),
     [issues],
   );
-
-  const workflowListItems = useMemo(
-    () =>
-      workflows.slice(0, 8).map((w, idx) => {
-        const state = w.conclusion || w.status || "queued";
-        return {
-          key: w.id || `wf-${idx}`,
-          initial: "CI",
-          title: w.name || w.display_title || "Workflow Run",
-          subtitle: `${w.repository || "-"} • ${w.head_branch || "-"} • ${w.event || "push"}`,
-          badgeText: state,
-          badgeTheme: statusTheme(state),
-        };
-      }),
+  const workflowRows = useMemo(
+    () => workflows.map((w, idx) => ({ id: w.id || `wf-${idx}`, name: w.name || w.display_title || "Workflow", repository: w.repository || "-", head_branch: w.head_branch || "-", event: w.event || "push", runState: w.conclusion || w.status || "queued", updatedLabel: formatDate(w.updated_at || w.created_at) })),
     [workflows],
   );
 
-  const repoTableRows = useMemo(
-    () =>
-      repos.map((r, idx) => ({
-        id: r.id || r.full_name || `repo-${idx}`,
-        ...r,
-        full_name: r.full_name || r.name || "-",
-        visibilityLabel: r.private ? "Private" : "Public",
-        languageLabel: r.language || "-",
-        pushedLabel: formatDate(r.pushed_at || r.updated_at),
-      })),
-    [repos],
+  const repoActions = useMemo(
+    () => [{ icon: "Eye", bg: "light-primary", color: "primary", title: "Inspect Repository", onClick: (row) => inspectRepo(row) }],
+    [inspectRepo],
   );
 
-  const pullTableRows = useMemo(
-    () =>
-      pulls.map((p, idx) => ({
-        id: p.id || `pr-${idx}`,
-        number: `#${p.number ?? idx}`,
-        title: p.title || "-",
-        repository: p.repository || "-",
-        authorLabel: p.user?.login || "-",
-        state: p.merged_at ? "merged" : p.state || "open",
-        updatedLabel: formatDate(p.updated_at || p.created_at),
-      })),
-    [pulls],
-  );
+  const tabTableConfig = useMemo(() => {
+    const map = {
+      repos: { title: "Repositories", subtitle: "Click Eye to inspect commits, branches, PRs, and workflows", columns: COLUMNS.repos, rows: repoRows, actions: repoActions, itemName: "repositories" },
+      pulls: { title: "Pull Requests", subtitle: "Open, merged, and closed pull requests", columns: COLUMNS.pulls, rows: pullRows, actions: undefined, itemName: "pull requests" },
+      issues: { title: "Issues", subtitle: "Tracked repository issues", columns: COLUMNS.issues, rows: issueRows, actions: undefined, itemName: "issues" },
+      workflows: { title: "Workflow Runs", subtitle: "GitHub Actions CI/CD runs", columns: COLUMNS.workflows, rows: workflowRows, actions: undefined, itemName: "workflow runs" },
+    };
+    return map[activeTab] || null;
+  }, [activeTab, repoRows, pullRows, issueRows, workflowRows, repoActions]);
 
-  const issueTableRows = useMemo(
-    () =>
-      issues.map((i, idx) => ({
-        id: i.id || `issue-${idx}`,
-        number: `#${i.number ?? idx}`,
-        title: i.title || "-",
-        repository: i.repository || "-",
-        authorLabel: i.user?.login || "-",
-        state: i.state || "open",
-        updatedLabel: formatDate(i.updated_at || i.created_at),
-      })),
-    [issues],
+  const filteredTabRows = useMemo(
+    () => (tabTableConfig ? filterTableRows(tabTableConfig.rows, searchQuery) : []),
+    [tabTableConfig, searchQuery],
   );
-
-  const workflowTableRows = useMemo(
-    () =>
-      workflows.map((w, idx) => ({
-        id: w.id || `wf-${idx}`,
-        name: w.name || w.display_title || "Workflow",
-        repository: w.repository || "-",
-        head_branch: w.head_branch || "-",
-        event: w.event || "push",
-        runState: w.conclusion || w.status || "queued",
-        updatedLabel: formatDate(w.updated_at || w.created_at),
-      })),
-    [workflows],
-  );
-
-  const tabsWithCounts = useMemo(
-    () =>
-      VIEW_TABS.map((t) => ({
-        ...t,
-        count:
-          t.key === "repos"
-            ? repos.length
-            : t.key === "pulls"
-              ? pulls.length
-              : t.key === "issues"
-                ? issues.length
-                : t.key === "workflows"
-                  ? workflows.length
-                  : undefined,
-      })),
-    [repos.length, pulls.length, issues.length, workflows.length],
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredTabRows.length / perPage)));
+  const paginatedRows = useMemo(
+    () => (filteredTabRows.length > perPage ? filteredTabRows.slice((safePage - 1) * perPage, safePage * perPage) : filteredTabRows),
+    [filteredTabRows, safePage],
   );
 
   const overviewErr = error?.data?.message || (typeof error?.data === "string" ? error.data : "");
@@ -638,8 +346,6 @@ const Github = ({
         token={resolvedToken}
         projectId={resolvedProjectId}
         repos={repos}
-        fallbackOwner={overview?.owner || resolvedOwner}
-        onSelectRepo={setSelectedRepo}
         onBack={() => setSelectedRepo(null)}
       />
     );
@@ -647,136 +353,56 @@ const Github = ({
 
   return (
     <div className="flex flex-column gap-12">
-      <Card className="flex flex-wrap items-center justify-between gap-10 p-12">
-        <SubTabPills tabs={tabsWithCounts} active={viewMode} onChange={setViewMode} />
-        <div className="flex flex-wrap items-center gap-8">
-          {projectOptions.length > 0 && (
-            <StatSelect
-              ariaLabel="GitHub Project"
-              value={resolvedProjectId}
-              onChange={handleProjectChange}
-              options={projectOptions}
-            />
-          )}
-          <Badge
-            size="sm"
-            variant="status"
-            theme={overviewErr ? "danger" : "success"}
-            text={isFetching ? "Syncing..." : overviewErr ? "Disconnected" : activeProject?.title || overview?.owner || "Live API"}
-          />
-          <Button
-            version="v0"
-            variant="outline"
-            bg="primary"
-            color="primary"
-            border="primary"
-            icon={isFetching ? "Loading" : "Refresh"}
-            text="Refresh"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          />
-        </div>
-      </Card>
-
       {overviewErr ? (
-        <ProjectWarningBanner
-          title="Unable to connect to GitHub API"
-          message={overviewErr}
-          onManageProjects={onManageProjects}
-        />
+        <ProjectWarningBanner title="Unable to connect to GitHub API" message={overviewErr} />
       ) : (
         <>
           <PartialErrorsBanner errors={overview?.errors} />
           <KpiGrid items={kpis} />
 
-          {isLoading || projectsLoading ? (
+          {isLoading ? (
             <div className="grid-cols-2 md-grid-cols-1 gap-12">
               <Skeleton variant="card" />
               <Skeleton variant="card" />
             </div>
-          ) : viewMode === "overview" ? (
+          ) : activeTab === "overview" || !tabTableConfig ? (
             <div className="grid-cols-2 md-grid-cols-1 sm-grid-cols-1 gap-12">
-              <EntityListCard
-                title="Repositories"
-                subtitle="Click any repository to inspect commits, branches, PRs, and workflows"
-                items={repoListItems}
-                emptyText="No GitHub repositories found"
-                onItemClick={(item) => inspectRepo(item.raw)}
-              />
-              <EntityListCard
-                title="GitHub Actions Workflows"
-                subtitle="Latest CI/CD pipeline runs across repositories"
-                items={workflowListItems}
-                emptyText="No workflow runs recorded"
-              />
-              <EntityListCard
-                title="Pull Requests"
-                subtitle="Recent open, merged, and closed pull requests"
-                items={pullListItems}
-                emptyText="No pull requests found"
-              />
-              <EntityListCard
-                title="Issues"
-                subtitle="Tracked repository issues"
-                items={issueListItems}
-                emptyText="No issues found"
+              <Card>
+                <Table title="Repositories" subtitle="Click Eye to inspect repository telemetry" columns={COLUMNS.repos} data={repoRows.slice(0, 5)} totalItems={repoRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" actions={repoActions} itemName="repositories" />
+              </Card>
+              <Card>
+                <Table title="GitHub Actions Workflows" subtitle="Latest CI/CD pipeline runs" columns={COLUMNS.workflows} data={workflowRows.slice(0, 5)} totalItems={workflowRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" itemName="workflow runs" />
+              </Card>
+              <Card>
+                <Table title="Pull Requests" subtitle="Recent pull requests" columns={COLUMNS.pulls} data={pullRows.slice(0, 5)} totalItems={pullRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" itemName="pull requests" />
+              </Card>
+              <Card>
+                <Table title="Issues" subtitle="Tracked repository issues" columns={COLUMNS.issues} data={issueRows.slice(0, 5)} totalItems={issueRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" itemName="issues" />
+              </Card>
+            </div>
+          ) : (
+            <div className="bg-white p-14 rounded-10">
+              <Table
+                title={`${tabTableConfig.title} (${filteredTabRows.length})`}
+                subtitle={tabTableConfig.subtitle}
+                columns={tabTableConfig.columns}
+                data={paginatedRows}
+                totalItems={filteredTabRows.length}
+                itemsPerPage={perPage}
+                page={safePage}
+                onPageChange={setPage}
+                searchQuery={searchQuery}
+                onSearchChange={(val) => {
+                  setPage(1);
+                  setSearchQuery(typeof val === "string" ? val : val?.target?.value || "");
+                }}
+                searchPlaceholder="Search items..."
+                showControls={true}
+                minWidth="100%"
+                itemName={tabTableConfig.itemName}
+                actions={tabTableConfig.actions}
               />
             </div>
-          ) : viewMode === "repos" ? (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Repositories ({repos.length})</h4>
-              <Table
-                columns={COLUMNS.repos}
-                data={repoTableRows}
-                totalItems={repoTableRows.length}
-                itemsPerPage={repoTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                actions={[
-                  { icon: "Eye", bg: "light-primary", color: "primary", title: "Inspect Repository", onClick: (row) => inspectRepo(row) },
-                ]}
-              />
-            </Card>
-          ) : viewMode === "pulls" ? (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Pull Requests ({pulls.length})</h4>
-              <Table
-                columns={COLUMNS.pulls}
-                data={pullTableRows}
-                totalItems={pullTableRows.length}
-                itemsPerPage={pullTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-              />
-            </Card>
-          ) : viewMode === "issues" ? (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Issues ({issues.length})</h4>
-              <Table
-                columns={COLUMNS.issues}
-                data={issueTableRows}
-                totalItems={issueTableRows.length}
-                itemsPerPage={issueTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-              />
-            </Card>
-          ) : (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Workflow Runs ({workflows.length})</h4>
-              <Table
-                columns={COLUMNS.workflows}
-                data={workflowTableRows}
-                totalItems={workflowTableRows.length}
-                itemsPerPage={workflowTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-              />
-            </Card>
           )}
         </>
       )}

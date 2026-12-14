@@ -1,22 +1,24 @@
 import React, { Suspense, lazy } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation } from "react-router-dom";
+import Badge from "../../components/common/Badge";
 import Button from "../../components/common/Button";
 import Skeleton from "../../components/common/Skeleton";
 import MainLayout from "../../components/layout/sections/MainLayout";
+import { useGetGithubOverviewQuery } from "../../api/endpoints/githubApi";
+import { useGetHostingerOverviewQuery } from "../../api/endpoints/hostingerApi";
 import { useGetProjectsQuery } from "../../api/endpoints/projectApi";
 import { DEFAULT_PAGE } from "../../utils/sidebar";
-import { BuilderProjectsTab } from "./sections/shared";
-import { readProjectSpec } from "./sections/helpers";
+import { formatProjectOptionLabel, readProjectSpec } from "./sections/helpers";
 
 const GithubSection = lazy(() => import("./sections/Github"));
 const HostingerSection = lazy(() => import("./sections/Hostinger"));
 const ClaritySection = lazy(() => import("./sections/Clarity"));
 
-const SECTION_ICONS = {
-  github: "GitHub",
-  hostinger: "Rocket",
-  clarity: "Google Analytic",
-};
+const SUBSCRIPTION_FILTER_OPTIONS = [
+  { label: "All", value: "all" },
+  { label: "Active", value: "active" },
+  { label: "Expired", value: "expired" },
+];
 
 const readStoredProjectId = (key) => {
   try {
@@ -48,9 +50,16 @@ const syncProjectStorage = (type, project) => {
   }
 };
 
+const readStoredVal = (key, fb = "") => {
+  try {
+    return localStorage.getItem(key) || fb;
+  } catch {
+    return fb;
+  }
+};
+
 const Builder = () => {
   const location = useLocation();
-  const navigate = useNavigate();
 
   const builderPage = React.useMemo(
     () => DEFAULT_PAGE.find((p) => p.path === "/management/builder") || {},
@@ -60,7 +69,6 @@ const Builder = () => {
 
   const routeTab = location.state?.tab ? String(location.state.tab).toLowerCase() : "";
   const routeProjectId = location.state?.projectId ? String(location.state.projectId) : "";
-  const routeOpenAnalytics = Boolean(location.state?.fromProjects || routeProjectId);
 
   const [selectedKey, setSelectedKey] = React.useState(() => {
     if (routeTab && sections.some((s) => s.name === routeTab)) return routeTab;
@@ -72,10 +80,12 @@ const Builder = () => {
     [sections, selectedKey],
   );
 
-  const [activeTab, setActiveTab] = React.useState(() => {
-    if (routeOpenAnalytics) return "Analytics";
-    return activeSection.tabs?.[0]?.name || "Projects";
-  });
+  const [activeTab, setActiveTab] = React.useState(
+    () => activeSection.tabs?.[0]?.name || "overview",
+  );
+  const [subFilter, setSubFilter] = React.useState("all");
+  const [selectedDomain, setSelectedDomain] = React.useState("");
+  const [selectedRepo, setSelectedRepo] = React.useState(null);
 
   const [selectedProjectIds, setSelectedProjectIds] = React.useState(() => ({
     github: routeTab === "github" && routeProjectId ? routeProjectId : readStoredProjectId("github"),
@@ -89,7 +99,9 @@ const Builder = () => {
     setPrevRouteKey(nextRouteKey);
     if (routeTab && sections.some((s) => s.name === routeTab)) {
       setSelectedKey(routeTab);
-      if (routeOpenAnalytics) setActiveTab("Analytics");
+      setActiveTab("overview");
+      setSelectedDomain("");
+      setSelectedRepo(null);
       if (routeProjectId) {
         setSelectedProjectIds((prev) => ({ ...prev, [routeTab]: routeProjectId }));
       }
@@ -115,61 +127,190 @@ const Builder = () => {
     () => projectsBySection[activeSection.name] || [],
     [projectsBySection, activeSection.name],
   );
-  const activeProjectId =
-    selectedProjectIds[activeSection.name] ||
-    String(sectionProjects.find((p) => p.isActive !== false)?._id || sectionProjects[0]?._id || sectionProjects[0]?.id || "");
+  const activeProject = React.useMemo(
+    () =>
+      sectionProjects.find((p) => String(p._id || p.id) === String(selectedProjectIds[activeSection.name])) ||
+      sectionProjects.find((p) => p.isActive !== false) ||
+      sectionProjects[0] ||
+      null,
+    [sectionProjects, selectedProjectIds, activeSection.name],
+  );
+  const activeProjectId = activeProject
+    ? String(activeProject._id || activeProject.id)
+    : selectedProjectIds[activeSection.name] || "";
+
+  const githubToken = activeSection.name === "github"
+    ? readProjectSpec(activeProject, /^github_token$/i, /token/i) || readStoredVal("github_active_project_token")
+    : "";
+  const githubOwner = activeSection.name === "github"
+    ? readProjectSpec(activeProject, /^github_owner$/i) || readStoredVal("github_active_project_owner")
+    : "";
+  const githubRepo = activeSection.name === "github"
+    ? readProjectSpec(activeProject, /^github_repo$/i) || readStoredVal("github_active_project_repo")
+    : "";
+  const hostingerToken = activeSection.name === "hostinger"
+    ? readProjectSpec(activeProject, /^hostinger_token$/i, /token/i) || readStoredVal("hostinger_active_project_token")
+    : "";
+
+  const githubQuery = useGetGithubOverviewQuery(
+    {
+      token: githubToken || undefined,
+      owner: githubOwner || undefined,
+      repo: githubRepo || undefined,
+      projectId: activeProjectId || undefined,
+    },
+    { skip: activeSection.name !== "github" },
+  );
+
+  const hostingerQuery = useGetHostingerOverviewQuery(
+    {
+      token: hostingerToken || undefined,
+      projectId: activeProjectId || undefined,
+    },
+    { skip: activeSection.name !== "hostinger" },
+  );
+
+  const activeQuery = activeSection.name === "github" ? githubQuery : activeSection.name === "hostinger" ? hostingerQuery : null;
+  const overviewData = React.useMemo(() => activeQuery?.data?.data || {}, [activeQuery]);
+  const summary = React.useMemo(() => overviewData?.summary || {}, [overviewData]);
+  const isFetching = Boolean(activeQuery?.isFetching);
+  const overviewErr = activeQuery?.error?.data?.message || (typeof activeQuery?.error?.data === "string" ? activeQuery.error.data : "");
 
   const sidebarItems = React.useMemo(
     () =>
       sections.map((s) => ({
         key: s.name,
         name: s.layoutSidebar || s.title || s.name,
-        icon: SECTION_ICONS[s.name] || s.icon || "Box",
+        icon: s.icon || "Box",
         count: (projectsBySection[s.name] || []).length,
       })),
     [sections, projectsBySection],
   );
 
-  const tabs = React.useMemo(
-    () =>
-      (activeSection.tabs || []).map((t) => ({
-        name: t.title || t.name,
-        value: t.name,
-        icon: t.icon,
-        count: t.name === "Projects" ? sectionProjects.length : undefined,
-      })),
-    [activeSection, sectionProjects.length],
+  const tabs = React.useMemo(() => {
+    const countMap =
+      activeSection.name === "github"
+        ? {
+            repos: summary.reposCount ?? overviewData?.repos?.length ?? 0,
+            pulls: summary.pullsCount ?? overviewData?.pulls?.length ?? 0,
+            issues: summary.issuesCount ?? overviewData?.issues?.length ?? 0,
+            workflows: summary.workflowsCount ?? overviewData?.workflows?.length ?? 0,
+          }
+        : activeSection.name === "hostinger"
+          ? {
+              websites: summary.websitesCount ?? overviewData?.websites?.length ?? 0,
+              domains: summary.domainsCount ?? overviewData?.domains?.length ?? 0,
+              vps: summary.vpsCount ?? overviewData?.virtualMachines?.length ?? 0,
+              subscriptions: summary.subscriptionsCount ?? overviewData?.subscriptions?.length ?? 0,
+            }
+          : {};
+    return (activeSection.tabs || []).map((t) => ({
+      name: t.title || t.name,
+      value: t.name,
+      icon: t.icon,
+      count: countMap[t.name],
+    }));
+  }, [activeSection, summary, overviewData]);
+
+  const handleSelectProjectId = React.useCallback(
+    (nextId) => {
+      const key = activeSection.name;
+      const proj = sectionProjects.find((p) => String(p._id || p.id) === String(nextId));
+      if (proj) syncProjectStorage(key, proj);
+      setSelectedProjectIds((prev) => ({ ...prev, [key]: String(nextId || "") }));
+      setSelectedDomain("");
+      setSelectedRepo(null);
+    },
+    [activeSection.name, sectionProjects],
   );
+
+  const filterFields = React.useMemo(() => {
+    const list = [];
+    if (sectionProjects.length > 0) {
+      list.push({
+        name: "project",
+        type: "select",
+        label: "Project",
+        options: sectionProjects.map((p) => ({ value: String(p._id || p.id), label: formatProjectOptionLabel(p) })),
+        value: activeProjectId,
+        onChange: (val) => handleSelectProjectId(typeof val === "object" ? val?.value : val),
+      });
+    }
+    if (activeSection.name === "hostinger" && !selectedDomain) {
+      list.push({
+        name: "subscriptionStatus",
+        type: "select",
+        label: "Subscription Status",
+        options: SUBSCRIPTION_FILTER_OPTIONS,
+        value: subFilter,
+        onChange: (val) => setSubFilter(typeof val === "object" ? val?.value || "all" : val || "all"),
+      });
+    }
+    if (activeSection.name === "hostinger" && selectedDomain && Array.isArray(overviewData?.websites) && overviewData.websites.length > 0) {
+      list.push({
+        name: "domain",
+        type: "select",
+        label: "Website Domain",
+        options: overviewData.websites.map((w) => ({ value: w.domain, label: w.domain })),
+        value: selectedDomain,
+        onChange: (val) => setSelectedDomain(typeof val === "object" ? val?.value : val),
+      });
+    }
+    if (activeSection.name === "github" && selectedRepo && Array.isArray(overviewData?.repos) && overviewData.repos.length > 0) {
+      list.push({
+        name: "repo",
+        type: "select",
+        label: "Repository",
+        options: overviewData.repos
+          .map((r) => {
+            const full = r.full_name || (r.owner?.login && r.name ? `${r.owner.login}/${r.name}` : "");
+            return full ? { value: full, label: full } : null;
+          })
+          .filter(Boolean),
+        value: `${selectedRepo.owner}/${selectedRepo.repo}`,
+        onChange: (val) => {
+          const picked = typeof val === "object" ? val?.value : val;
+          const [owner, repo] = String(picked || "").split("/");
+          if (owner && repo) setSelectedRepo({ owner, repo, fullName: picked });
+        },
+      });
+    }
+    return list;
+  }, [
+    sectionProjects,
+    activeProjectId,
+    handleSelectProjectId,
+    activeSection.name,
+    selectedDomain,
+    selectedRepo,
+    overviewData,
+    subFilter,
+  ]);
+
+  const handleClearFilters = React.useCallback(() => {
+    setSubFilter("all");
+    if (sectionProjects.length > 0) {
+      const def = sectionProjects.find((p) => p.isActive !== false) || sectionProjects[0];
+      if (def) handleSelectProjectId(String(def._id || def.id));
+    }
+  }, [sectionProjects, handleSelectProjectId]);
 
   const handleSidebarClick = React.useCallback(
     (item) => {
       const next = sections.find((s) => s.name === (item?.key || item?.name));
       setSelectedKey(next?.name || "");
-      setActiveTab(next?.tabs?.[0]?.name || "Projects");
+      setActiveTab(next?.tabs?.[0]?.name || "overview");
+      setSelectedDomain("");
+      setSelectedRepo(null);
     },
     [sections],
   );
 
-  const handleTabChange = React.useCallback((val) => setActiveTab(val), []);
-
-  const handleSelectSectionProject = React.useCallback(
-    (projectOrId, openAnalytics = false) => {
-      const key = activeSection.name;
-      const isObj = typeof projectOrId === "object" && projectOrId !== null;
-      const id = String(isObj ? projectOrId._id || projectOrId.id || "" : projectOrId || "");
-      const projectObj = isObj
-        ? projectOrId
-        : sectionProjects.find((p) => String(p._id || p.id) === id);
-      if (projectObj) syncProjectStorage(key, projectObj);
-      setSelectedProjectIds((prev) => ({ ...prev, [key]: id }));
-      if (openAnalytics) setActiveTab("Analytics");
-    },
-    [activeSection.name, sectionProjects],
-  );
-
-  const goToProjects = React.useCallback(() => navigate("/management/projects"), [navigate]);
-
-  const isAnalyticsTab = String(activeTab || "").toLowerCase() === "analytics";
+  const handleTabChange = React.useCallback((val) => {
+    setActiveTab(val);
+    setSelectedDomain("");
+    setSelectedRepo(null);
+  }, []);
 
   return (
     <MainLayout
@@ -178,72 +319,88 @@ const Builder = () => {
       sidebarItems={sidebarItems}
       selectedSidebarItem={activeSection.name}
       onSidebarItemClick={handleSidebarClick}
-      headerIcon={SECTION_ICONS[activeSection.name] || activeSection.icon || builderPage.icon}
+      headerIcon={activeSection.icon || builderPage.icon}
       headerTitle={activeSection.title || builderPage.title}
       headerSub={activeSection.description || builderPage.description}
       entityName={activeSection.layoutSidebar || activeSection.title}
       tabs={tabs}
       activeTab={activeTab}
       onTabChange={handleTabChange}
-      showFilterBar={false}
+      showFilterBar={filterFields.length > 0}
+      filterDescription={`Filter ${activeSection.title?.toLowerCase() || "builder"} data by project or status`}
+      filterFields={filterFields}
+      hasActiveFilters={subFilter !== "all"}
+      onClearAllFilters={handleClearFilters}
       showTable={false}
       showModal={false}
       showAddButton={false}
       quickAction={
-        <Button
-          version="v2"
-          bg="primary"
-          color="white"
-          icon="Plus"
-          text="Manage Projects"
-          onClick={goToProjects}
-        />
+        activeQuery ? (
+          <div className="flex items-center gap-8">
+            <Badge
+              size="sm"
+              variant="status"
+              theme={overviewErr ? "danger" : "success"}
+              text={isFetching ? "Syncing..." : overviewErr ? "Disconnected" : activeProject?.title || overviewData?.owner || "Live API"}
+            />
+            <Button
+              version="v0"
+              variant="outline"
+              bg="primary"
+              color="primary"
+              border="primary"
+              icon={isFetching ? "Loading" : "Refresh"}
+              text="Refresh"
+              onClick={() => activeQuery.refetch()}
+              disabled={isFetching}
+            />
+          </div>
+        ) : null
       }
     >
-      {!isAnalyticsTab ? (
-        <BuilderProjectsTab
-          title={activeSection.layoutSidebar || activeSection.title || "Integration"}
-          emptyLabel={activeSection.name || "builder"}
-          projects={sectionProjects}
-          selectedProjectId={activeProjectId}
-          loading={projectsLoading}
-          onSelectProject={(project) => handleSelectSectionProject(project, true)}
-          onManageProjects={goToProjects}
-        />
-      ) : (
-        <Suspense
-          fallback={
-            <div className="grid-cols-2 md-grid-cols-1 gap-12">
-              <Skeleton variant="card" />
-              <Skeleton variant="card" />
-            </div>
-          }
-        >
-          {activeSection.name === "github" && (
-            <GithubSection
-              projects={projectsBySection.github}
-              selectedProjectId={activeProjectId}
-              onSelectProject={(proj) => handleSelectSectionProject(proj, false)}
-              onManageProjects={goToProjects}
-            />
-          )}
-          {activeSection.name === "hostinger" && (
-            <HostingerSection
-              projects={projectsBySection.hostinger}
-              selectedProjectId={activeProjectId}
-              onSelectProject={(proj) => handleSelectSectionProject(proj, false)}
-              onManageProjects={goToProjects}
-            />
-          )}
-          {activeSection.name === "clarity" && (
-            <ClaritySection
-              projects={projectsBySection.clarity}
-              selectedProjectId={activeProjectId}
-              onManageProjects={goToProjects}
-            />
-          )}
-        </Suspense>
-      )}
+      <Suspense
+        fallback={
+          <div className="grid-cols-2 md-grid-cols-1 gap-12">
+            <Skeleton variant="card" />
+            <Skeleton variant="card" />
+          </div>
+        }
+      >
+        {activeSection.name === "github" && (
+          <GithubSection
+            activeTab={activeTab}
+            projects={projectsBySection.github}
+            selectedProjectId={activeProjectId}
+            selectedRepo={selectedRepo}
+            onSelectRepo={setSelectedRepo}
+            overviewRes={githubQuery.data}
+            isLoading={githubQuery.isLoading || projectsLoading}
+            error={githubQuery.error}
+          />
+        )}
+        {activeSection.name === "hostinger" && (
+          <HostingerSection
+            activeTab={activeTab}
+            projects={projectsBySection.hostinger}
+            selectedProjectId={activeProjectId}
+            subFilter={subFilter}
+            selectedDomain={selectedDomain}
+            onSelectDomain={setSelectedDomain}
+            overviewRes={hostingerQuery.data}
+            isLoading={hostingerQuery.isLoading || projectsLoading}
+            isFetching={hostingerQuery.isFetching}
+            error={hostingerQuery.error}
+            refetch={hostingerQuery.refetch}
+          />
+        )}
+        {activeSection.name === "clarity" && (
+          <ClaritySection
+            projects={projectsBySection.clarity}
+            selectedProjectId={activeProjectId}
+            loading={projectsLoading}
+          />
+        )}
+      </Suspense>
     </MainLayout>
   );
 };

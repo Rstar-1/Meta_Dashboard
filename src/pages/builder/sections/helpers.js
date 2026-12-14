@@ -35,3 +35,11 @@ export const readProjectSpec = (project, exactRe, fallbackRe) => {
 
 export const formatProjectOptionLabel = (project) =>
   `${project?.title || "Untitled"}${project?.projectId ? ` (${project.projectId})` : ""}`;
+
+export const filterTableRows = (rows, query) => {
+  const q = String(query || "").trim().toLowerCase();
+  if (!q) return rows;
+  return rows.filter((row) =>
+    Object.values(row || {}).some((val) => typeof val !== "object" && String(val || "").toLowerCase().includes(q)),
+  );
+};

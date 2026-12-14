@@ -1,7 +1,7 @@
 export const VIEW_MODES = [
-  { key: "posts", label: "Posts" },
-  { key: "create", label: "Create post" },
-  { key: "analytics", label: "Analytics" },
+  { value: "posts", label: "Posts" },
+  { value: "create", label: "Create post" },
+  { value: "analytics", label: "Analytics" },
 ];
 
 export const RANGE_OPTIONS = [

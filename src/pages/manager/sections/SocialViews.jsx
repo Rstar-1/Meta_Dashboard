@@ -6,7 +6,6 @@ import Fields from "../../../components/forms/Fields";
 import { formatDate } from "../../../utils";
 import {
   RANGE_OPTIONS,
-  VIEW_MODES,
   formatCompactCount,
 } from "./socialConfig";
 
@@ -21,27 +20,6 @@ const isVideoMedia = (url = "", files) => {
   if (first instanceof File && first.type?.startsWith("video/")) return true;
   return /\.(mp4|mov|webm|m4v)(\?|$)/i.test(String(url));
 };
-
-export const ViewModeButtons = memo(({ value, onChange }) => (
-  <div className="inline-flex items-center gap-4 bg-forth p-4 rounded-10 border-ec">
-    {VIEW_MODES.map((mode) => {
-      const active = value === mode.key;
-      return (
-        <button
-          key={mode.key}
-          type="button"
-          onClick={() => onChange?.(mode.key)}
-          className={`px-12 py-6 rounded-5 mini-text border-0 cursor-pointer transition-all ${
-            active ? "bg-primary text-white font-600" : "bg-transparent text-dark font-500"
-          }`}
-        >
-          {mode.label}
-        </button>
-      );
-    })}
-  </div>
-));
-ViewModeButtons.displayName = "ViewModeButtons";
 
 export const PostsView = memo(({
   platformLabel = "Social",

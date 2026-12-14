@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import MainLayout from "../../../components/layout/sections/MainLayout";
+import Tab from "../../../components/common/Tab";
 import { useGetProjectsQuery } from "../../../api/endpoints/projectApi";
 import {
   useCreateSocialPostMutation,
@@ -13,10 +14,11 @@ import {
 } from "../../../api/endpoints/socialApi";
 import { showToast, useCurrentUser } from "../../../utils";
 import { DEFAULT_PAGE } from "../../../utils/sidebar";
-import { AnalyticsView, CreatePostView, PostsView, ViewModeButtons } from "./SocialViews";
+import { AnalyticsView, CreatePostView, PostsView } from "./SocialViews";
 import {
   PLATFORM_META,
   STATUS_FILTER_OPTIONS,
+  VIEW_MODES,
   getDateRangeIso,
   getPlatformMeta,
   normalizePlatformKey,
@@ -442,8 +444,10 @@ const AdminManager = () => {
       showModal={false}
       showAddButton={false}
       quickAction={
-        <ViewModeButtons
-          value={viewMode}
+        <Tab
+          version="v2"
+          tabs={VIEW_MODES}
+          activeTab={viewMode}
           onChange={(mode) => {
             if (mode !== "create" && editingPost) resetComposer(meta);
             setViewMode(mode);

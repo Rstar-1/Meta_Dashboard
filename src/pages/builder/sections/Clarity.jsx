@@ -1,23 +1,19 @@
 import { memo, useMemo } from "react";
-import { useGetProjectsQuery } from "../../../api/endpoints/projectApi";
+import Table from "../../../components/common/Table";
 import { Card, KpiGrid, ProjectWarningBanner } from "./shared";
 
-const Clarity = ({ projects: propProjects, selectedProjectId, onManageProjects }) => {
-  const { data: projectsRes } = useGetProjectsQuery(
-    { limit: 100 },
-    { skip: Array.isArray(propProjects) },
-  );
+const COLUMNS = [
+  { header: "Workspace ID", accessor: "projectId", ui: "code" },
+  { header: "Project", accessor: "title", style: { fontWeight: 600 } },
+  { header: "Description", accessor: "description" },
+  { header: "Status", accessor: "isActive", ui: "status" },
+];
 
-  const clarityProjects = useMemo(() => {
-    const raw = Array.isArray(propProjects)
-      ? propProjects
-      : Array.isArray(projectsRes?.data)
-        ? projectsRes.data
-        : Array.isArray(projectsRes?.projects)
-          ? projectsRes.projects
-          : [];
-    return raw.filter((p) => !p?.isDeleted && p?.type === "clarity");
-  }, [propProjects, projectsRes]);
+const Clarity = ({ projects = [], selectedProjectId = "", loading = false }) => {
+  const clarityProjects = useMemo(
+    () => (Array.isArray(projects) ? projects.filter((p) => !p?.isDeleted && p?.type === "clarity") : []),
+    [projects],
+  );
 
   const activeProject = useMemo(
     () =>
@@ -30,9 +26,9 @@ const Clarity = ({ projects: propProjects, selectedProjectId, onManageProjects }
   const kpis = useMemo(
     () => [
       { label: "Configured Projects", value: clarityProjects.length, note: "Active Clarity workspaces", theme: "info" },
-      { label: "Active Workspace", value: activeProject?.title || "None", note: activeProject?.projectId || "Select a project", theme: activeProject ? "success" : "warning" },
-      { label: "Heatmap & Sessions", value: "Ready", note: "Connect Clarity Project ID", theme: "info" },
-      { label: "API Integration", value: "Standby", note: "No live Clarity endpoint configured", theme: "warning" },
+      { label: "Active Workspace", value: activeProject?.title || "None", note: activeProject?.projectId || "Select in Filters", theme: activeProject ? "success" : "warning" },
+      { label: "Heatmap & Sessions", value: "Ready", note: "Clarity Project ID telemetry", theme: "info" },
+      { label: "API Integration", value: "Standby", note: "Awaiting live endpoint", theme: "warning" },
     ],
     [clarityProjects.length, activeProject],
   );
@@ -43,15 +39,23 @@ const Clarity = ({ projects: propProjects, selectedProjectId, onManageProjects }
       {clarityProjects.length === 0 ? (
         <ProjectWarningBanner
           title="Microsoft Clarity telemetry not connected"
-          message="Add Clarity credentials in Project Workspaces or connect the Clarity backend integration to inspect heatmaps and session analytics."
-          onManageProjects={onManageProjects}
+          message="Add Clarity credentials in Project Workspaces to inspect heatmaps and session analytics."
         />
       ) : (
         <Card>
-          <h4 className="small-text font-600 text-dark">Clarity Workspace: {activeProject?.title}</h4>
-          <p className="mini-text text-gray mt-4">
-            {activeProject?.description || "Workspace credentials stored cleanly in Project Workspaces."}
-          </p>
+          <Table
+            title="Clarity Workspaces"
+            subtitle="Configured Microsoft Clarity projects"
+            columns={COLUMNS}
+            data={clarityProjects.map((p, idx) => ({ id: p.id || p._id || idx, ...p }))}
+            loading={loading}
+            totalItems={clarityProjects.length}
+            itemsPerPage={10}
+            page={1}
+            showControls={false}
+            minWidth="100%"
+            itemName="workspaces"
+          />
         </Card>
       )}
     </div>

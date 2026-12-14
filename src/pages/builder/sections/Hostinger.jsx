@@ -13,35 +13,8 @@ import {
   useLazyGetHostingerDnsZoneQuery,
   useLazyGetHostingerVpsMetricsQuery,
 } from "../../../api/endpoints/hostingerApi";
-import { useGetProjectsQuery } from "../../../api/endpoints/projectApi";
-import {
-  Card,
-  EntityListCard,
-  KpiGrid,
-  PartialErrorsBanner,
-  ProjectWarningBanner,
-  StatSelect,
-  SubTabPills,
-} from "./shared";
-import {
-  formatProjectOptionLabel,
-  readProjectSpec,
-  statusTheme,
-} from "./helpers";
-
-const SUB_FILTERS = [
-  { value: "all", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "expired", label: "Expired" },
-];
-
-const VIEW_TABS = [
-  { key: "overview", label: "Overview", icon: "Analytic" },
-  { key: "websites", label: "Websites", icon: "Globe" },
-  { key: "domains", label: "Domains & DNS", icon: "Code" },
-  { key: "vps", label: "VPS Nodes", icon: "Zap" },
-  { key: "subscriptions", label: "Subscriptions", icon: "Clipboard" },
-];
+import { filterTableRows, readProjectSpec, statusTheme } from "./helpers";
+import { Card, KpiGrid, PartialErrorsBanner, ProjectWarningBanner } from "./shared";
 
 const COLUMNS = {
   websites: [
@@ -112,8 +85,6 @@ const formatCents = (cents, currency = "USD") => {
 
 const formatMb = (mb) => (Number(mb) > 0 ? (Number(mb) >= 1024 ? `${(Number(mb) / 1024).toFixed(1)} GB` : `${Number(mb)} MB`) : "-");
 
-const readHostingerToken = (project) => readProjectSpec(project, /^hostinger_token$/i, /token/i);
-
 const formatDnsContent = (record) => {
   if (Array.isArray(record?.records)) {
     return record.records.map((r) => r?.content || r?.value || JSON.stringify(r)).filter(Boolean).join(", ") || "-";
@@ -121,13 +92,12 @@ const formatDnsContent = (record) => {
   return record?.content || record?.value || "-";
 };
 
-const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDomain, onBack }) => {
+const SiteTelemetryView = memo(({ domain, token, projectId, websites, onBack }) => {
   const { data: telemetryRes, isLoading, isFetching, error, refetch } = useGetHostingerWebsiteAnalyticsQuery(
     { domain, token: token || undefined, projectId: projectId || undefined },
     { skip: !domain },
   );
 
-  const siteOptions = useMemo(() => websites.map((w) => ({ value: w.domain, label: w.domain })), [websites]);
   const telemetry = telemetryRes?.data || null;
   const website = useMemo(() => telemetry?.website || websites.find((w) => w.domain === domain) || {}, [telemetry, websites, domain]);
   const filesSummary = useMemo(() => telemetry?.filesSummary || {}, [telemetry]);
@@ -163,30 +133,10 @@ const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDo
 
   const kpis = useMemo(
     () => [
-      {
-        label: "Website Status",
-        value: website.is_enabled === false ? "Disabled" : "Active",
-        note: `${website.vhost_type || "hosting"} • ${website.username || "-"}`,
-        theme: website.is_enabled === false ? "danger" : "success",
-      },
-      {
-        label: "SSL Certificate",
-        value: ssl ? ssl.status || "Unknown" : isLoading ? "..." : "N/A",
-        note: ssl?.expires_at ? `Expires ${formatDate(ssl.expires_at)}` : ssl?.provider || "SSL status",
-        theme: statusTheme(ssl?.status),
-      },
-      {
-        label: "CDN & Cache",
-        value: cdn ? (cdn.is_enabled ? "CDN On" : "CDN Off") : isLoading ? "..." : "N/A",
-        note: cache ? `Cache: ${cache.is_enabled ? "On" : "Off"}` : "Caching status",
-        theme: cdn?.is_enabled ? "success" : "warning",
-      },
-      {
-        label: "Public Files",
-        value: telemetry ? `${filesSummary.filesCount ?? 0} files` : isLoading ? "..." : "-",
-        note: telemetry ? `${filesSummary.directoriesCount ?? 0} folders • ${formatBytes(filesSummary.totalBytes)}` : "public_html",
-        theme: "info",
-      },
+      { label: "Website Status", value: website.is_enabled === false ? "Disabled" : "Active", note: `${website.vhost_type || "hosting"} • ${website.username || "-"}`, theme: website.is_enabled === false ? "danger" : "success" },
+      { label: "SSL Certificate", value: ssl ? ssl.status || "Unknown" : isLoading ? "..." : "N/A", note: ssl?.expires_at ? `Expires ${formatDate(ssl.expires_at)}` : ssl?.provider || "SSL status", theme: statusTheme(ssl?.status) },
+      { label: "CDN & Cache", value: cdn ? (cdn.is_enabled ? "CDN On" : "CDN Off") : isLoading ? "..." : "N/A", note: cache ? `Cache: ${cache.is_enabled ? "On" : "Off"}` : "Caching status", theme: cdn?.is_enabled ? "success" : "warning" },
+      { label: "Public Files", value: telemetry ? `${filesSummary.filesCount ?? 0} files` : isLoading ? "..." : "-", note: telemetry ? `${filesSummary.directoriesCount ?? 0} folders • ${formatBytes(filesSummary.totalBytes)}` : "public_html", theme: "info" },
     ],
     [website, ssl, cdn, cache, telemetry, filesSummary, isLoading],
   );
@@ -205,24 +155,8 @@ const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDo
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-8">
-          {siteOptions.length > 0 && <StatSelect ariaLabel="Select Website Domain" value={domain} onChange={onSelectDomain} options={siteOptions} />}
-          <Button
-            version="v0"
-            variant="outline"
-            bg="primary"
-            color="primary"
-            border="primary"
-            icon={isFetching ? "Loading" : "Refresh"}
-            text="Refresh"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          />
-          <a
-            href="https://hpanel.hostinger.com"
-            target="_blank"
-            rel="noreferrer"
-            className="px-12 py-6 rounded-5 border-ec bg-forth mini-text font-600 text-primary flex items-center gap-6"
-          >
+          <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={isFetching ? "Loading" : "Refresh"} text="Refresh" onClick={() => refetch()} disabled={isFetching} />
+          <a href="https://hpanel.hostinger.com" target="_blank" rel="noreferrer" className="px-12 py-6 rounded-5 border-ec bg-forth mini-text font-600 text-primary flex items-center gap-6">
             <Icon name="ExternalLink" width="13" height="13" />
             <span>hPanel Analytics</span>
           </a>
@@ -230,22 +164,15 @@ const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDo
       </Card>
 
       {errMsg ? (
-        <Card style={{ borderLeft: "4px solid var(--danger)" }}>
-          <p className="small-text font-600 text-danger">Failed to load live Hostinger telemetry</p>
-          <p className="mini-text text-gray mt-4">{errMsg}</p>
-        </Card>
+        <ProjectWarningBanner title="Failed to load live Hostinger telemetry" message={errMsg} />
       ) : (
         <>
           {telemetry?.analyticsNotice && (
             <Card className="p-12 bg-forth" style={{ borderLeft: "4px solid var(--info)" }}>
-              <p className="mini-text text-dark">
-                <strong>Live Hostinger API Note:</strong> {telemetry.analyticsNotice}
-              </p>
+              <p className="mini-text text-dark"><strong>Live Hostinger API Note:</strong> {telemetry.analyticsNotice}</p>
             </Card>
           )}
-
           <KpiGrid items={kpis} />
-
           <div className="grid-cols-2 md-grid-cols-1 sm-grid-cols-1 gap-12">
             <Card>
               <h4 className="small-text font-600 text-dark mb-10">Hosting Plan &amp; Resource Limits</h4>
@@ -253,75 +180,24 @@ const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDo
                 <Skeleton variant="text" count={5} />
               ) : (
                 <div className="flex flex-column gap-8 mini-text">
-                  <div className="flex justify-between pb-6 bordb">
-                    <span className="text-gray">Plan</span>
-                    <span className="font-600 text-dark">{order?.plan?.name || "-"}</span>
-                  </div>
-                  <div className="flex justify-between pb-6 bordb">
-                    <span className="text-gray">Order Status</span>
-                    <Badge size="sm" variant="status" theme={statusTheme(order?.status)} text={order?.status || "-"} />
-                  </div>
-                  <div className="flex justify-between pb-6 bordb">
-                    <span className="text-gray">CPU / RAM</span>
-                    <span className="font-600 text-dark">
-                      {limits?.cpu?.value ?? "-"} cores / {limits?.ram?.value ? `${limits.ram.value} ${limits.ram.unit || "MB"}` : "-"}
-                    </span>
-                  </div>
-                  <div className="flex justify-between pb-6 bordb">
-                    <span className="text-gray">Disk / Inodes</span>
-                    <span className="font-600 text-dark">
-                      {limits?.disk_space?.value ? `${limits.disk_space.value} ${limits.disk_space.unit || "MB"}` : "-"} • {limits?.inodes?.value ?? "-"} inodes
-                    </span>
-                  </div>
-                  <div className="flex justify-between pb-6 bordb">
-                    <span className="text-gray">Processes / Entry</span>
-                    <span className="font-600 text-dark">
-                      {limits?.total_processes?.value ?? "-"} / {limits?.entry_processes?.value ?? "-"}
-                    </span>
-                  </div>
+                  <div className="flex justify-between pb-6 bordb"><span className="text-gray">Plan</span><span className="font-600 text-dark">{order?.plan?.name || "-"}</span></div>
+                  <div className="flex justify-between pb-6 bordb"><span className="text-gray">Order Status</span><Badge size="sm" variant="status" theme={statusTheme(order?.status)} text={order?.status || "-"} /></div>
+                  <div className="flex justify-between pb-6 bordb"><span className="text-gray">CPU / RAM</span><span className="font-600 text-dark">{limits?.cpu?.value ?? "-"} cores / {limits?.ram?.value ? `${limits.ram.value} ${limits.ram.unit || "MB"}` : "-"}</span></div>
+                  <div className="flex justify-between pb-6 bordb"><span className="text-gray">Disk / Inodes</span><span className="font-600 text-dark">{limits?.disk_space?.value ? `${limits.disk_space.value} ${limits.disk_space.unit || "MB"}` : "-"} • {limits?.inodes?.value ?? "-"} inodes</span></div>
+                  <div className="flex justify-between pb-6 bordb"><span className="text-gray">Processes / Entry</span><span className="font-600 text-dark">{limits?.total_processes?.value ?? "-"} / {limits?.entry_processes?.value ?? "-"}</span></div>
                   <div className="flex flex-wrap items-center gap-6 pt-4">
                     <span className="text-gray">Subdomains ({subdomains.length}):</span>
-                    {subdomains.length > 0 ? (
-                      subdomains.slice(0, 6).map((sub, idx) => (
-                        <Badge key={sub.domain || idx} size="sm" color="info" text={sub.domain || sub.name || String(sub)} />
-                      ))
-                    ) : (
-                      <span className="text-dark">None</span>
-                    )}
+                    {subdomains.length > 0 ? subdomains.slice(0, 6).map((sub, idx) => <Badge key={sub.domain || idx} size="sm" color="info" text={sub.domain || sub.name || String(sub)} />) : <span className="text-dark">None</span>}
                   </div>
                 </div>
               )}
             </Card>
-
             <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Deployment Readiness Checklist</h4>
-              <Table
-                columns={COLUMNS.readiness}
-                data={readinessRows}
-                loading={isLoading && !telemetry}
-                totalItems={readinessRows.length}
-                itemsPerPage={readinessRows.length || 6}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                itemName="checks"
-              />
+              <Table title="Deployment Readiness Checklist" columns={COLUMNS.readiness} data={readinessRows} loading={isLoading && !telemetry} totalItems={readinessRows.length} itemsPerPage={readinessRows.length || 6} page={1} showControls={false} minWidth="100%" itemName="checks" />
             </Card>
           </div>
-
           <Card>
-            <h4 className="small-text font-600 text-dark mb-10">Public HTML Root Files</h4>
-            <Table
-              columns={COLUMNS.files}
-              data={fileRows}
-              loading={isLoading && !telemetry}
-              totalItems={fileRows.length}
-              itemsPerPage={fileRows.length || 10}
-              page={1}
-              showControls={false}
-              minWidth="100%"
-              itemName="files"
-            />
+            <Table title="Public HTML Root Files" columns={COLUMNS.files} data={fileRows} loading={isLoading && !telemetry} totalItems={fileRows.length} itemsPerPage={fileRows.length || 10} page={1} showControls={false} minWidth="100%" itemName="files" />
           </Card>
         </>
       )}
@@ -331,48 +207,39 @@ const SiteTelemetryView = memo(({ domain, token, projectId, websites, onSelectDo
 SiteTelemetryView.displayName = "SiteTelemetryView";
 
 const Hostinger = ({
-  projects: propProjects,
-  selectedProjectId: propProjectId,
-  onSelectProject: propOnSelectProject,
-  onManageProjects,
+  activeTab = "overview",
+  projects = [],
+  selectedProjectId = "",
+  subFilter = "all",
+  selectedDomain: controlledDomain,
+  onSelectDomain: controlledOnSelectDomain,
+  overviewRes: propOverviewRes,
+  isLoading: propLoading,
+  error: propError,
+  refetch: propRefetch,
 }) => {
-  const { data: projectsRes, isLoading: projectsLoading } = useGetProjectsQuery(
-    { limit: 100 },
-    { skip: Array.isArray(propProjects) },
+  const [internalDomain, setInternalDomain] = useState("");
+  const selectedDomain = controlledDomain !== undefined ? controlledDomain : internalDomain;
+  const setSelectedDomain = useCallback(
+    (dom) => (controlledOnSelectDomain ? controlledOnSelectDomain(dom) : setInternalDomain(dom)),
+    [controlledOnSelectDomain],
   );
 
-  const hostingerProjects = useMemo(() => {
-    const raw = Array.isArray(propProjects)
-      ? propProjects
-      : Array.isArray(projectsRes?.data)
-        ? projectsRes.data
-        : Array.isArray(projectsRes?.projects)
-          ? projectsRes.projects
-          : [];
-    return raw.filter((p) => !p?.isDeleted && (p?.type || "github") === "hostinger");
-  }, [propProjects, projectsRes]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const perPage = 10;
 
-  const [internalProjectId, setInternalProjectId] = useState(() => {
-    try {
-      return localStorage.getItem("hostinger_active_project_id") || "";
-    } catch {
-      return "";
-    }
-  });
-
-  const activeProjectId = propProjectId !== undefined ? propProjectId : internalProjectId;
-  const activeProject = useMemo(() => {
-    if (!hostingerProjects.length) return null;
-    return (
-      hostingerProjects.find((p) => String(p._id || p.id) === String(activeProjectId)) ||
-      hostingerProjects.find((p) => p.isActive !== false) ||
-      hostingerProjects[0]
-    );
-  }, [hostingerProjects, activeProjectId]);
-
-  const resolvedProjectId = activeProject ? activeProject._id || activeProject.id : activeProjectId || "";
+  const activeProject = useMemo(
+    () =>
+      projects.find((p) => String(p._id || p.id) === String(selectedProjectId)) ||
+      projects.find((p) => p.isActive !== false) ||
+      projects[0] ||
+      null,
+    [projects, selectedProjectId],
+  );
+  const resolvedProjectId = activeProject ? String(activeProject._id || activeProject.id) : selectedProjectId || "";
   const resolvedToken = useMemo(() => {
-    const specToken = readHostingerToken(activeProject);
+    const specToken = readProjectSpec(activeProject, /^hostinger_token$/i, /token/i);
     if (specToken) return specToken;
     try {
       return localStorage.getItem("hostinger_active_project_token") || "";
@@ -381,35 +248,18 @@ const Hostinger = ({
     }
   }, [activeProject]);
 
-  const handleProjectChange = useCallback(
-    (nextId) => {
-      const matched = hostingerProjects.find((p) => String(p._id || p.id) === String(nextId));
-      const token = readHostingerToken(matched);
-      try {
-        localStorage.setItem("hostinger_active_project_id", nextId);
-        if (token) localStorage.setItem("hostinger_active_project_token", token);
-      } catch {
-        /* ignore storage errors */
-      }
-      if (propOnSelectProject) {
-        propOnSelectProject(matched || nextId);
-      } else {
-        setInternalProjectId(nextId);
-      }
-    },
-    [hostingerProjects, propOnSelectProject],
+  const fallbackQuery = useGetHostingerOverviewQuery(
+    { token: resolvedToken || undefined, projectId: resolvedProjectId || undefined },
+    { skip: propOverviewRes !== undefined },
   );
 
-  const [viewMode, setViewMode] = useState("overview");
-  const [selectedDomain, setSelectedDomain] = useState("");
-  const [subFilter, setSubFilter] = useState("all");
+  const overviewRes = propOverviewRes !== undefined ? propOverviewRes : fallbackQuery.data;
+  const isLoading = propLoading !== undefined ? propLoading : fallbackQuery.isLoading;
+  const error = propError !== undefined ? propError : fallbackQuery.error;
+  const refetch = propRefetch || fallbackQuery.refetch;
+
   const [dnsModal, setDnsModal] = useState({ open: false, domain: "", records: [], loading: false, error: "" });
   const [vpsModal, setVpsModal] = useState({ open: false, vps: null, metrics: null, loading: false, error: "" });
-
-  const { data: overviewRes, isLoading, isFetching, error, refetch } = useGetHostingerOverviewQuery({
-    token: resolvedToken || undefined,
-    projectId: resolvedProjectId || undefined,
-  });
 
   const [triggerDnsZone] = useLazyGetHostingerDnsZoneQuery();
   const [triggerVpsMetrics] = useLazyGetHostingerVpsMetricsQuery();
@@ -423,9 +273,80 @@ const Hostinger = ({
   const subscriptions = useMemo(() => (Array.isArray(overview?.subscriptions) ? overview.subscriptions : []), [overview]);
   const orders = useMemo(() => (Array.isArray(overview?.orders) ? overview.orders : []), [overview]);
 
-  const projectOptions = useMemo(
-    () => hostingerProjects.map((p) => ({ value: String(p._id || p.id), label: formatProjectOptionLabel(p) })),
-    [hostingerProjects],
+  const openDnsZone = useCallback(
+    async (domain) => {
+      if (!domain) return;
+      setDnsModal({ open: true, domain, records: [], loading: true, error: "" });
+      try {
+        const res = await triggerDnsZone({ domain, token: resolvedToken || undefined, projectId: resolvedProjectId || undefined }).unwrap();
+        const rawRecords = res?.data?.records || res?.records || [];
+        const rows = (Array.isArray(rawRecords) ? rawRecords : []).map((r, idx) => ({
+          id: `${r.type || "REC"}-${r.name || idx}-${idx}`,
+          type: r.type || "-",
+          name: r.name || "@",
+          ttl: r.ttl ?? "-",
+          content: formatDnsContent(r),
+        }));
+        setDnsModal({ open: true, domain, records: rows, loading: false, error: "" });
+      } catch (err) {
+        setDnsModal({ open: true, domain, records: [], loading: false, error: err?.data?.message || "Failed to fetch DNS zone records" });
+      }
+    },
+    [triggerDnsZone, resolvedToken, resolvedProjectId],
+  );
+
+  const openVpsControl = useCallback(
+    async (vps) => {
+      if (!vps?.id) return;
+      setVpsModal({ open: true, vps, metrics: null, loading: true, error: "" });
+      try {
+        const res = await triggerVpsMetrics({ id: vps.id, token: resolvedToken || undefined, projectId: resolvedProjectId || undefined }).unwrap();
+        setVpsModal({ open: true, vps, metrics: res?.data || res || null, loading: false, error: "" });
+      } catch (err) {
+        setVpsModal({ open: true, vps, metrics: null, loading: false, error: err?.data?.message || "Unable to fetch VPS metrics" });
+      }
+    },
+    [triggerVpsMetrics, resolvedToken, resolvedProjectId],
+  );
+
+  const handleVpsPowerAction = useCallback(
+    async (action) => {
+      const vpsId = vpsModal.vps?.id;
+      if (!vpsId) return;
+      try {
+        await controlVps({ id: vpsId, action, token: resolvedToken || undefined, projectId: resolvedProjectId || undefined }).unwrap();
+        showToast(`VPS ${action} triggered successfully`, "success");
+        refetch();
+      } catch (err) {
+        showToast(err?.data?.message || `Failed to ${action} VPS`, "error");
+      }
+    },
+    [controlVps, vpsModal.vps, resolvedToken, resolvedProjectId, refetch],
+  );
+
+  const kpis = useMemo(
+    () => [
+      { label: "Websites", value: summary.websitesCount ?? websites.length, note: `${websites.filter((w) => w.is_enabled !== false).length} enabled websites`, theme: "success" },
+      { label: "Domains", value: summary.domainsCount ?? domains.length, note: "Inspect DNS zone records", theme: "info" },
+      { label: "VPS Nodes", value: summary.vpsCount ?? virtualMachines.length, note: `${summary.runningVpsCount ?? 0} running instances`, theme: (summary.runningVpsCount ?? 0) > 0 ? "success" : "warning" },
+      { label: "Subscriptions", value: summary.subscriptionsCount ?? subscriptions.length, note: `${summary.activeSubscriptionsCount ?? 0} active plans • ${orders.length} orders`, theme: "info" },
+    ],
+    [summary, websites, domains.length, virtualMachines.length, subscriptions.length, orders.length],
+  );
+
+  const websiteRows = useMemo(
+    () => websites.map((w, idx) => ({ id: w.domain || `site-${idx}`, ...w, statusLabel: w.is_enabled === false ? "Disabled" : "Active", createdLabel: formatDate(w.created_at) })),
+    [websites],
+  );
+
+  const domainRows = useMemo(
+    () => domains.map((d, idx) => ({ id: d.id || d.domain || `dom-${idx}`, ...d, status: d.status || "active", expiryLabel: d.expires_at ? formatDate(d.expires_at) : "-" })),
+    [domains],
+  );
+
+  const vpsRows = useMemo(
+    () => virtualMachines.map((v, idx) => ({ id: v.id || `vps-${idx}`, ...v, specsLabel: `${v.cpus || "-"} vCPU / ${formatMb(v.memory)} / ${formatMb(v.disk)}` })),
+    [virtualMachines],
   );
 
   const subscriptionRows = useMemo(
@@ -448,199 +369,37 @@ const Hostinger = ({
     [subscriptions, subFilter],
   );
 
-  const openDnsZone = useCallback(
-    async (domain) => {
-      if (!domain) return;
-      setDnsModal({ open: true, domain, records: [], loading: true, error: "" });
-      try {
-        const res = await triggerDnsZone({
-          domain,
-          token: resolvedToken || undefined,
-          projectId: resolvedProjectId || undefined,
-        }).unwrap();
-        const rawRecords = res?.data?.records || res?.records || [];
-        const rows = (Array.isArray(rawRecords) ? rawRecords : []).map((r, idx) => ({
-          id: `${r.type || "REC"}-${r.name || idx}-${idx}`,
-          type: r.type || "-",
-          name: r.name || "@",
-          ttl: r.ttl ?? "-",
-          content: formatDnsContent(r),
-        }));
-        setDnsModal({ open: true, domain, records: rows, loading: false, error: "" });
-      } catch (err) {
-        setDnsModal({
-          open: true,
-          domain,
-          records: [],
-          loading: false,
-          error: err?.data?.message || "Failed to fetch DNS zone records",
-        });
-      }
-    },
-    [triggerDnsZone, resolvedToken, resolvedProjectId],
+  const websiteActions = useMemo(
+    () => [{ icon: "Eye", bg: "light-primary", color: "primary", title: "Inspect Telemetry", onClick: (row) => setSelectedDomain(row.domain) }],
+    [setSelectedDomain],
+  );
+  const domainActions = useMemo(
+    () => [{ icon: "Eye", bg: "light-info", color: "info", title: "View DNS Records", onClick: (row) => openDnsZone(row.domain) }],
+    [openDnsZone],
+  );
+  const vpsActions = useMemo(
+    () => [{ icon: "Zap", bg: "light-primary", color: "primary", title: "Metrics & Power Controls", onClick: (row) => openVpsControl(row) }],
+    [openVpsControl],
   );
 
-  const openVpsControl = useCallback(
-    async (vps) => {
-      if (!vps?.id) return;
-      setVpsModal({ open: true, vps, metrics: null, loading: true, error: "" });
-      try {
-        const res = await triggerVpsMetrics({
-          id: vps.id,
-          token: resolvedToken || undefined,
-          projectId: resolvedProjectId || undefined,
-        }).unwrap();
-        setVpsModal({ open: true, vps, metrics: res?.data || res || null, loading: false, error: "" });
-      } catch (err) {
-        setVpsModal({
-          open: true,
-          vps,
-          metrics: null,
-          loading: false,
-          error: err?.data?.message || "Unable to fetch VPS metrics",
-        });
-      }
-    },
-    [triggerVpsMetrics, resolvedToken, resolvedProjectId],
-  );
+  const tabTableConfig = useMemo(() => {
+    const map = {
+      websites: { title: "Hosted Websites", subtitle: "Inspect website SSL, CDN, cache, and readiness", columns: COLUMNS.websites, rows: websiteRows, actions: websiteActions, itemName: "websites" },
+      domains: { title: "Registered Domains", subtitle: "Inspect live DNS zone records", columns: COLUMNS.domains, rows: domainRows, actions: domainActions, itemName: "domains" },
+      vps: { title: "VPS Instances", subtitle: "Monitor metrics and control VPS power states", columns: COLUMNS.vps, rows: vpsRows, actions: vpsActions, itemName: "VPS nodes" },
+      subscriptions: { title: "Subscriptions & Billing", subtitle: `${orders.length} active hosting orders`, columns: COLUMNS.subscriptions, rows: subscriptionRows, actions: undefined, itemName: "subscriptions" },
+    };
+    return map[activeTab] || null;
+  }, [activeTab, websiteRows, domainRows, vpsRows, subscriptionRows, websiteActions, domainActions, vpsActions, orders.length]);
 
-  const handleVpsPowerAction = useCallback(
-    async (action) => {
-      const vpsId = vpsModal.vps?.id;
-      if (!vpsId) return;
-      try {
-        await controlVps({
-          id: vpsId,
-          action,
-          token: resolvedToken || undefined,
-          projectId: resolvedProjectId || undefined,
-        }).unwrap();
-        showToast(`VPS ${action} triggered successfully`, "success");
-        refetch();
-      } catch (err) {
-        showToast(err?.data?.message || `Failed to ${action} VPS`, "error");
-      }
-    },
-    [controlVps, vpsModal.vps, resolvedToken, resolvedProjectId, refetch],
+  const filteredTabRows = useMemo(
+    () => (tabTableConfig ? filterTableRows(tabTableConfig.rows, searchQuery) : []),
+    [tabTableConfig, searchQuery],
   );
-
-  const kpis = useMemo(
-    () => [
-      { label: "Websites", value: summary.websitesCount ?? websites.length, note: `${websites.filter((w) => w.is_enabled !== false).length} enabled websites`, theme: "success" },
-      { label: "Domains", value: summary.domainsCount ?? domains.length, note: "Click a domain for DNS zone", theme: "info" },
-      { label: "VPS Nodes", value: summary.vpsCount ?? virtualMachines.length, note: `${summary.runningVpsCount ?? 0} running instances`, theme: (summary.runningVpsCount ?? 0) > 0 ? "success" : "warning" },
-      { label: "Subscriptions", value: summary.subscriptionsCount ?? subscriptions.length, note: `${summary.activeSubscriptionsCount ?? 0} active plans • ${orders.length} orders`, theme: "info" },
-    ],
-    [summary, websites, domains, virtualMachines, subscriptions, orders],
-  );
-
-  const websiteListItems = useMemo(
-    () =>
-      websites.map((w, idx) => ({
-        key: w.domain || idx,
-        initial: (w.domain || "W").slice(0, 2).toUpperCase(),
-        title: w.domain || "Website",
-        subtitle: `${w.vhost_type || "hosting"} • ${w.username || "-"}`,
-        hint: "Telemetry →",
-        badgeText: w.is_enabled === false ? "Disabled" : "Active",
-        badgeTheme: w.is_enabled === false ? "danger" : "success",
-        raw: w,
-      })),
-    [websites],
-  );
-
-  const domainListItems = useMemo(
-    () =>
-      domains.map((d, idx) => ({
-        key: d.domain || d.id || idx,
-        initial: (d.domain || "D").slice(0, 2).toUpperCase(),
-        title: d.domain || "-",
-        subtitle: d.expires_at ? `Expires ${formatDate(d.expires_at)}` : d.type || "Domain",
-        hint: "DNS Zone →",
-        badgeText: d.status || "active",
-        badgeTheme: statusTheme(d.status || "active"),
-        raw: d,
-      })),
-    [domains],
-  );
-
-  const vpsListItems = useMemo(
-    () =>
-      virtualMachines.map((v, idx) => ({
-        key: v.id || v.hostname || idx,
-        initial: "VM",
-        title: v.hostname || `VPS #${v.id}`,
-        subtitle: `${v.cpus || "-"} vCPU • ${formatMb(v.memory)} • ${formatMb(v.disk)}`,
-        hint: "Controls →",
-        badgeText: v.state || "unknown",
-        badgeTheme: statusTheme(v.state),
-        raw: v,
-      })),
-    [virtualMachines],
-  );
-
-  const subscriptionListItems = useMemo(
-    () =>
-      subscriptionRows.map((s) => ({
-        key: s.id,
-        initial: (s.name || "S").slice(0, 2).toUpperCase(),
-        title: s.name,
-        subtitle: `${s.cycle} • Next: ${s.renewalDate}`,
-        rightTitle: s.priceLabel,
-        badgeText: s.status,
-        badgeTheme: statusTheme(s.status),
-      })),
-    [subscriptionRows],
-  );
-
-  const websiteTableRows = useMemo(
-    () =>
-      websites.map((w, idx) => ({
-        id: w.domain || `site-${idx}`,
-        ...w,
-        statusLabel: w.is_enabled === false ? "Disabled" : "Active",
-        createdLabel: formatDate(w.created_at),
-      })),
-    [websites],
-  );
-
-  const domainTableRows = useMemo(
-    () =>
-      domains.map((d, idx) => ({
-        id: d.id || d.domain || `dom-${idx}`,
-        ...d,
-        status: d.status || "active",
-        expiryLabel: d.expires_at ? formatDate(d.expires_at) : "-",
-      })),
-    [domains],
-  );
-
-  const vpsTableRows = useMemo(
-    () =>
-      virtualMachines.map((v, idx) => ({
-        id: v.id || `vps-${idx}`,
-        ...v,
-        specsLabel: `${v.cpus || "-"} vCPU / ${formatMb(v.memory)} / ${formatMb(v.disk)}`,
-      })),
-    [virtualMachines],
-  );
-
-  const tabsWithCounts = useMemo(
-    () =>
-      VIEW_TABS.map((t) => ({
-        ...t,
-        count:
-          t.key === "websites"
-            ? websites.length
-            : t.key === "domains"
-              ? domains.length
-              : t.key === "vps"
-                ? virtualMachines.length
-                : t.key === "subscriptions"
-                  ? subscriptionRows.length
-                  : undefined,
-      })),
-    [websites.length, domains.length, virtualMachines.length, subscriptionRows.length],
+  const safePage = Math.min(page, Math.max(1, Math.ceil(filteredTabRows.length / perPage)));
+  const paginatedRows = useMemo(
+    () => (filteredTabRows.length > perPage ? filteredTabRows.slice((safePage - 1) * perPage, safePage * perPage) : filteredTabRows),
+    [filteredTabRows, safePage],
   );
 
   const overviewErr = error?.data?.message || (typeof error?.data === "string" ? error.data : "");
@@ -652,7 +411,6 @@ const Hostinger = ({
         token={resolvedToken}
         projectId={resolvedProjectId}
         websites={websites}
-        onSelectDomain={setSelectedDomain}
         onBack={() => setSelectedDomain("")}
       />
     );
@@ -660,214 +418,81 @@ const Hostinger = ({
 
   return (
     <div className="flex flex-column gap-12">
-      <Card className="flex flex-wrap items-center justify-between gap-10 p-12">
-        <SubTabPills tabs={tabsWithCounts} active={viewMode} onChange={setViewMode} />
-        <div className="flex flex-wrap items-center gap-8">
-          {projectOptions.length > 0 && (
-            <StatSelect
-              ariaLabel="Hostinger Project"
-              value={resolvedProjectId}
-              onChange={handleProjectChange}
-              options={projectOptions}
-            />
-          )}
-          <Badge
-            size="sm"
-            variant="status"
-            theme={overviewErr ? "danger" : "success"}
-            text={isFetching ? "Syncing..." : overviewErr ? "Disconnected" : activeProject?.title || "Live API"}
-          />
-          <Button
-            version="v0"
-            variant="outline"
-            bg="primary"
-            color="primary"
-            border="primary"
-            icon={isFetching ? "Loading" : "Refresh"}
-            text="Refresh"
-            onClick={() => refetch()}
-            disabled={isFetching}
-          />
-        </div>
-      </Card>
-
       {overviewErr ? (
-        <ProjectWarningBanner
-          title="Unable to connect to Hostinger API"
-          message={overviewErr}
-          onManageProjects={onManageProjects}
-        />
+        <ProjectWarningBanner title="Unable to connect to Hostinger API" message={overviewErr} />
       ) : (
         <>
           <PartialErrorsBanner errors={overview?.errors} />
           <KpiGrid items={kpis} />
 
-          {isLoading || projectsLoading ? (
+          {isLoading ? (
             <div className="grid-cols-2 md-grid-cols-1 gap-12">
               <Skeleton variant="card" />
               <Skeleton variant="card" />
             </div>
-          ) : viewMode === "overview" ? (
+          ) : activeTab === "overview" || !tabTableConfig ? (
             <div className="grid-cols-2 md-grid-cols-1 sm-grid-cols-1 gap-12">
-              <EntityListCard
-                title="Websites"
-                subtitle="Click any website to inspect SSL, CDN, files, and readiness"
-                items={websiteListItems}
-                emptyText="No websites found in this Hostinger account"
-                onItemClick={(item) => setSelectedDomain(item.raw?.domain || "")}
-              />
-              <EntityListCard
-                title="Domains & DNS"
-                subtitle="Click any domain to view live DNS zone records"
-                items={domainListItems}
-                emptyText="No domains registered in this account"
-                onItemClick={(item) => openDnsZone(item.raw?.domain)}
-              />
-              <EntityListCard
-                title="Virtual Private Servers"
-                subtitle="Monitor metrics and control VPS power states"
-                items={vpsListItems}
-                emptyText="No VPS nodes provisioned"
-                onItemClick={(item) => openVpsControl(item.raw)}
-              />
-              <EntityListCard
-                title="Subscriptions & Billing"
-                subtitle={`${orders.length} active hosting orders`}
-                action={<StatSelect ariaLabel="Subscription filter" value={subFilter} onChange={setSubFilter} options={SUB_FILTERS} />}
-                items={subscriptionListItems}
-                emptyText="No matching subscriptions found"
+              <Card>
+                <Table title="Websites" subtitle="Click Eye to open live website telemetry" columns={COLUMNS.websites} data={websiteRows.slice(0, 5)} totalItems={websiteRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" actions={websiteActions} itemName="websites" />
+              </Card>
+              <Card>
+                <Table title="Domains & DNS" subtitle="Click Eye to view DNS zone records" columns={COLUMNS.domains} data={domainRows.slice(0, 5)} totalItems={domainRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" actions={domainActions} itemName="domains" />
+              </Card>
+              <Card>
+                <Table title="Virtual Private Servers" subtitle="Monitor and control VPS power states" columns={COLUMNS.vps} data={vpsRows.slice(0, 5)} totalItems={vpsRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" actions={vpsActions} itemName="VPS nodes" />
+              </Card>
+              <Card>
+                <Table title="Subscriptions & Billing" subtitle={`${orders.length} active hosting orders`} columns={COLUMNS.subscriptions} data={subscriptionRows.slice(0, 5)} totalItems={subscriptionRows.length} itemsPerPage={5} page={1} showControls={false} minWidth="100%" itemName="subscriptions" />
+              </Card>
+            </div>
+          ) : (
+            <div className="bg-white p-14 rounded-10">
+              <Table
+                title={`${tabTableConfig.title} (${filteredTabRows.length})`}
+                subtitle={tabTableConfig.subtitle}
+                columns={tabTableConfig.columns}
+                data={paginatedRows}
+                totalItems={filteredTabRows.length}
+                itemsPerPage={perPage}
+                page={safePage}
+                onPageChange={setPage}
+                searchQuery={searchQuery}
+                onSearchChange={(val) => {
+                  setPage(1);
+                  setSearchQuery(typeof val === "string" ? val : val?.target?.value || "");
+                }}
+                searchPlaceholder="Search items..."
+                showControls={true}
+                minWidth="100%"
+                itemName={tabTableConfig.itemName}
+                actions={tabTableConfig.actions}
               />
             </div>
-          ) : viewMode === "websites" ? (
-            <Card>
-              <div className="flex items-center justify-between gap-8 mb-10">
-                <div>
-                  <h4 className="small-text font-600 text-dark">Hosted Websites ({websites.length})</h4>
-                  <p className="mini-text text-gray mt-2">Select a website below to open live telemetry</p>
-                </div>
-                {websiteTableRows.length > 0 && (
-                  <StatSelect
-                    ariaLabel="Jump to Website Telemetry"
-                    value={selectedDomain}
-                    onChange={(d) => d && setSelectedDomain(d)}
-                    options={[{ value: "", label: "Inspect Website..." }, ...websites.map((w) => ({ value: w.domain, label: w.domain }))]}
-                  />
-                )}
-              </div>
-              <Table
-                columns={COLUMNS.websites}
-                data={websiteTableRows}
-                totalItems={websiteTableRows.length}
-                itemsPerPage={websiteTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                onView={(row) => setSelectedDomain(row.domain)}
-                actions={[
-                  { icon: "Eye", bg: "light-primary", color: "primary", title: "Inspect Telemetry", onClick: (row) => setSelectedDomain(row.domain) },
-                ]}
-              />
-            </Card>
-          ) : viewMode === "domains" ? (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">Registered Domains ({domains.length})</h4>
-              <Table
-                columns={COLUMNS.domains}
-                data={domainTableRows}
-                totalItems={domainTableRows.length}
-                itemsPerPage={domainTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                actions={[
-                  { icon: "Eye", bg: "light-info", color: "info", title: "View DNS Records", onClick: (row) => openDnsZone(row.domain) },
-                ]}
-              />
-            </Card>
-          ) : viewMode === "vps" ? (
-            <Card>
-              <h4 className="small-text font-600 text-dark mb-10">VPS Instances ({virtualMachines.length})</h4>
-              <Table
-                columns={COLUMNS.vps}
-                data={vpsTableRows}
-                totalItems={vpsTableRows.length}
-                itemsPerPage={vpsTableRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-                actions={[
-                  { icon: "Zap", bg: "light-primary", color: "primary", title: "Metrics & Power Controls", onClick: (row) => openVpsControl(row) },
-                ]}
-              />
-            </Card>
-          ) : (
-            <Card>
-              <div className="flex items-center justify-between gap-8 mb-10">
-                <h4 className="small-text font-600 text-dark">Subscriptions ({subscriptionRows.length})</h4>
-                <StatSelect ariaLabel="Subscription filter" value={subFilter} onChange={setSubFilter} options={SUB_FILTERS} />
-              </div>
-              <Table
-                columns={COLUMNS.subscriptions}
-                data={subscriptionRows}
-                totalItems={subscriptionRows.length}
-                itemsPerPage={subscriptionRows.length || 10}
-                page={1}
-                showControls={false}
-                minWidth="100%"
-              />
-            </Card>
           )}
         </>
       )}
 
-      <Modal
-        isOpen={dnsModal.open}
-        onClose={() => setDnsModal((p) => ({ ...p, open: false }))}
-        title={`DNS Zone Records — ${dnsModal.domain}`}
-        size="lg"
-        footer={null}
-      >
+      <Modal isOpen={dnsModal.open} onClose={() => setDnsModal((p) => ({ ...p, open: false }))} title={`DNS Zone Records — ${dnsModal.domain}`} size="lg" footer={null}>
         {dnsModal.error ? (
           <p className="small-text text-danger py-12">{dnsModal.error}</p>
         ) : (
-          <Table
-            columns={COLUMNS.dns}
-            data={dnsModal.records}
-            loading={dnsModal.loading}
-            totalItems={dnsModal.records.length}
-            itemsPerPage={dnsModal.records.length || 10}
-            page={1}
-            showControls={false}
-            minWidth="100%"
-            itemName="DNS records"
-          />
+          <Table columns={COLUMNS.dns} data={dnsModal.records} loading={dnsModal.loading} totalItems={dnsModal.records.length} itemsPerPage={dnsModal.records.length || 10} page={1} showControls={false} minWidth="100%" itemName="DNS records" />
         )}
       </Modal>
 
-      <Modal
-        isOpen={vpsModal.open}
-        onClose={() => setVpsModal((p) => ({ ...p, open: false }))}
-        title={`VPS Control — ${vpsModal.vps?.hostname || "Instance"}`}
-        size="md"
-        footer={null}
-      >
+      <Modal isOpen={vpsModal.open} onClose={() => setVpsModal((p) => ({ ...p, open: false }))} title={`VPS Control — ${vpsModal.vps?.hostname || "Instance"}`} size="md" footer={null}>
         {vpsModal.vps && (
           <div className="flex flex-column gap-12 py-6">
             <div className="grid-cols-2 gap-10">
               <div className="bg-forth p-10 rounded-5">
                 <p className="mini-text text-gray">State</p>
-                <div className="mt-4">
-                  <Badge size="sm" variant="status" theme={statusTheme(vpsModal.vps.state)} text={vpsModal.vps.state || "unknown"} />
-                </div>
+                <div className="mt-4"><Badge size="sm" variant="status" theme={statusTheme(vpsModal.vps.state)} text={vpsModal.vps.state || "unknown"} /></div>
               </div>
               <div className="bg-forth p-10 rounded-5">
                 <p className="mini-text text-gray">Resources</p>
-                <p className="small-text font-600 text-dark mt-4">
-                  {vpsModal.vps.cpus || "-"} vCPU • {formatMb(vpsModal.vps.memory)} • {formatMb(vpsModal.vps.disk)}
-                </p>
+                <p className="small-text font-600 text-dark mt-4">{vpsModal.vps.cpus || "-"} vCPU • {formatMb(vpsModal.vps.memory)} • {formatMb(vpsModal.vps.disk)}</p>
               </div>
             </div>
-
             {vpsModal.loading ? (
               <Skeleton variant="text" count={3} />
             ) : vpsModal.error ? (
@@ -884,7 +509,6 @@ const Hostinger = ({
                 </p>
               </div>
             )}
-
             <div className="flex items-center justify-end gap-8 pt-8 bordt">
               <Button version="v2" bg="success" color="white" icon="Play" text="Start" disabled={isControllingVps} onClick={() => handleVpsPowerAction("start")} />
               <Button version="v2" bg="warning" color="white" icon="Refresh" text="Restart" disabled={isControllingVps} onClick={() => handleVpsPowerAction("restart")} />
