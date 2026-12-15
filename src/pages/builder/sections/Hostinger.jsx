@@ -5,7 +5,7 @@ import Icon from "../../../components/common/Icon";
 import Modal from "../../../components/common/Modal";
 import Skeleton from "../../../components/common/Skeleton";
 import Table from "../../../components/common/Table";
-import { formatDate, showToast } from "../../../utils";
+import { formatDate, hostingerTableColumns as COLUMNS, showToast } from "../../../utils";
 import {
   useControlHostingerVpsMutation,
   useGetHostingerOverviewQuery,
@@ -15,56 +15,6 @@ import {
 } from "../../../api/endpoints/hostingerApi";
 import { filterTableRows, readProjectSpec, statusTheme } from "./helpers";
 import { Card, KpiGrid, PartialErrorsBanner, ProjectWarningBanner } from "./shared";
-
-const COLUMNS = {
-  websites: [
-    { header: "Domain", accessor: "domain", style: { fontWeight: 600 } },
-    { header: "Type", accessor: "vhost_type", ui: "badge" },
-    { header: "Username", accessor: "username" },
-    { header: "Status", accessor: "statusLabel", ui: "status" },
-    { header: "Created", accessor: "createdLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
-  ],
-  domains: [
-    { header: "Domain", accessor: "domain", style: { fontWeight: 600 } },
-    { header: "Type", accessor: "type", ui: "badge" },
-    { header: "Status", accessor: "status", ui: "status" },
-    { header: "Expires", accessor: "expiryLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
-  ],
-  vps: [
-    { header: "Hostname", accessor: "hostname", style: { fontWeight: 600 } },
-    { header: "Plan", accessor: "plan" },
-    { header: "State", accessor: "state", ui: "status" },
-    { header: "Specs", accessor: "specsLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
-  ],
-  subscriptions: [
-    { header: "Plan", accessor: "name", style: { fontWeight: 600 } },
-    { header: "ID", accessor: "id", ui: "code" },
-    { header: "Status", accessor: "status", ui: "status" },
-    { header: "Cycle", accessor: "cycle" },
-    { header: "Price", accessor: "priceLabel" },
-    { header: "Next Billing / Expiry", accessor: "renewalDate" },
-  ],
-  dns: [
-    { header: "Type", accessor: "type", ui: "badge" },
-    { header: "Name", accessor: "name", ui: "code" },
-    { header: "TTL", accessor: "ttl" },
-    { header: "Records", accessor: "content" },
-  ],
-  files: [
-    { header: "Name", accessor: "name", style: { fontWeight: 600 } },
-    { header: "Path", accessor: "path", ui: "code" },
-    { header: "Type", accessor: "type", ui: "badge" },
-    { header: "Size", accessor: "sizeLabel" },
-  ],
-  readiness: [
-    { header: "Check", accessor: "label", style: { fontWeight: 600 } },
-    { header: "Status", accessor: "status", ui: "status" },
-    { header: "Details", accessor: "detail" },
-  ],
-};
 
 const formatBytes = (bytes) => {
   const num = Number(bytes);

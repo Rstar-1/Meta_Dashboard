@@ -89,14 +89,14 @@ MainLayoutSidebar.displayName = "MainLayoutSidebar";
 
 const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const {
-    pagePath, pageConfig: customPageConfig, sidebarTitle, sidebarSub = "Barasingha Developer", sidebarItems = [],
+    pagePath, pageConfig: customPageConfig, sidebarTitle, sidebarSub = "Barasingha Developer", sidebarItems = [], sidebarCounts,
     selectedSidebarItem, onSidebarItemClick, showSidebar, headerIcon, headerTitle, headerSub, quickAction,
-    showTabControls = true, tabs = [], activeTab: controlledActiveTab, onTabChange: controlledOnTabChange,
+    showTabControls = true, tabs = [], tabCounts, activeTab: controlledActiveTab, onTabChange: controlledOnTabChange,
     filterDescription = "", filterFields = [], filter: controlledFilterKeys, showFilterBar = true, showStatusFilter = true,
     hasActiveFilters: controlledHasActiveFilters, onClearAllFilters: controlledOnClearAllFilters, entityName, itemName = "items",
     data = [], columns = [], loading = false, tableTitle, tableSubtitle, searchPlaceholder, maxVisibleColumns = 5,
     minWidth = "1050px", collapsible = true, showTable = true, showCards = false, defaultDescription = "", renderCardBody,
-    onCardClick, showModal = true, showAddButton = true, addBtnText, onBulkUpload, bulkUploadFormat = null,
+    onCardClick, showModal = true, showAddButton = true, showBulkAdd, addBtnText, onBulkUpload, bulkUploadFormat = null,
     onExportCsv, exportCsvText = "Export CSV", exportingCsv = false,
     formFields = [], onFormChange, onSubmitForm,
     onDelete, onBulkDelete, customModal, children, modalsize = "sm",
@@ -107,19 +107,34 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const sections = React.useMemo(() => (Array.isArray(pageConfig.layout) ? pageConfig.layout : []), [pageConfig]);
   const hasLayoutSidebar = React.useMemo(() => sections.some((s) => Boolean(s?.layoutSidebar)), [sections]);
 
-  const derivedSidebar = React.useMemo(
-    () => (sidebarItems.length ? sidebarItems : hasLayoutSidebar ? sections.map((s) => ({ key: s.name || s.layoutSidebar, name: s.layoutSidebar || s.title || s.name, icon: s.icon || "Box" })) : []),
-    [sidebarItems, hasLayoutSidebar, sections],
-  );
+  const derivedSidebar = React.useMemo(() => {
+    const base = sidebarItems.length
+      ? sidebarItems
+      : hasLayoutSidebar
+        ? sections.map((s) => ({ key: s.name || s.layoutSidebar, name: s.layoutSidebar || s.title || s.name, icon: s.icon || "Box" }))
+        : [];
+    if (!sidebarCounts) return base;
+    return base.map((item) => {
+      const c = sidebarCounts[item.key] ?? sidebarCounts[lower(item.key)] ?? sidebarCounts[item.name];
+      return c !== undefined && item.count === undefined ? { ...item, count: c } : item;
+    });
+  }, [sidebarItems, hasLayoutSidebar, sections, sidebarCounts]);
 
   const [activeSidebar, setSidebar] = useControllable(selectedSidebarItem, derivedSidebar[0]?.key || derivedSidebar[0]?.name || "");
   const activeSidebarItem = React.useMemo(() => findMatch(derivedSidebar, activeSidebar, ["key", "name", "label"]) || derivedSidebar[0] || {}, [derivedSidebar, activeSidebar]);
   const activeSection = React.useMemo(() => (hasLayoutSidebar && findMatch(sections, activeSidebar, ["name", "layoutSidebar", "title"])) || sections[0] || {}, [sections, hasLayoutSidebar, activeSidebar]);
 
-  const resolvedTabs = React.useMemo(
-    () => (tabs.length ? tabs : mapTabs((activeSection.layoutTabs || activeSection.tabs || []).filter((t) => !t?.adminOnly || isAdmin))),
-    [tabs, activeSection, isAdmin],
-  );
+  const resolvedTabs = React.useMemo(() => {
+    const base = tabs.length
+      ? tabs
+      : mapTabs((activeSection.layoutTabs || activeSection.tabs || []).filter((t) => !t?.adminOnly || isAdmin));
+    if (!tabCounts) return base;
+    return base.map((t) => {
+      const k = lower(t.value || t.name);
+      const c = tabCounts[t.value] ?? tabCounts[k];
+      return c !== undefined && t.count === undefined ? { ...t, count: c } : t;
+    });
+  }, [tabs, activeSection, isAdmin, tabCounts]);
   const [activeTab, setTab] = useControllable(controlledActiveTab, () => resolvedTabs[0]?.value || resolvedTabs[0]?.name || "all");
   const activeTabConfig = React.useMemo(() => findMatch(resolvedTabs, activeTab, ["value", "name"]) || resolvedTabs[0] || {}, [resolvedTabs, activeTab]);
 
@@ -168,10 +183,10 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
 
   const handleTabChange = React.useCallback((tab) => {
     const next = readValue(tab, "all");
-    if (controlledOnTabChange) return controlledOnTabChange(next);
-    setTab(next);
     setCurrentPage(1);
     setSelectedIds([]);
+    if (controlledOnTabChange) return controlledOnTabChange(next);
+    setTab(next);
   }, [controlledOnTabChange, setTab]);
 
   const openModal = React.useCallback((open, item = null) => {
@@ -247,8 +262,8 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const resolvedHeaderSub = headerSub ?? (activeSidebarItem.description || activeSection.description || pageConfig.description);
 
   const canExportCsv = Boolean(isAdmin && onExportCsv);
-  const canBulkAdd = Boolean(isAdmin && canAddHere && onBulkUpload);
-  const canViewFormat = Boolean(isAdmin && canAddHere && bulkUploadFormat);
+  const canBulkAdd = Boolean(isAdmin && !isTrashTab && onBulkUpload && (showBulkAdd ?? canAddHere));
+  const canViewFormat = Boolean(isAdmin && !isTrashTab && bulkUploadFormat && (showBulkAdd ?? canAddHere));
   const isExportDisabled = exportingCsv || filteredData.length === 0;
   const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canExportCsv || canBulkAdd || canViewFormat || canAddHere ? (
     <div className="flex items-center gap-8">

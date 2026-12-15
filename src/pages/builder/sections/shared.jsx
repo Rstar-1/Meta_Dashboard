@@ -4,7 +4,7 @@ import Badge from "../../../components/common/Badge";
 export const Card = memo(({ children, className = "", style, onClick }) => (
   <div
     onClick={onClick}
-    className={`bg-white border-ec rounded-10 p-16 d-shadow ${className}`.trim()}
+    className={`bg-white rounded-5 p-16 ${className}`.trim()}
     style={{ boxSizing: "border-box", ...style }}
   >
     {children}

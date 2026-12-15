@@ -1003,7 +1003,7 @@ const ensureUrl = (val, base) => {
 };
 
 export const SOCIAL_HANDLES_CONFIG = [
-  { key: "instagram", label: "Instagram", icon: "Instagram", bgClass: "bg-danger", getHref: (v) => ensureUrl(v, "https://instagram.com/") },
+  { key: "instagram", label: "Instagram", icon: "Instagram", bgClass: "bg-insta", getHref: (v) => ensureUrl(v, "https://instagram.com/") },
   { key: "whatsapp", label: "WhatsApp", icon: "WhatsApp", bgClass: "bg-success", getHref: (v) => (/^https?:\/\//i.test(v) ? v : `https://wa.me/${v.replace(/\D/g, "")}`) },
   { key: "facebook", label: "Facebook", icon: "FacebookCircle", bgClass: "bg-primary", getHref: (v) => ensureUrl(v, "https://facebook.com/") },
   { key: "youtube", label: "YouTube", icon: "YouTube", bgClass: "bg-danger", getHref: (v) => ensureUrl(v, "https://youtube.com/") },

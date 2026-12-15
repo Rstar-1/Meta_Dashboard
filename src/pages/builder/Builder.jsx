@@ -191,18 +191,18 @@ const Builder = () => {
     const countMap =
       activeSection.name === "github"
         ? {
-            repos: summary.reposCount ?? overviewData?.repos?.length ?? 0,
-            pulls: summary.pullsCount ?? overviewData?.pulls?.length ?? 0,
-            issues: summary.issuesCount ?? overviewData?.issues?.length ?? 0,
-            workflows: summary.workflowsCount ?? overviewData?.workflows?.length ?? 0,
-          }
+          repos: summary.reposCount ?? overviewData?.repos?.length ?? 0,
+          pulls: summary.pullsCount ?? overviewData?.pulls?.length ?? 0,
+          issues: summary.issuesCount ?? overviewData?.issues?.length ?? 0,
+          workflows: summary.workflowsCount ?? overviewData?.workflows?.length ?? 0,
+        }
         : activeSection.name === "hostinger"
           ? {
-              websites: summary.websitesCount ?? overviewData?.websites?.length ?? 0,
-              domains: summary.domainsCount ?? overviewData?.domains?.length ?? 0,
-              vps: summary.vpsCount ?? overviewData?.virtualMachines?.length ?? 0,
-              subscriptions: summary.subscriptionsCount ?? overviewData?.subscriptions?.length ?? 0,
-            }
+            websites: summary.websitesCount ?? overviewData?.websites?.length ?? 0,
+            domains: summary.domainsCount ?? overviewData?.domains?.length ?? 0,
+            vps: summary.vpsCount ?? overviewData?.virtualMachines?.length ?? 0,
+            subscriptions: summary.subscriptionsCount ?? overviewData?.subscriptions?.length ?? 0,
+          }
           : {};
     return (activeSection.tabs || []).map((t) => ({
       name: t.title || t.name,
@@ -344,13 +344,13 @@ const Builder = () => {
               text={isFetching ? "Syncing..." : overviewErr ? "Disconnected" : activeProject?.title || overviewData?.owner || "Live API"}
             />
             <Button
-              version="v0"
+              version="icon"
               variant="outline"
               bg="primary"
               color="primary"
               border="primary"
               icon={isFetching ? "Loading" : "Refresh"}
-              text="Refresh"
+              title="Refresh"
               onClick={() => activeQuery.refetch()}
               disabled={isFetching}
             />

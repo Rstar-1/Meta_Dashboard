@@ -169,7 +169,7 @@ const SideListCard = memo(({ title, items, emptyText, onCardClick }) => (
                         <div className="flex items-center gap-10">
                             {item.day !== undefined ? (
                                 <div className="bg-forth rounded-5 px-10 py-8 text-center" style={{ minWidth: 46 }}>
-                                    <h6 className="mid-text font-600 text-primary">{item.day}</h6>
+                                    <h6 className="mid-text font-600 text-success">{item.day}</h6>
                                     <p className="mini-text text-gray text-muted">{item.month}</p>
                                 </div>
                             ) : (

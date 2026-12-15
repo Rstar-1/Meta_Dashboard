@@ -1,5 +1,8 @@
 import React from "react";
 import Modal from "../../common/Modal";
+import Badge from "../../common/Badge";
+import Button from "../../common/Button";
+import Fields from "../Fields";
 import FormBuilder from "../FormBuilder";
 import { getRolesApi } from "../../../api/endpoints/roleApi";
 import { getUsersApi } from "../../../api/endpoints/userApi";
@@ -12,6 +15,9 @@ import { getSchedulesApi } from "../../../api/endpoints/schedulerApi";
 import { getProductCategoriesApi } from "../../../api/endpoints/productCategoryApi";
 import { getBlogCategoriesApi } from "../../../api/endpoints/blogCategoryApi";
 import { getProductsApi } from "../../../api/endpoints/productApi";
+import { bulkUploadEmployeesApi, exportEmployeesCsvApi, getCompaniesApi, getEmployeesApi, sendCandidateOfferApi } from "../../../api/endpoints/hrApi";
+import { useCompanies, useEmployees } from "../../../feature/hrSlice";
+import { BULK_UPLOAD_FORMATS } from "../../../utils/apiData";
 import {
   applyAuditFields,
   COUNT_APIS,
@@ -25,9 +31,14 @@ import {
 } from "../../../feature/useCatalogSection";
 import {
   DEFAULT_PAGE,
+  RECRUITMENT_STAGES,
   ROLE_CONFIGS,
   fileToBase64,
+  getCandidateFormFields,
+  getCompanyFormFields,
   getDefaultRoleAccess,
+  getHrOfferColumns,
+  getHrRecruitmentColumns,
   getPermissionsForPages,
   getRoleFormFields,
   getLocationFormFields,
@@ -38,6 +49,8 @@ import {
   getProductFormFields,
   getSeoFormFields,
   getUserFormFields,
+  hrCandidateTrashColumns,
+  hrCompanyTrashColumns,
   isAdminOrDevAdmin,
   resolveImageVal,
   resolveRoleAccessConfig,
@@ -180,11 +193,16 @@ export const useRoleCrud = (roleConfigs = ROLE_CONFIGS) => {
   return { data: roles, loading, formFields, onFormChange, onSubmitForm, onDelete, onBulkDelete };
 };
 
+const VENDOR_USER_ROLES = new Set(["vendor", "customer"]);
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const useUserCrud = () => {
+  const { user: currentUser, role: currentRole } = useCurrentUser();
+  const isAdmin = isAdminOrDevAdmin(currentUser || currentRole);
+  const isVendorUser = !isAdmin && low(currentRole).includes("vendor");
   const { users, loading, getUsers, addUser, editUser, removeUser, bulkRemoveUsers } = useUsers();
   const { roles, getRoles } = useRoles();
-  const [selectedRole, setSelectedRole] = React.useState("all");
+  const [selectedRole, setSelectedRole] = React.useState(isVendorUser ? "vendor" : "all");
   const [activeTab, setActiveTab] = React.useState("all-users");
   const [allActiveUsers, setAllActiveUsers] = React.useState([]);
 
@@ -194,24 +212,37 @@ export const useUserCrud = () => {
       .catch(() => {});
   }, []);
 
-  const fetchUsers = React.useCallback(() => {
-    const isTrash = low(activeTab) === "trash";
-    getUsers({ isDeleted: isTrash, limit: "all", ...(selectedRole !== "all" ? { role: selectedRole } : {}) }).catch(() => {});
-  }, [getUsers, activeTab, selectedRole]);
-
   React.useEffect(() => {
     getRoles({ isDeleted: false, limit: 100 }).catch(() => {});
     getRolesApi({ isDeleted: false, limit: 100 }).catch(() => {});
     refreshCounts();
   }, [getRoles, refreshCounts]);
 
+  const activeRoles = React.useMemo(() => roles.filter((r) => !r.isDeleted), [roles]);
+  const visibleRoles = React.useMemo(
+    () => (isVendorUser
+      ? activeRoles.filter((r) => VENDOR_USER_ROLES.has(low(r.rolename || r.name)))
+      : activeRoles),
+    [activeRoles, isVendorUser],
+  );
+
+  const effectiveSelectedRole = React.useMemo(() => {
+    if (!isVendorUser) return selectedRole;
+    if (VENDOR_USER_ROLES.has(selectedRole)) return selectedRole;
+    return visibleRoles.some((r) => low(r.rolename || r.name) === "vendor")
+      ? "vendor"
+      : low(visibleRoles[0]?.rolename || visibleRoles[0]?.name || "vendor");
+  }, [isVendorUser, selectedRole, visibleRoles]);
+
+  const fetchUsers = React.useCallback(() => {
+    const isTrash = low(activeTab) === "trash";
+    getUsers({ isDeleted: isTrash, limit: "all", ...(effectiveSelectedRole !== "all" ? { role: effectiveSelectedRole } : {}) }).catch(() => {});
+  }, [getUsers, activeTab, effectiveSelectedRole]);
+
   React.useEffect(() => { fetchUsers(); }, [fetchUsers]);
 
-  const activeRoles = React.useMemo(() => roles.filter((r) => !r.isDeleted), [roles]);
-
-  const sidebarItems = React.useMemo(() => [
-    { key: "all", name: "All Users", title: "All Users", description: "Manage All Users information", icon: "Customers", count: allActiveUsers.length },
-    ...activeRoles.map((r) => {
+  const sidebarItems = React.useMemo(() => {
+    const roleItems = visibleRoles.map((r) => {
       const key = low(r.rolename || r.name);
       const label = formatRoleLabel(r.rolename || r.name);
       return {
@@ -222,22 +253,34 @@ export const useUserCrud = () => {
         icon: key === "admin" ? "Lock" : "Users",
         count: allActiveUsers.filter((u) => low(u.roleId?.rolename || u.rolename || u.role) === key).length,
       };
-    }),
-  ], [activeRoles, allActiveUsers]);
+    });
+    if (isVendorUser) return roleItems;
+    return [
+      { key: "all", name: "All Users", title: "All Users", description: "Manage All Users information", icon: "Customers", count: allActiveUsers.length },
+      ...roleItems,
+    ];
+  }, [visibleRoles, allActiveUsers, isVendorUser]);
 
   const roleOptions = React.useMemo(
-    () => activeRoles.map((r) => ({ label: formatRoleLabel(r.rolename || r.name), value: low(r.rolename || r.name) })),
-    [activeRoles],
+    () => visibleRoles.map((r) => ({ label: formatRoleLabel(r.rolename || r.name), value: low(r.rolename || r.name) })),
+    [visibleRoles],
+  );
+
+  const scopedUsers = React.useMemo(
+    () => (isVendorUser
+      ? (Array.isArray(users) ? users : []).filter((u) => VENDOR_USER_ROLES.has(low(u.roleId?.rolename || u.rolename || u.role)))
+      : users),
+    [users, isVendorUser],
   );
 
   const formFields = React.useCallback(
-    ({ editingItem }) => getUserFormFields({ editingUser: editingItem, roleOptions, defaultRole: selectedRole !== "all" ? selectedRole : undefined }),
-    [roleOptions, selectedRole],
+    ({ editingItem }) => getUserFormFields({ editingUser: editingItem, roleOptions, defaultRole: effectiveSelectedRole !== "all" ? effectiveSelectedRole : undefined }),
+    [roleOptions, effectiveSelectedRole],
   );
 
   const onSubmitForm = React.useCallback(async (fd, editingItem) => {
     const id = getId(editingItem);
-    const matchedRole = activeRoles.find((r) => low(r.rolename || r.name) === low(fd.role));
+    const matchedRole = visibleRoles.find((r) => low(r.rolename || r.name) === low(fd.role));
     const payload = { ...fd, ...(matchedRole?._id ? { roleId: matchedRole._id } : {}) };
     if (id && !payload.password) delete payload.password;
     const rawImg = Array.isArray(payload.image) ? payload.image[0] : payload.image;
@@ -253,7 +296,7 @@ export const useUserCrud = () => {
     } catch (err) {
       showToast(err?.message || "Failed to save user", "error");
     }
-  }, [activeRoles, addUser, editUser, fetchUsers, refreshCounts]);
+  }, [visibleRoles, addUser, editUser, fetchUsers, refreshCounts]);
 
   const onDelete = React.useCallback(async (row) => {
     const id = getId(row);
@@ -279,13 +322,13 @@ export const useUserCrud = () => {
     }
   }, [bulkRemoveUsers, fetchUsers, refreshCounts]);
 
-  const onSidebarItemClick = React.useCallback((item) => setSelectedRole(low(item?.key || "all")), []);
+  const onSidebarItemClick = React.useCallback((item) => setSelectedRole(low(item?.key || (isVendorUser ? "vendor" : "all"))), [isVendorUser]);
 
   return {
-    data: users,
+    data: scopedUsers,
     loading,
     sidebarItems,
-    selectedSidebarItem: selectedRole,
+    selectedSidebarItem: effectiveSelectedRole,
     onSidebarItemClick,
     activeTab,
     onTabChange: setActiveTab,
@@ -497,7 +540,12 @@ export const useSchedulerCrud = () => {
     () => sections.find((section) => section.name === selectedRole) || sections[0] || {},
     [sections, selectedRole],
   );
-  const categoriesForRole = SCHEDULE_CATEGORIES[activeRole] || SCHEDULE_CATEGORIES.Vendor;
+  const categoriesForRole = React.useMemo(() => {
+    const list = SCHEDULE_CATEGORIES[activeRole] || SCHEDULE_CATEGORIES.Vendor;
+    return !isAdmin && activeRole === "Vendor"
+      ? list.filter((category) => category !== "Leads")
+      : list;
+  }, [activeRole, isAdmin]);
   const isTrashTab = activeTab === "trash";
 
   React.useEffect(() => {
@@ -671,7 +719,10 @@ export const useSchedulerCrud = () => {
     const editingSchedule = getId(editingItem) ? editingItem : null;
     const seed = editingSchedule || prefill || {};
     const role = draftRole || seed.role || activeRole;
-    const availableCategories = SCHEDULE_CATEGORIES[role] || SCHEDULE_CATEGORIES.Vendor;
+    const rawCategories = SCHEDULE_CATEGORIES[role] || SCHEDULE_CATEGORIES.Vendor;
+    const availableCategories = !isAdmin && role === "Vendor"
+      ? rawCategories.filter((cat) => cat !== "Leads")
+      : rawCategories;
     const outsideCategory = categoryFilter !== "all" ? categoryFilter : availableCategories[0];
     const rawCategory = editingSchedule?.category || seed.category || outsideCategory;
     const category = availableCategories.includes(rawCategory) ? rawCategory : availableCategories[0];
@@ -717,7 +768,10 @@ export const useSchedulerCrud = () => {
     const id = getId(editingSchedule);
     try {
       const role = isAdmin ? formData.role || activeRole : activeRole;
-      const availableCategories = SCHEDULE_CATEGORIES[role] || SCHEDULE_CATEGORIES.Vendor;
+      const rawCategories = SCHEDULE_CATEGORIES[role] || SCHEDULE_CATEGORIES.Vendor;
+      const availableCategories = !isAdmin && role === "Vendor"
+        ? rawCategories.filter((cat) => cat !== "Leads")
+        : rawCategories;
       const fallbackCategory = categoryFilter !== "all" && availableCategories.includes(categoryFilter)
         ? categoryFilter
         : availableCategories[0] || "Products";
@@ -850,6 +904,7 @@ export const useSchedulerCrud = () => {
     categoryFilter,
     setCategoryFilter,
     categoriesForRole,
+    isAdmin,
     refreshRoleCounts,
   };
 };
@@ -1081,6 +1136,438 @@ export const useLocationCrud = () => {
     entityName: "Location",
     itemName: "locations",
     tabCounts: { all: activeRoleCount, documents: activeRoleCount, trash: roleCounts[selectedRole]?.trash || 0 },
+  };
+};
+
+const HR_OFFER_ELIGIBLE = new Set(["Selected", "Offer Sent", "Hired"]);
+const HR_SUMMARY_KEYS = [
+  { key: "total", label: "Total" },
+  { key: "Applied", label: "Applied" },
+  { key: "Interview", label: "Interview" },
+  { key: "Selected", label: "Selected" },
+  { key: "Offer Sent", label: "Offer Sent" },
+  { key: "Hired", label: "Hired" },
+];
+const parseCsvRows = (text = "") => {
+  const lines = String(text || "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+  if (lines.length < 2) return [];
+  const splitLine = (line) => {
+    const out = [];
+    let cur = "";
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i += 1) {
+      const ch = line[i];
+      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i += 1; }
+      else if (ch === '"') inQuotes = !inQuotes;
+      else if (ch === "," && !inQuotes) { out.push(cur.trim()); cur = ""; }
+      else cur += ch;
+    }
+    out.push(cur.trim());
+    return out;
+  };
+  const headers = splitLine(lines[0]).map((h) => h.toLowerCase());
+  return lines.slice(1).map((line) => {
+    const vals = splitLine(line);
+    return headers.reduce((acc, h, idx) => { acc[h] = vals[idx] ?? ""; return acc; }, {});
+  });
+};
+const buildCandidateCsv = (rows = []) => {
+  const esc = (v) => {
+    const s = String(v ?? "");
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const headers = ["Company", "Full Name", "Email", "Phone", "Position", "Salary", "Stage", "Active", "Created Date"];
+  const body = rows.map((r) => [
+    r.companyName || "",
+    r.fullName || r.employeeName || "",
+    r.email || "",
+    r.phone || r.mobile || "",
+    r.position || r.designation || "",
+    r.expectedSalary ?? r.salary ?? 0,
+    r.stage || "Applied",
+    r.isActive !== false ? "Yes" : "No",
+    r.createdAt || "",
+  ].map(esc).join(","));
+  return `\uFEFF${headers.join(",")}\r\n${body.join("\r\n")}\r\n`;
+};
+const totalOf = (res) =>
+  res.status === "fulfilled"
+    ? Number(res.value?.data?.total ?? res.value?.total ?? (Array.isArray(res.value?.data) ? res.value.data.length : 0))
+    : 0;
+const readSelectVal = (v, fb = "all") => (typeof v === "object" ? v?.value ?? v?.target?.value ?? fb : v || fb);
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const useHrCrud = () => {
+  const [selectedKey, setSelectedKey] = React.useState("company");
+  const [activeTab, setActiveTab] = React.useState("Overview");
+  const [companyFilter, setCompanyFilter] = React.useState("all");
+  const [stageFilter, setStageFilter] = React.useState("all");
+  const [offerModal, setOfferModal] = React.useState(null);
+  const [offerNote, setOfferNote] = React.useState("");
+  const [offerBusy, setOfferBusy] = React.useState(false);
+  const [exportingCsv, setExportingCsv] = React.useState(false);
+  const [counts, setCounts] = React.useState({ companies: 0, candidates: 0, offerLetters: 0, cmpTrash: 0, empTrash: 0 });
+
+  const { companies, loading: cmpLoading, getCompanies, addCompany, editCompany, removeCompany, bulkRemoveCompanies } = useCompanies();
+  const { employees, loading: empLoading, getEmployees, addEmployee, editEmployee, removeEmployee, bulkRemoveEmployees } = useEmployees();
+
+  const isCompany = selectedKey === "company";
+  const isOffers = selectedKey === "offer-letters";
+  const isTrash = low(activeTab) === "trash";
+
+  const refreshAll = React.useCallback(() => {
+    Promise.allSettled([
+      getCompanies({ page: 1, limit: 500, isDeleted: isCompany && isTrash }),
+      getEmployees({ page: 1, limit: 500, isDeleted: !isCompany && isTrash }),
+      getCompaniesApi({ page: 1, limit: 1, isDeleted: false }),
+      getCompaniesApi({ page: 1, limit: 1, isDeleted: true }),
+      getEmployeesApi({ page: 1, limit: 500, isDeleted: false }),
+      getEmployeesApi({ page: 1, limit: 1, isDeleted: true }),
+    ]).then((res) => {
+      const empRaw = res[4].status === "fulfilled"
+        ? (res[4].value?.data?.employees || res[4].value?.employees || res[4].value?.data || [])
+        : [];
+      const empList = Array.isArray(empRaw) ? empRaw : [];
+      setCounts({
+        companies: totalOf(res[2]),
+        cmpTrash: totalOf(res[3]),
+        candidates: empList.length || totalOf(res[4]),
+        offerLetters: empList.filter((e) => e.stage === "Offer Sent" || e.stage === "Hired").length,
+        empTrash: totalOf(res[5]),
+      });
+    });
+  }, [getCompanies, getEmployees, isCompany, isTrash]);
+
+  React.useEffect(() => { refreshAll(); }, [refreshAll]);
+
+  React.useEffect(() => {
+    const onRealtime = (e) => {
+      if (["Company", "Employee"].includes(e?.detail?.entityType)) refreshAll();
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [refreshAll]);
+
+  const activeCompanies = React.useMemo(() => companies.filter((c) => !c.isDeleted), [companies]);
+  const companyMap = React.useMemo(
+    () => new Map(activeCompanies.map((c) => [String(getId(c)), c.companyName || c.name || ""])),
+    [activeCompanies],
+  );
+  const companyOptions = React.useMemo(
+    () => activeCompanies.map((c) => ({ label: c.companyName || c.name || "Company", value: String(getId(c)) })).filter((o) => o.value),
+    [activeCompanies],
+  );
+
+  const openRecruitment = React.useCallback((cmp) => {
+    setCompanyFilter(String(getId(cmp) || "all"));
+    setStageFilter("all");
+    setSelectedKey("recruitment");
+    setActiveTab("Overview");
+  }, []);
+
+  const handleStageChange = React.useCallback(async (row, stage) => {
+    const id = getId(row);
+    if (!id || !stage) return;
+    try {
+      await editEmployee(id, { stage });
+      refreshAll();
+      showToast(`Stage updated to ${stage}`, "success");
+    } catch (err) {
+      showToast(err?.message || "Failed to update stage", "error");
+    }
+  }, [editEmployee, refreshAll]);
+
+  const openOfferPreview = React.useCallback((row) => {
+    setOfferNote(row.offerNote || "");
+    setOfferModal(row);
+  }, []);
+
+  const handleSendOffer = React.useCallback(async (markHired = false) => {
+    const id = getId(offerModal);
+    if (!id) return;
+    setOfferBusy(true);
+    try {
+      if (markHired) await editEmployee(id, { stage: "Hired", offerNote });
+      else await sendCandidateOfferApi(id, { offerNote });
+      setOfferModal(null);
+      refreshAll();
+      showToast(markHired ? "Candidate marked as Hired" : "Offer letter sent", "success");
+    } catch (err) {
+      showToast(err?.response?.data?.message || err?.message || "Offer action failed", "error");
+    } finally {
+      setOfferBusy(false);
+    }
+  }, [offerModal, offerNote, editEmployee, refreshAll]);
+
+  const companyScopedCandidates = React.useMemo(
+    () => employees
+      .filter((e) => Boolean(e.isDeleted) === isTrash && (companyFilter === "all" || String(e.companyId) === String(companyFilter)))
+      .map((e) => ({
+        ...e,
+        companyName: companyMap.get(String(e.companyId)) || e.companyName || "-",
+      })),
+    [employees, isTrash, companyFilter, companyMap],
+  );
+
+  const stageCounts = React.useMemo(() => {
+    const map = { total: companyScopedCandidates.length };
+    RECRUITMENT_STAGES.forEach((s) => { map[s] = 0; });
+    companyScopedCandidates.forEach((c) => { map[c.stage || "Applied"] = (map[c.stage || "Applied"] || 0) + 1; });
+    return map;
+  }, [companyScopedCandidates]);
+
+  const data = React.useMemo(() => {
+    if (isCompany) return companies.filter((c) => Boolean(c.isDeleted) === isTrash);
+    return companyScopedCandidates.filter((e) => {
+      if (isOffers) return e.stage === "Offer Sent" || e.stage === "Hired";
+      return stageFilter === "all" || e.stage === stageFilter;
+    });
+  }, [isCompany, companies, isTrash, companyScopedCandidates, isOffers, stageFilter]);
+
+  const columns = React.useMemo(() => {
+    if (isCompany) return isTrash ? hrCompanyTrashColumns : [];
+    if (isTrash) return hrCandidateTrashColumns;
+    if (isOffers) {
+      return getHrOfferColumns((row) => (
+        <Button text="View Offer" version="v2" bg="primary" variant="outline" border="primary" onClick={() => openOfferPreview(row)} />
+      ));
+    }
+    return getHrRecruitmentColumns({
+      renderStage: (row) => (
+        <div onClick={(e) => e.stopPropagation()} style={{ minWidth: 145 }}>
+          <Fields
+            type="select"
+            value={row.stage || "Applied"}
+            options={RECRUITMENT_STAGES.map((s) => ({ label: s, value: s }))}
+            onChange={(val) => handleStageChange(row, readSelectVal(val, row.stage))}
+          />
+        </div>
+      ),
+      renderOffer: (row) => (
+        HR_OFFER_ELIGIBLE.has(row.stage)
+          ? <Button text={row.stage === "Selected" ? "Send Offer" : "View Offer"} version="v2" bg="primary" variant="outline" border="primary" onClick={() => openOfferPreview(row)} />
+          : <span className="mini-text text-gray">Select first</span>
+      ),
+    });
+  }, [isCompany, isTrash, isOffers, handleStageChange, openOfferPreview]);
+
+  const filterFields = React.useMemo(() => {
+    if (isCompany || isTrash) return [];
+    return [
+      {
+        name: "companyId",
+        type: "select",
+        label: "Company",
+        options: [{ label: "All companies", value: "all" }, ...companyOptions],
+        value: companyFilter,
+        onChange: (v) => setCompanyFilter(readSelectVal(v)),
+      },
+      ...(!isOffers ? [{
+        name: "stage",
+        type: "select",
+        label: "Stage",
+        options: [{ label: "All stages", value: "all" }, ...RECRUITMENT_STAGES.map((s) => ({ label: s, value: s }))],
+        value: stageFilter,
+        onChange: (v) => setStageFilter(readSelectVal(v)),
+      }] : []),
+    ];
+  }, [isCompany, isTrash, isOffers, companyOptions, companyFilter, stageFilter]);
+
+  const formFields = React.useCallback(
+    ({ editingItem }) => (
+      isCompany
+        ? getCompanyFormFields({ editingCompany: editingItem })
+        : getCandidateFormFields({
+            editingCandidate: editingItem,
+            companyOptions,
+            defaultCompanyId: companyFilter !== "all" ? companyFilter : "",
+          })
+    ),
+    [isCompany, companyOptions, companyFilter],
+  );
+
+  const onSubmitForm = React.useCallback(async (fd, editingItem) => {
+    const id = getId(editingItem);
+    try {
+      await (isCompany ? (id ? editCompany(id, fd) : addCompany(fd)) : (id ? editEmployee(id, fd) : addEmployee(fd)));
+      showToast(`${isCompany ? "Company" : "Candidate"} ${id ? "updated" : "saved"}`, "success");
+      refreshAll();
+    } catch (err) {
+      showToast(err?.message || "Save failed", "error");
+    }
+  }, [isCompany, editCompany, addCompany, editEmployee, addEmployee, refreshAll]);
+
+  const onDelete = React.useCallback(async (row) => {
+    const id = getId(row);
+    if (!id) return;
+    try {
+      await (isCompany ? removeCompany(id, Boolean(row?.isDeleted)) : removeEmployee(id, Boolean(row?.isDeleted)));
+      refreshAll();
+      showToast(row?.isDeleted ? "Permanently deleted" : "Moved to trash", "success");
+    } catch (err) {
+      showToast(err?.message || "Delete failed", "error");
+    }
+  }, [isCompany, removeCompany, removeEmployee, refreshAll]);
+
+  const onBulkDelete = React.useCallback(async (ids, permanent) => {
+    try {
+      await (isCompany ? bulkRemoveCompanies({ ids, permanent: Boolean(permanent) }) : bulkRemoveEmployees({ ids, permanent: Boolean(permanent) }));
+      refreshAll();
+      showToast(`${ids.length} item(s) deleted`, "success");
+    } catch (err) {
+      showToast(err?.message || "Bulk delete failed", "error");
+    }
+  }, [isCompany, bulkRemoveCompanies, bulkRemoveEmployees, refreshAll]);
+
+  const onBulkUpload = React.useCallback(async (fileOrCsv) => {
+    const isBinary = (typeof File !== "undefined" && fileOrCsv instanceof File) || (typeof Blob !== "undefined" && fileOrCsv instanceof Blob);
+    const fd = new FormData();
+    if (isBinary) fd.append("file", fileOrCsv);
+    try {
+      const res = await bulkUploadEmployeesApi(isBinary ? fd : { csv: String(fileOrCsv || "") });
+      const summary = res?.data || res || {};
+      const created = Number(summary.createdCount ?? 0);
+      showToast(`${created || "Candidates"} uploaded successfully`, "success");
+      refreshAll();
+      return res;
+    } catch (err) {
+      const status = err?.status || err?.response?.status;
+      if (status && status !== 404 && status !== 405 && status !== 501) throw err;
+      const csvText = typeof fileOrCsv?.text === "function" ? await fileOrCsv.text() : String(fileOrCsv || "");
+      const parsed = parseCsvRows(csvText);
+      if (!parsed.length) throw new Error("CSV file has no candidate rows", { cause: err });
+      const nameToId = new Map(activeCompanies.map((c) => [low(c.companyName || c.name), String(getId(c))]));
+      let createdCount = 0;
+      for (const row of parsed) {
+        const fullName = row["full name"] || row.fullname || row.name || row.employeename || "";
+        const designation = row.position || row.designation || "";
+        if (!fullName || !designation) continue;
+        const rawCompany = row.company || row.companyid || "";
+        const companyId = companyMap.has(rawCompany)
+          ? rawCompany
+          : nameToId.get(low(rawCompany)) || (companyFilter !== "all" ? companyFilter : activeCompanies[0] && String(getId(activeCompanies[0]))) || "";
+        const stageVal = RECRUITMENT_STAGES.find((s) => low(s) === low(row.stage)) || (isOffers ? "Offer Sent" : "Applied");
+        await addEmployee({
+          ...(companyId ? { companyId } : {}),
+          employeeName: fullName,
+          email: row.email || "",
+          mobile: row.phone || row.mobile || "",
+          designation,
+          salary: Number(row.salary) || 0,
+          stage: stageVal,
+          isActive: row.active ? low(row.active) !== "no" && low(row.active) !== "false" : true,
+        });
+        createdCount += 1;
+      }
+      if (!createdCount) throw new Error("No valid candidate rows found (Full Name and Position are required)", { cause: err });
+      showToast(`${createdCount} candidate(s) uploaded successfully`, "success");
+      refreshAll();
+      return { createdCount };
+    }
+  }, [activeCompanies, companyMap, companyFilter, isOffers, addEmployee, refreshAll]);
+
+  const onExportCsv = React.useCallback(async () => {
+    if (exportingCsv || !data.length) return;
+    setExportingCsv(true);
+    try {
+      let blob;
+      try {
+        const payload = await exportEmployeesCsvApi({
+          isDeleted: isTrash,
+          ...(companyFilter !== "all" ? { companyId: companyFilter } : {}),
+          ...(isOffers ? { stage: "Offer Sent,Hired" } : stageFilter !== "all" ? { stage: stageFilter } : {}),
+        });
+        if (payload instanceof Blob && payload.size > 0 && !payload.type.includes("json") && !payload.type.includes("html")) blob = payload;
+        else if (typeof payload === "string" && payload.includes(",")) blob = new Blob([payload], { type: "text/csv;charset=utf-8;" });
+      } catch {
+        // Fallback to client-side CSV export of visible rows
+      }
+      if (!blob) blob = new Blob([buildCandidateCsv(data)], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${isOffers ? "offer-letters" : "candidates"}${isTrash ? "-trash" : ""}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showToast(`${isOffers ? "Offer letters" : "Candidates"} CSV exported`, "success");
+    } catch (err) {
+      showToast(err?.message || "Failed to export CSV", "error");
+    } finally {
+      setExportingCsv(false);
+    }
+  }, [exportingCsv, data, isTrash, companyFilter, isOffers, stageFilter]);
+
+  const renderCardBody = React.useCallback((item) => {
+    const contact = [item.email, item.phone].filter(Boolean).join(" · ");
+    const sig = [item.signatoryName, item.signatoryTitle].filter(Boolean).join(", ");
+    return (
+      <div className="mt-8 flex flex-column gap-8">
+        {contact && <p className="mini-text text-gray line-clamp1">{contact}</p>}
+        {sig && <p className="mini-text text-dark line-clamp1">Signatory: {sig}</p>}
+        <div className="flex items-center gap-6">
+          <Badge size="sm" theme="info" text={`${item.candidateCount || 0} candidates`} />
+          <Badge size="sm" theme="success" text={`${item.hiredCount || 0} hired`} />
+        </div>
+        <div onClick={(e) => e.stopPropagation()} className="mt-4">
+          <Button text="Open recruitment" version="v2" bg="primary" color="white" onClick={() => openRecruitment(item)} />
+        </div>
+      </div>
+    );
+  }, [openRecruitment]);
+
+  const offerCompany = offerModal?.companyObj || activeCompanies.find((c) => String(getId(c)) === String(offerModal?.companyId)) || {};
+
+  return {
+    pagePath: "/management/hr",
+    showSidebar: true,
+    selectedSidebarItem: selectedKey,
+    onSidebarItemClick: (item) => { setSelectedKey(item?.key || "company"); setActiveTab("Overview"); },
+    sidebarCounts: { company: counts.companies, recruitment: counts.candidates, "offer-letters": counts.offerLetters },
+    activeTab,
+    onTabChange: setActiveTab,
+    tabCounts: {
+      overview: isOffers ? counts.offerLetters : undefined,
+      trash: isCompany ? counts.cmpTrash : counts.empTrash,
+    },
+    entityName: isCompany ? "Company" : "Candidate",
+    addBtnText: isCompany ? "Add Company" : "Add Candidate",
+    itemName: isCompany ? "companies" : "candidates",
+    showAddButton: !isOffers,
+    showBulkAdd: !isCompany && !isTrash,
+    onBulkUpload: !isCompany && !isTrash ? onBulkUpload : undefined,
+    bulkUploadFormat: !isCompany && !isTrash ? BULK_UPLOAD_FORMATS.Candidate : null,
+    onExportCsv: !isCompany ? onExportCsv : undefined,
+    exportingCsv,
+    filterFields,
+    showFilterBar: filterFields.length > 0,
+    hasActiveFilters: companyFilter !== "all" || stageFilter !== "all",
+    onClearAllFilters: () => { setCompanyFilter("all"); setStageFilter("all"); },
+    data,
+    columns,
+    loading: isCompany ? cmpLoading : empLoading,
+    showCards: isCompany && !isTrash,
+    renderCardBody,
+    showTable: !isCompany || isTrash,
+    maxVisibleColumns: 7,
+    formFields,
+    onSubmitForm,
+    onDelete,
+    onBulkDelete,
+    tableTitle: isTrash ? `Deleted ${isCompany ? "Companies" : "Candidates"}` : isOffers ? "Offer Letters" : "Recruitment Pipeline",
+    isCompany,
+    isOffers,
+    isTrash,
+    summaryKeys: HR_SUMMARY_KEYS,
+    stageCounts,
+    offerModal,
+    setOfferModal,
+    offerNote,
+    setOfferNote,
+    offerBusy,
+    handleSendOffer,
+    offerCompany,
   };
 };
 

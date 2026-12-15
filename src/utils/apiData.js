@@ -302,6 +302,20 @@ export const BULK_UPLOAD_FORMATS = {
       { header: "Active", required: false, note: "Yes / No (default: Yes)", example: "Yes" },
     ],
   },
+  Candidate: {
+    title: "Candidates CSV / Excel Format",
+    filename: "candidates-sample.csv",
+    columns: [
+      { header: "Company", required: false, note: "Company name or ID", example: "Himalayan Tech Pvt. Ltd." },
+      { header: "Full Name", required: true, note: "Candidate full name", example: "Pooja KC" },
+      { header: "Email", required: false, note: "Candidate email address", example: "pooja@mail.com" },
+      { header: "Phone", required: false, note: "10-digit mobile number", example: "9841000003" },
+      { header: "Position", required: true, note: "Role / designation applied", example: "Store Manager" },
+      { header: "Salary", required: false, note: "Monthly expected salary", example: "35000" },
+      { header: "Stage", required: false, note: "Applied | Screening | Interview | Selected | Offer Sent | Hired | Rejected", example: "Applied" },
+      { header: "Active", required: false, note: "Yes / No (default: Yes)", example: "Yes" },
+    ],
+  },
 };
 
 export const buildSampleCsv = (format) => {

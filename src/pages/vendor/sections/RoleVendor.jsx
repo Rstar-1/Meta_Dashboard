@@ -23,6 +23,7 @@ const RoleVendorModule = React.memo(({ page }) => {
       pagePath={page.path}
       pageConfig={page}
       showSidebar={false}
+      showAddButton={page.name !== "leads"}
       modalsize="sm"
       maxVisibleColumns={5}
     />

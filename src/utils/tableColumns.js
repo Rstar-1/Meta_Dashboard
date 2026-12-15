@@ -191,3 +191,180 @@ export const scheduleTableColumns = [
   col("Publish Status", "publishStatus", "status", 130),
   ...commonTableColumns,
 ];
+
+export const projectWorkspacesTableColumns = [
+  checkCol(),
+  col("Project ID", "id", "code", 90),
+  col("Project", "title", "text", 200, { style: { fontWeight: 600 } }),
+  col("Type", "type", "badge", 120),
+  col("Description", "description", "desc", 220),
+  ...commonTableColumns,
+];
+
+export const clarityTableColumns = [
+  { header: "Workspace ID", accessor: "projectId", ui: "code" },
+  { header: "Project", accessor: "title", style: { fontWeight: 600 } },
+  { header: "Description", accessor: "description" },
+  { header: "Status", accessor: "isActive", ui: "status" },
+];
+
+export const githubTableColumns = {
+  repos: [
+    { header: "Repository", accessor: "full_name", style: { fontWeight: 600 } },
+    { header: "Visibility", accessor: "visibilityLabel", ui: "badge" },
+    { header: "Language", accessor: "languageLabel" },
+    { header: "Stars", accessor: "stargazers_count" },
+    { header: "Forks", accessor: "forks_count" },
+    { header: "Open Issues", accessor: "open_issues_count" },
+    { header: "Pushed", accessor: "pushedLabel" },
+    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+  ],
+  pulls: [
+    { header: "#", accessor: "number", ui: "code" },
+    { header: "Title", accessor: "title", style: { fontWeight: 600 } },
+    { header: "Repository", accessor: "repository" },
+    { header: "Author", accessor: "authorLabel" },
+    { header: "State", accessor: "state", ui: "status" },
+    { header: "Updated", accessor: "updatedLabel" },
+  ],
+  issues: [
+    { header: "#", accessor: "number", ui: "code" },
+    { header: "Title", accessor: "title", style: { fontWeight: 600 } },
+    { header: "Repository", accessor: "repository" },
+    { header: "Author", accessor: "authorLabel" },
+    { header: "State", accessor: "state", ui: "status" },
+    { header: "Updated", accessor: "updatedLabel" },
+  ],
+  workflows: [
+    { header: "Workflow", accessor: "name", style: { fontWeight: 600 } },
+    { header: "Repository", accessor: "repository" },
+    { header: "Branch", accessor: "head_branch", ui: "code" },
+    { header: "Event", accessor: "event", ui: "badge" },
+    { header: "Status", accessor: "runState", ui: "status" },
+    { header: "Updated", accessor: "updatedLabel" },
+  ],
+  commits: [
+    { header: "SHA", accessor: "shortSha", ui: "code" },
+    { header: "Message", accessor: "messageLabel", style: { fontWeight: 600 } },
+    { header: "Author", accessor: "authorLabel" },
+    { header: "Date", accessor: "dateLabel" },
+  ],
+};
+
+export const hostingerTableColumns = {
+  websites: [
+    { header: "Domain", accessor: "domain", style: { fontWeight: 600 } },
+    { header: "Type", accessor: "vhost_type", ui: "badge" },
+    { header: "Username", accessor: "username" },
+    { header: "Status", accessor: "statusLabel", ui: "status" },
+    { header: "Created", accessor: "createdLabel" },
+    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+  ],
+  domains: [
+    { header: "Domain", accessor: "domain", style: { fontWeight: 600 } },
+    { header: "Type", accessor: "type", ui: "badge" },
+    { header: "Status", accessor: "status", ui: "status" },
+    { header: "Expires", accessor: "expiryLabel" },
+    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+  ],
+  vps: [
+    { header: "Hostname", accessor: "hostname", style: { fontWeight: 600 } },
+    { header: "Plan", accessor: "plan" },
+    { header: "State", accessor: "state", ui: "status" },
+    { header: "Specs", accessor: "specsLabel" },
+    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+  ],
+  subscriptions: [
+    { header: "Plan", accessor: "name", style: { fontWeight: 600 } },
+    { header: "ID", accessor: "id", ui: "code" },
+    { header: "Status", accessor: "status", ui: "status" },
+    { header: "Cycle", accessor: "cycle" },
+    { header: "Price", accessor: "priceLabel" },
+    { header: "Next Billing / Expiry", accessor: "renewalDate" },
+  ],
+  dns: [
+    { header: "Type", accessor: "type", ui: "badge" },
+    { header: "Name", accessor: "name", ui: "code" },
+    { header: "TTL", accessor: "ttl" },
+    { header: "Records", accessor: "content" },
+  ],
+  files: [
+    { header: "Name", accessor: "name", style: { fontWeight: 600 } },
+    { header: "Path", accessor: "path", ui: "code" },
+    { header: "Type", accessor: "type", ui: "badge" },
+    { header: "Size", accessor: "sizeLabel" },
+  ],
+  readiness: [
+    { header: "Check", accessor: "label", style: { fontWeight: 600 } },
+    { header: "Status", accessor: "status", ui: "status" },
+    { header: "Details", accessor: "detail" },
+  ],
+};
+
+export const socialPostsTableColumns = [
+  { header: "Post ID", accessor: "id", ui: "code" },
+  { header: "Created By", accessor: "createdBy", ui: "profile", imageKey: "avatar", subKey: "mobile" },
+  { header: "Title", accessor: "titleDisplay", style: { fontWeight: 500 } },
+  { header: "Type", accessor: "contentTypeLabel", ui: "badge" },
+  { header: "Publish State", accessor: "statusLabel", ui: "status" },
+  { header: "Date", accessor: "dateLabel" },
+  { header: "Status", accessor: "isActive", ui: "status", collapsed: true },
+  { header: "Created Date", accessor: "createdAt", ui: "date", collapsed: true },
+  { header: "Updated Date", accessor: "updatedAt", ui: "date", collapsed: true },
+  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+];
+
+export const getSocialAnalyticsColumns = (metricColumns = ["Views", "Engagement"]) => [
+  { header: "Content", accessor: "title", style: { fontWeight: 500 } },
+  { header: metricColumns[0], accessor: "metric1" },
+  { header: metricColumns[1], accessor: "metric2" },
+];
+
+export const hrDetailColumns = [
+  { header: "Status", accessor: "isActive", ui: "status", collapsed: true },
+  { header: "Created Date", accessor: "createdAt", ui: "date", collapsed: true },
+  { header: "Updated Date", accessor: "updatedAt", ui: "date", collapsed: true },
+];
+
+export const hrCompanyTrashColumns = [
+  checkCol(),
+  { header: "ID", accessor: "id", ui: "code", width: 90 },
+  { header: "Company", accessor: "companyName", style: { fontWeight: 600 }, width: 200 },
+  { header: "Industry", accessor: "industry", width: 130 },
+  { header: "Email", accessor: "email", width: 180 },
+  { header: "Phone", accessor: "phone", width: 130 },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", width: 120 },
+];
+
+const hrCandidateBaseColumns = [
+  checkCol(),
+  { header: "Candidate", accessor: "employeeName", ui: "profile", subKey: "contactLine", width: 230 },
+  { header: "Company", accessor: "companyName", width: 170 },
+  { header: "Position", accessor: "position", width: 150 },
+];
+
+export const hrCandidateTrashColumns = [
+  ...hrCandidateBaseColumns,
+  { header: "Stage", accessor: "stage", ui: "badge", width: 120 },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", width: 120 },
+];
+
+export const getHrOfferColumns = (renderOfferAction) => [
+  ...hrCandidateBaseColumns,
+  { header: "Salary", accessor: "salaryLabel", ui: "code", width: 130 },
+  { header: "Status", accessor: "stage", ui: "badge", width: 120 },
+  { header: "Offer Letter", accessor: "offerAction", width: 150, render: renderOfferAction },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", width: 110 },
+];
+
+export const getHrRecruitmentColumns = ({ renderStage, renderOffer } = {}) => [
+  ...hrCandidateBaseColumns,
+  { header: "Salary", accessor: "salaryLabel", ui: "code", width: 125 },
+  { header: "Stage", accessor: "stage", width: 175, render: renderStage },
+  { header: "Offer", accessor: "offer", width: 135, render: renderOffer },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", width: 110 },
+];

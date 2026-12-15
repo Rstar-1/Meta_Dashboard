@@ -3,7 +3,7 @@ import Badge from "../../../components/common/Badge";
 import Button from "../../../components/common/Button";
 import Table from "../../../components/common/Table";
 import Fields from "../../../components/forms/Fields";
-import { formatDate } from "../../../utils";
+import { formatDate, getSocialAnalyticsColumns, socialPostsTableColumns } from "../../../utils";
 import {
   RANGE_OPTIONS,
   formatCompactCount,
@@ -58,21 +58,7 @@ export const PostsView = memo(({
     [rows, safePage],
   );
 
-  const columns = useMemo(
-    () => [
-      { header: "Post ID", accessor: "id", ui: "code" },
-      { header: "Created By", accessor: "createdBy", ui: "profile", imageKey: "avatar", subKey: "mobile" },
-      { header: "Title", accessor: "titleDisplay", style: { fontWeight: 500 } },
-      { header: "Type", accessor: "contentTypeLabel", ui: "badge" },
-      { header: "Publish State", accessor: "statusLabel", ui: "status" },
-      { header: "Date", accessor: "dateLabel" },
-      { header: "Status", accessor: "isActive", ui: "status", collapsed: true },
-      { header: "Created Date", accessor: "createdAt", ui: "date", collapsed: true },
-      { header: "Updated Date", accessor: "updatedAt", ui: "date", collapsed: true },
-      { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
-    ],
-    [],
-  );
+  const columns = socialPostsTableColumns;
 
   const rowActions = useMemo(() => {
     const list = [];
@@ -395,11 +381,7 @@ export const AnalyticsView = memo(({
   }, [feedItems, meta.topRows]);
 
   const topColumns = useMemo(
-    () => [
-      { header: "Content", accessor: "title", style: { fontWeight: 500 } },
-      { header: meta.metricColumns[0], accessor: "metric1" },
-      { header: meta.metricColumns[1], accessor: "metric2" },
-    ],
+    () => getSocialAnalyticsColumns(meta.metricColumns),
     [meta.metricColumns],
   );
 

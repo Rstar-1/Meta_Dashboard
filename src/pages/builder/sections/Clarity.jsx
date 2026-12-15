@@ -1,13 +1,7 @@
 import { memo, useMemo } from "react";
 import Table from "../../../components/common/Table";
+import { clarityTableColumns as COLUMNS } from "../../../utils/tableColumns";
 import { Card, KpiGrid, ProjectWarningBanner } from "./shared";
-
-const COLUMNS = [
-  { header: "Workspace ID", accessor: "projectId", ui: "code" },
-  { header: "Project", accessor: "title", style: { fontWeight: 600 } },
-  { header: "Description", accessor: "description" },
-  { header: "Status", accessor: "isActive", ui: "status" },
-];
 
 const Clarity = ({ projects = [], selectedProjectId = "", loading = false }) => {
   const clarityProjects = useMemo(

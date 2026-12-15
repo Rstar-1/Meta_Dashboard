@@ -4,7 +4,7 @@ import Button from "../../../components/common/Button";
 import Icon from "../../../components/common/Icon";
 import Skeleton from "../../../components/common/Skeleton";
 import Table from "../../../components/common/Table";
-import { formatDate } from "../../../utils";
+import { formatDate, githubTableColumns as COLUMNS } from "../../../utils";
 import {
   useGetGithubOverviewQuery,
   useGetGithubRepoDetailsQuery,
@@ -13,49 +13,6 @@ import {
 } from "../../../api/endpoints/githubApi";
 import { filterTableRows, readProjectSpec, statusTheme } from "./helpers";
 import { Card, KpiGrid, PartialErrorsBanner, ProjectWarningBanner } from "./shared";
-
-const COLUMNS = {
-  repos: [
-    { header: "Repository", accessor: "full_name", style: { fontWeight: 600 } },
-    { header: "Visibility", accessor: "visibilityLabel", ui: "badge" },
-    { header: "Language", accessor: "languageLabel" },
-    { header: "Stars", accessor: "stargazers_count" },
-    { header: "Forks", accessor: "forks_count" },
-    { header: "Open Issues", accessor: "open_issues_count" },
-    { header: "Pushed", accessor: "pushedLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
-  ],
-  pulls: [
-    { header: "#", accessor: "number", ui: "code" },
-    { header: "Title", accessor: "title", style: { fontWeight: 600 } },
-    { header: "Repository", accessor: "repository" },
-    { header: "Author", accessor: "authorLabel" },
-    { header: "State", accessor: "state", ui: "status" },
-    { header: "Updated", accessor: "updatedLabel" },
-  ],
-  issues: [
-    { header: "#", accessor: "number", ui: "code" },
-    { header: "Title", accessor: "title", style: { fontWeight: 600 } },
-    { header: "Repository", accessor: "repository" },
-    { header: "Author", accessor: "authorLabel" },
-    { header: "State", accessor: "state", ui: "status" },
-    { header: "Updated", accessor: "updatedLabel" },
-  ],
-  workflows: [
-    { header: "Workflow", accessor: "name", style: { fontWeight: 600 } },
-    { header: "Repository", accessor: "repository" },
-    { header: "Branch", accessor: "head_branch", ui: "code" },
-    { header: "Event", accessor: "event", ui: "badge" },
-    { header: "Status", accessor: "runState", ui: "status" },
-    { header: "Updated", accessor: "updatedLabel" },
-  ],
-  commits: [
-    { header: "SHA", accessor: "shortSha", ui: "code" },
-    { header: "Message", accessor: "messageLabel", style: { fontWeight: 600 } },
-    { header: "Author", accessor: "authorLabel" },
-    { header: "Date", accessor: "dateLabel" },
-  ],
-};
 
 const readRepoOwnerAndName = (repoObj, fallbackOwner = "") => {
   const full = String(repoObj?.full_name || "");
@@ -153,7 +110,7 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, onBack 
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-8">
-          <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={isFetching ? "Loading" : "Refresh"} text="Refresh" onClick={() => refetch()} disabled={isFetching} />
+          <Button version="icon" variant="outline" bg="primary" color="primary" border="primary" icon={isFetching ? "Loading" : "Refresh"} title="Refresh" onClick={() => refetch()} disabled={isFetching} />
           {repoInfo.html_url && (
             <a href={repoInfo.html_url} target="_blank" rel="noreferrer" className="px-12 py-6 rounded-5 border-ec bg-forth mini-text font-600 text-primary flex items-center gap-6">
               <Icon name="ExternalLink" width="13" height="13" />
@@ -181,14 +138,14 @@ const RepoTelemetryView = memo(({ selectedRepo, token, projectId, repos, onBack 
           <Card>
             <div className="flex items-center justify-between gap-8 mb-10">
               <h4 className="small-text font-600 text-dark">Recent Commits ({commitRows.length})</h4>
-              <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingCommits ? "Loading" : "Refresh"} text="Fetch 30 Commits" disabled={fetchingCommits} onClick={() => triggerCommits({ owner, repo, per_page: 30, token: token || undefined, projectId: projectId || undefined })} />
+              <Button version="v2" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingCommits ? "Loading" : "Refresh"} text="Fetch 30 Commits" disabled={fetchingCommits} onClick={() => triggerCommits({ owner, repo, per_page: 30, token: token || undefined, projectId: projectId || undefined })} />
             </div>
             <Table columns={COLUMNS.commits} data={commitRows} loading={isLoading && !details} totalItems={commitRows.length} itemsPerPage={commitRows.length || 10} page={1} showControls={false} minWidth="100%" itemName="commits" />
           </Card>
           <Card>
             <div className="flex items-center justify-between gap-8 mb-10">
               <h4 className="small-text font-600 text-dark">GitHub Actions Workflows ({workflowRows.length})</h4>
-              <Button version="v0" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingWorkflows ? "Loading" : "Refresh"} text="Refresh Runs" disabled={fetchingWorkflows} onClick={() => triggerWorkflows({ owner, repo, per_page: 25, token: token || undefined, projectId: projectId || undefined })} />
+              <Button version="v2" variant="outline" bg="primary" color="primary" border="primary" icon={fetchingWorkflows ? "Loading" : "Refresh"} text="Refresh Runs" disabled={fetchingWorkflows} onClick={() => triggerWorkflows({ owner, repo, per_page: 25, token: token || undefined, projectId: projectId || undefined })} />
             </div>
             <Table columns={COLUMNS.workflows} data={workflowRows} loading={isLoading && !details} totalItems={workflowRows.length} itemsPerPage={workflowRows.length || 10} page={1} showControls={false} minWidth="100%" itemName="workflow runs" />
           </Card>
