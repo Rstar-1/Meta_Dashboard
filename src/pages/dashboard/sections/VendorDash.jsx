@@ -155,19 +155,22 @@ const OrbitalRadar = memo(() => (
 OrbitalRadar.displayName = "OrbitalRadar";
 
 const SideListCard = memo(({ title, items, emptyText, onCardClick }) => (
-    <div className="rounded-5 p-14 bg-white border-ec">
-        <div className={`pb-6 pt-2 ${onCardClick ? "cursor-pointer" : ""}`} onClick={onCardClick}>
+    <div className="rounded-5 p-12 bg-white">
+        <div className={`pb-6 pt-2 flex items-center gap-6 ${onCardClick ? "cursor-pointer" : ""}`} onClick={onCardClick}>
+            <div className="bg-light-primary text-primary rounded-5 icon-md">
+                <Icon name='Builder' width="15" height="15" />
+            </div>
             <h4 className="font-500 text-dark mid-text capitalize">{title}</h4>
         </div>
         {items.length > 0 ? (
-            <div className="grid-cols-1">
+            <div className="grid-cols-1 mt-4">
                 {items.map((item) => {
                     const row = (
                         <div className="flex items-center gap-10">
                             {item.day !== undefined ? (
-                                <div className="bg-forth border-ec rounded-5 px-10 py-6 text-center" style={{ minWidth: 46 }}>
-                                    <p className="small-text font-700 text-dark">{item.day}</p>
-                                    <p className="mini-text text-gray">{item.month}</p>
+                                <div className="bg-forth rounded-5 px-10 py-8 text-center" style={{ minWidth: 46 }}>
+                                    <h6 className="mid-text font-600 text-primary">{item.day}</h6>
+                                    <p className="mini-text text-gray text-muted">{item.month}</p>
                                 </div>
                             ) : (
                                 <div className={`icon-lg text-white ${item.bgClass || "bg-primary"} rounded-5`} style={{ flexShrink: 0 }}>
@@ -195,10 +198,10 @@ const SideListCard = memo(({ title, items, emptyText, onCardClick }) => (
 SideListCard.displayName = "SideListCard";
 
 const KpiCard = memo(({ label, total, active, inactive, icon, onClick }) => (
-    <div onClick={onClick} className="bg-white rounded-5 border-ec p-12 cursor-pointer">
+    <div onClick={onClick} className="bg-forth rounded-5 p-12 cursor-pointer">
         <div className="flex items-center justify-between">
-            <h5 className="headmini-text text-primary font-500 uppercase">{label}</h5>
-            <div className="bg-light-primary text-primary rounded-5 icon-md">
+            <h5 className="headmini-text text-dark font-500 uppercase">{label}</h5>
+            <div className="bg-white text-primary rounded-5 icon-md">
                 <Icon name={icon} width="15" height="15" />
             </div>
         </div>
@@ -416,28 +419,29 @@ const VendorDash = () => {
                             </div>
                         </div>
                     </div>
+                    <div className="p-10 rounded-5 bg-white grid-cols-1 gap-10">
+                        <div className="grid-cols-4 md-grid-cols-2 sm-grid-cols-1 gap-8">
+                            {kpiItems.map((item) => (
+                                <KpiCard key={item.label} {...item} onClick={() => go(item.path)} />
+                            ))}
+                        </div>
 
-                    <div className="grid-cols-4 md-grid-cols-2 sm-grid-cols-1 gap-8">
-                        {kpiItems.map((item) => (
-                            <KpiCard key={item.label} {...item} onClick={() => go(item.path)} />
-                        ))}
-                    </div>
-
-                    <div>
-                        <Tab version="v1" tabs={leadTabs} activeTab={leadTab} onChange={setLeadTab} className="mb-10" />
-                        <Table
-                            columns={LEAD_COLUMNS_MAP[leadTab] || LEAD_COLUMNS_MAP.enquiry}
-                            data={recentLeads}
-                            loading={leadsLoading}
-                            totalItems={recentLeads.length}
-                            itemsPerPage={5}
-                            page={1}
-                            showControls={false}
-                            collapsible={true}
-                            maxVisibleColumns={5}
-                            minWidth="100%"
-                            itemName="leads"
-                        />
+                        <div>
+                            <Tab version="v1" tabs={leadTabs} activeTab={leadTab} onChange={setLeadTab} className="mb-10" />
+                            <Table
+                                columns={LEAD_COLUMNS_MAP[leadTab] || LEAD_COLUMNS_MAP.enquiry}
+                                data={recentLeads}
+                                loading={leadsLoading}
+                                totalItems={recentLeads.length}
+                                itemsPerPage={5}
+                                page={1}
+                                showControls={false}
+                                collapsible={true}
+                                maxVisibleColumns={5}
+                                minWidth="100%"
+                                itemName="leads"
+                            />
+                        </div>
                     </div>
                 </div>
 
