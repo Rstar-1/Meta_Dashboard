@@ -3,7 +3,11 @@ import { apiSlice } from "../apiSlice.js";
 export const notificationApi = apiSlice.injectEndpoints({
   endpoints: (builder) => ({
     getNotifications: builder.query({
-      query: ({ limit = 5 } = {}) => ({ url: "/api/notifications", method: "GET", params: { limit } }),
+      query: ({ limit = 5, unreadOnly } = {}) => ({
+        url: "/api/notifications",
+        method: "GET",
+        params: { limit, ...(unreadOnly !== undefined ? { unreadOnly } : {}) },
+      }),
       providesTags: [{ type: "Notification", id: "LIST" }],
     }),
     markNotificationRead: builder.mutation({

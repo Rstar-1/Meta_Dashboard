@@ -1,3 +1,4 @@
+import axiosInstance from "../server/axiosInstance.js";
 import { apiSlice, createCrudEndpoints, createCrudApi } from "../apiSlice.js";
 
 export const hrApi = apiSlice.injectEndpoints({
@@ -28,5 +29,7 @@ export const createEmployeeApi = employeeCrud.create;
 export const updateEmployeeApi = employeeCrud.update;
 export const deleteEmployeeApi = employeeCrud.delete;
 export const bulkDeleteEmployeesApi = employeeCrud.bulkDelete;
+export const sendCandidateOfferApi = (id, data = {}) =>
+  axiosInstance.post(`/api/employees/${id}/offer-letter`, data).then((r) => r.data?.data ?? r.data);
 
 export default hrApi;

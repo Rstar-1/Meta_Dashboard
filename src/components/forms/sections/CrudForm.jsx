@@ -566,6 +566,17 @@ export const useSchedulerCrud = () => {
 
   React.useEffect(() => { fetchSchedules(); }, [fetchSchedules]);
 
+  React.useEffect(() => {
+    const onRealtime = (event) => {
+      const entity = event?.detail?.entityType;
+      if (entity && entity !== "Schedule") return;
+      fetchSchedules();
+      refreshRoleCounts();
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [fetchSchedules, refreshRoleCounts]);
+
   const data = React.useMemo(
     () => (Array.isArray(schedules) ? schedules : [])
       .filter((item) => {

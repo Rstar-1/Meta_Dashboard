@@ -94,27 +94,42 @@ const Header = () => {
   const navigate = useNavigate();
   const { user, isAdmin } = useCurrentUser();
 
+  const userKey = String(user?._id || user?.id || "");
   const [failedSrc, setFailedSrc] = React.useState(null);
   const [openMenu, setOpenMenu] = React.useState(null);
   const [busyId, setBusyId] = React.useState(null);
+  const [dismissedState, setDismissedState] = React.useState({ userKey: "", ids: [] });
+  const dismissedIds = React.useMemo(
+    () => (dismissedState.userKey === userKey ? dismissedState.ids : []),
+    [dismissedState, userKey],
+  );
   const [isDarkMode, setIsDarkMode] = React.useState(() => document.body.classList.contains("dark-mode"));
   const notifTriggerRef = React.useRef(null);
 
   const hasToken = Boolean(user && typeof localStorage !== "undefined" && localStorage.getItem("token"));
   const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery(
-    { limit: 5 },
-    { skip: !hasToken, pollingInterval: 10000, refetchOnFocus: true, refetchOnReconnect: true, refetchOnMountOrArgChange: true },
+    { limit: 20, unreadOnly: true },
+    { skip: !hasToken, pollingInterval: 60000, refetchOnFocus: true, refetchOnReconnect: true, refetchOnMountOrArgChange: true },
   );
   const [markNotificationRead] = useMarkNotificationReadMutation();
   const [clearAllNotifications] = useClearAllNotificationsMutation();
   const [respondNotificationAction] = useRespondNotificationActionMutation();
 
   const notifData = notifRes?.data || notifRes || {};
-  const notifications = React.useMemo(
-    () => (Array.isArray(notifData.notifications) ? notifData.notifications.slice(0, 5) : []),
+  const rawNotifs = React.useMemo(
+    () => (Array.isArray(notifData.notifications) ? notifData.notifications : []),
     [notifData.notifications],
   );
-  const unreadCount = Number(notifData.unreadCount ?? notifications.filter((n) => n.unread).length);
+  const unreadNotifs = React.useMemo(
+    () => rawNotifs.filter((n) => n.unread !== false && !dismissedIds.includes(getNotifId(n))),
+    [rawNotifs, dismissedIds],
+  );
+  const notifications = React.useMemo(() => unreadNotifs.slice(0, 5), [unreadNotifs]);
+  const pendingDismissCount = React.useMemo(
+    () => rawNotifs.filter((n) => n.unread !== false && dismissedIds.includes(getNotifId(n))).length,
+    [rawNotifs, dismissedIds],
+  );
+  const unreadCount = Math.max(0, Number(notifData.unreadCount ?? unreadNotifs.length) - pendingDismissCount);
   const hasNotifications = notifications.length > 0;
 
   React.useEffect(() => {
@@ -126,10 +141,17 @@ const Header = () => {
       if (timer) window.clearTimeout(timer);
       timer = window.setTimeout(() => refetchNotifications(), 750);
     };
+    const onRealtime = (e) => {
+      if (e?.detail?.entityType === "Notification" || e?.detail?.data?.hasNotification) {
+        refetchNotifications();
+      }
+    };
     window.addEventListener("api-mutation-completed", onMutated);
+    window.addEventListener("realtime-entity-updated", onRealtime);
     return () => {
       if (timer) window.clearTimeout(timer);
       window.removeEventListener("api-mutation-completed", onMutated);
+      window.removeEventListener("realtime-entity-updated", onRealtime);
     };
   }, [hasToken, user?._id, user?.id, refetchNotifications]);
 
@@ -161,18 +183,40 @@ const Header = () => {
   const toggleMenu = React.useCallback((menu) => setOpenMenu((prev) => (prev === menu ? null : menu)), []);
   const toggleDarkMode = React.useCallback(() => setIsDarkMode((prev) => !prev), []);
 
+  const addDismissedIds = React.useCallback((nextIds) => {
+    const list = (Array.isArray(nextIds) ? nextIds : [nextIds]).filter(Boolean);
+    if (!list.length) return;
+    setDismissedState((prev) => ({
+      userKey,
+      ids: Array.from(new Set([...(prev.userKey === userKey ? prev.ids : []), ...list])),
+    }));
+  }, [userKey]);
+
+  const removeDismissedIds = React.useCallback((dropIds) => {
+    const dropSet = new Set(Array.isArray(dropIds) ? dropIds : [dropIds]);
+    setDismissedState((prev) => ({
+      userKey,
+      ids: (prev.userKey === userKey ? prev.ids : []).filter((x) => !dropSet.has(x)),
+    }));
+  }, [userKey]);
+
   const markRead = React.useCallback((id) => {
-    if (id) markNotificationRead(id).catch(() => { });
-  }, [markNotificationRead]);
+    if (!id) return;
+    addDismissedIds(id);
+    markNotificationRead(id).catch(() => removeDismissedIds(id));
+  }, [addDismissedIds, removeDismissedIds, markNotificationRead]);
 
   const clearAll = React.useCallback(() => {
-    clearAllNotifications().catch(() => { });
-  }, [clearAllNotifications]);
+    const ids = rawNotifs.map(getNotifId).filter(Boolean);
+    addDismissedIds(ids);
+    clearAllNotifications().catch(() => removeDismissedIds(ids));
+  }, [addDismissedIds, removeDismissedIds, clearAllNotifications, rawNotifs]);
 
   const handleNotifAction = React.useCallback(async (id, action) => {
     setBusyId(id);
     try {
       await respondNotificationAction({ id, action }).unwrap();
+      addDismissedIds(id);
       window.dispatchEvent(new CustomEvent("notification-action-completed"));
       showToast(`Request ${action === "accept" ? "accepted" : "declined"}`, "success");
     } catch (err) {
@@ -180,7 +224,7 @@ const Header = () => {
     } finally {
       setBusyId(null);
     }
-  }, [respondNotificationAction]);
+  }, [addDismissedIds, respondNotificationAction]);
 
   const handleLogout = React.useCallback(() => {
     setCurrentUser(null);
@@ -204,13 +248,14 @@ const Header = () => {
   return (
     <Container version="v0" Component="header" className="w-full bg-white sticky top-0 z-888 bordb">
       <div className="flex items-center justify-between px-12 py-8">
-        <div className="flex items-center gap-12">
+        <div className="flex items-center gap-8">
           <Button
             version="icon"
             icon={isDashboard ? "Box" : "ChevronLeft"}
             bg="primary"
+            variant='outline'
             className="p-10"
-            {...(!isDashboard && { variant: "outline", onClick: () => navigate(-1) })}
+            {...(!isDashboard && { onClick: () => navigate(-1) })}
           />
           <div>
             <h2 className="mid-text text-secondary font-500">{pageTitle}</h2>

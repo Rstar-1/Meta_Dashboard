@@ -545,14 +545,14 @@ export const DEFAULT_PAGE = [
         name: "company",
         icon: "Box",
         title: "Company",
-        description: "Manage Company information",
+        description: "Manage companies you provide employees to",
         tabs: [
           {
             name: "Overview",
             icon: "Box",
             title: "Overview",
-            table: true,
-            filter: ["status", "id"],
+            table: false,
+            filter: [],
             columns: [],
           },
           {
@@ -577,7 +577,15 @@ export const DEFAULT_PAGE = [
             icon: "Box",
             title: "Overview",
             table: true,
-            filter: ["status", "id"],
+            filter: ["companyId", "stage"],
+            columns: [],
+          },
+          {
+            name: "offer-letters",
+            icon: "File",
+            title: "Offer Letters",
+            table: true,
+            filter: ["companyId"],
             columns: [],
           },
           {

@@ -2,10 +2,16 @@ import React from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import { connectRealtimeSocket, disconnectRealtimeSocket } from "../../api/realtimeSocket";
 
 const Layout = () => {
     const [isCollapsed, setIsCollapsed] = React.useState(true);
     const location = useLocation();
+
+    React.useEffect(() => {
+        connectRealtimeSocket();
+        return () => disconnectRealtimeSocket();
+    }, []);
 
     return (
         <div className="w-full flex overflow-hidden" style={{ height: "100vh" }}>

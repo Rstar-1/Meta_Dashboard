@@ -1019,6 +1019,39 @@ export const getSeoFormFields = ({
   ];
 };
 
+export const RECRUITMENT_STAGES = [
+  "Applied",
+  "Screening",
+  "Interview",
+  "Selected",
+  "Offer Sent",
+  "Hired",
+  "Rejected",
+];
+
+export const getCompanyFormFields = ({ editingCompany } = {}) => [
+  textF("companyName", "Company name", editingCompany?.companyName || editingCompany?.name || "", "e.g. Himalayan Tech Pvt. Ltd.", { validation: REQ }),
+  textF("industry", "Industry", editingCompany?.industry || "", "e.g. Software"),
+  fld("phone", "Phone", "tel", editingCompany?.phone || "", { placeholder: "e.g. 9801112233" }),
+  fld("email", "Email", "email", editingCompany?.email || "", { placeholder: "e.g. hr@company.com", validation: { email: true } }),
+  textF("address", "Address", editingCompany?.address || "", "e.g. Baneshwor, Kathmandu"),
+  textF("signatoryName", "Authorised signatory", editingCompany?.signatoryName || "", "e.g. Sita Sharma"),
+  textF("signatoryTitle", "Signatory title", editingCompany?.signatoryTitle || "HR Manager", "HR Manager"),
+];
+
+export const getCandidateFormFields = ({ editingCandidate, companyOptions = [], defaultCompanyId = "" } = {}) => {
+  const companyVal = editingCandidate?.companyId?._id || editingCandidate?.companyId || defaultCompanyId || companyOptions[0]?.value || "";
+  return [
+    selF("companyId", "Company", companyOptions.length ? companyOptions : [opt("Select Company", "")], String(companyVal), { validation: REQ }),
+    textF("employeeName", "Full name", editingCandidate?.employeeName || editingCandidate?.fullName || "", "e.g. Pooja KC", { validation: REQ }),
+    fld("email", "Email", "email", editingCandidate?.email || "", { placeholder: "e.g. candidate@mail.com", validation: { email: true } }),
+    fld("mobile", "Phone", "tel", editingCandidate?.mobile || editingCandidate?.phone || "", { placeholder: "e.g. 9841000003" }),
+    textF("designation", "Position applied", editingCandidate?.designation || editingCandidate?.position || "", "e.g. Store Manager", { validation: REQ }),
+    fld("salary", "Expected salary / month", "number", editingCandidate?.salary ?? editingCandidate?.expectedSalary ?? "", { placeholder: "e.g. 35000" }),
+    selF("stage", "Stage", RECRUITMENT_STAGES.map((s) => opt(s)), editingCandidate?.stage || "Applied"),
+  ];
+};
+
 const SINGLE_IMAGE_ENTITIES = new Set(["Products", "Product Category", "Blogs", "Seo"]);
 
 export const sanitizeCrudFormData = (raw = {}, { userRole, isEditing = false, entity = "" } = {}) => {

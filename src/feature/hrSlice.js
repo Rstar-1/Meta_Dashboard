@@ -34,16 +34,52 @@ const baseAudit = (row) => {
   };
 };
 
-export const normalizeCompany = (c) => (!c || typeof c !== "object" ? c : {
-  ...baseAudit(c),
-  companyName: c.companyName || c.name || "",
-});
+export const normalizeCompany = (c) => {
+  if (!c || typeof c !== "object") return c;
+  const companyName = c.companyName || c.name || "";
+  return {
+    ...baseAudit(c),
+    companyName,
+    title: companyName,
+    description: [c.industry, c.address].filter(Boolean).join(" · "),
+    industry: c.industry || "",
+    phone: c.phone || "",
+    email: c.email || "",
+    address: c.address || "",
+    signatoryName: c.signatoryName || c.authorisedSignatory || "",
+    signatoryTitle: c.signatoryTitle || "",
+    candidateCount: Number(c.candidateCount || 0),
+    hiredCount: Number(c.hiredCount || 0),
+  };
+};
 
-export const normalizeEmployee = (e) => (!e || typeof e !== "object" ? e : {
-  ...baseAudit(e),
-  employeeName: e.employeeName || e.fullname || e.name || "",
-  company: e.companyId?.companyName || e.company || "-",
-});
+export const normalizeEmployee = (e) => {
+  if (!e || typeof e !== "object") return e;
+  const fullName = e.employeeName || e.fullName || e.fullname || e.name || "";
+  const cmpObj = e.companyId && typeof e.companyId === "object" ? e.companyId : null;
+  const companyId = cmpObj ? String(cmpObj._id || cmpObj.id || "") : String(e.companyId || "");
+  const companyName = cmpObj?.companyName || e.company || "-";
+  const position = e.designation || e.position || "";
+  const expectedSalary = Number(e.salary ?? e.expectedSalary ?? 0);
+  return {
+    ...baseAudit(e),
+    employeeName: fullName,
+    fullName,
+    phone: e.mobile || e.phone || "",
+    mobile: e.mobile || e.phone || "",
+    companyId,
+    companyObj: cmpObj,
+    companyName,
+    company: companyName,
+    position,
+    designation: position,
+    expectedSalary,
+    salary: expectedSalary,
+    salaryLabel: expectedSalary > 0 ? `₹${expectedSalary.toLocaleString("en-IN")} / mo` : "—",
+    contactLine: [e.email, e.mobile || e.phone].filter(Boolean).join(" · "),
+    stage: e.stage || "Applied",
+  };
+};
 
 const companyEntity = createEntitySlice({
   name: "companies",
