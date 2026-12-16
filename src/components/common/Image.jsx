@@ -1,5 +1,5 @@
 import React from "react";
-import { resolveImagePath } from "../../utils";
+import { getGitHubMediaProxyUrl, resolveImagePath } from "../../utils/imageResolver";
 
 const isVideoSrc = (url) => typeof url === "string" && /\.(mp4|webm|ogg)($|\?|#)/i.test(url);
 
@@ -34,10 +34,15 @@ export const Image = React.memo(({
 
     const handleError = React.useCallback(
         (e) => {
+            const proxyUrl = getGitHubMediaProxyUrl(imgSrc);
+            if (proxyUrl && proxyUrl !== imgSrc) {
+                setImgSrc(proxyUrl);
+                return;
+            }
             setImgSrc((curr) => (curr !== fallback ? fallback : curr));
             onError?.(e);
         },
-        [fallback, onError]
+        [imgSrc, fallback, onError]
     );
 
     const isEager = loading === "eager" || fetchPriority === "high" || fetchpriority === "high";

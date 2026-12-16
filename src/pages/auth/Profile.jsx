@@ -181,6 +181,11 @@ const AccountSection = React.memo(
         saving,
         fileInputRef,
     }) => {
+        const [avatarFailed, setAvatarFailed] = useState(false);
+        useEffect(() => {
+            setAvatarFailed(false);
+        }, [resolvedAvatar]);
+
         const accountFields = useMemo(
             () => [
                 {
@@ -240,12 +245,13 @@ const AccountSection = React.memo(
 
                 <div className="mt-8 bg-white p-15 rounded-5">
                     <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
-                        {resolvedAvatar ? (
+                        {resolvedAvatar && !avatarFailed ? (
                             <Image
                                 src={resolvedAvatar}
                                 alt={profile.fullname || "User Profile"}
-                                className="w-full h-full object-cover"
+                                className="w-full h-full object-contain"
                                 referrerPolicy="no-referrer"
+                                onError={() => setAvatarFailed(true)}
                             />
                         ) : (
                             <div className="flex flex-column items-center justify-center gap-6 text-gray">
