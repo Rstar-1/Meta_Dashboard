@@ -16,9 +16,31 @@ import {
 } from "./tableColumns";
 
 const locationTabs = [
-  { name: "all", icon: "MapPin", title: "All Locations", table: false, filter: [] },
-  { name: "documents", icon: "Files", title: "Document", table: true, filter: [], columns: locationTableColumns, adminOnly: true },
-  { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: locationTableColumns, adminOnly: true },
+  {
+    name: "all",
+    icon: "MapPin",
+    title: "All Locations",
+    table: false,
+    filter: [],
+  },
+  {
+    name: "documents",
+    icon: "Files",
+    title: "Document",
+    table: true,
+    filter: [],
+    columns: locationTableColumns,
+    adminOnly: true,
+  },
+  {
+    name: "trash",
+    icon: "Trash",
+    title: "Trash",
+    table: true,
+    filter: [],
+    columns: locationTableColumns,
+    adminOnly: true,
+  },
 ];
 const locationRoleSection = (name, icon = "Box") => ({
   layoutSidebar: name,
@@ -28,9 +50,31 @@ const locationRoleSection = (name, icon = "Box") => ({
   tabs: locationTabs,
 });
 const schedulerTabs = [
-  { name: "scheduler", icon: "Calendar", title: "Scheduler", table: false, filter: [] },
-  { name: "documents", icon: "Files", title: "Documents", table: true, filter: [], columns: scheduleTableColumns, adminOnly: true },
-  { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: scheduleTableColumns, adminOnly: true },
+  {
+    name: "scheduler",
+    icon: "Calendar",
+    title: "Scheduler",
+    table: false,
+    filter: [],
+  },
+  {
+    name: "documents",
+    icon: "Files",
+    title: "Documents",
+    table: true,
+    filter: [],
+    columns: scheduleTableColumns,
+    adminOnly: true,
+  },
+  {
+    name: "trash",
+    icon: "Trash",
+    title: "Trash",
+    table: true,
+    filter: [],
+    columns: scheduleTableColumns,
+    adminOnly: true,
+  },
 ];
 const schedulerRoleSection = (name) => ({
   layoutSidebar: name,
@@ -870,7 +914,7 @@ export const VENDOR_PAGE = [
   {
     name: "seo",
     path: "/overview/seo",
-    icon: "Media",
+    icon: "Trending",
     title: "SEO",
     description: "Manage SEO information",
     category: "Overview",
@@ -892,7 +936,7 @@ export const VENDOR_PAGE = [
   {
     name: "leads",
     path: "/overview/leads",
-    icon: "Media",
+    icon: "Customers",
     title: "Leads",
     description: "Manage lead information",
     category: "Overview",
@@ -1465,16 +1509,29 @@ export const getPagesForRole = (role = "") => {
   if (normalizedRole.includes("vendor")) return VENDOR_PAGE;
   if (normalizedRole.includes("manager")) return MANAGER_PAGE;
   if (normalizedRole.includes("accountant")) return ACCOUNTANT_PAGE;
-  if (normalizedRole.includes("human resource") || /(^|[^a-z])hr([^a-z]|$)/.test(normalizedRole)) return HR_PAGE;
+  if (
+    normalizedRole.includes("human resource") ||
+    /(^|[^a-z])hr([^a-z]|$)/.test(normalizedRole)
+  )
+    return HR_PAGE;
   return DEFAULT_PAGE;
 };
 
 export const getPageConfigByPath = (pagePath, role = "") => {
   if (!pagePath) return undefined;
   const rolePages = getPagesForRole(role);
-  const allPages = [DEFAULT_PAGE, VENDOR_PAGE, MANAGER_PAGE, HR_PAGE, ACCOUNTANT_PAGE].flat();
+  const allPages = [
+    DEFAULT_PAGE,
+    VENDOR_PAGE,
+    MANAGER_PAGE,
+    HR_PAGE,
+    ACCOUNTANT_PAGE,
+  ].flat();
   const rolePage = rolePages.find((page) => page.path === pagePath);
-  const sharedPage = allPages.find((page) => page.path === pagePath && page.layout?.length);
-  if (rolePage?.layout?.length || !sharedPage) return rolePage || allPages.find((page) => page.path === pagePath);
+  const sharedPage = allPages.find(
+    (page) => page.path === pagePath && page.layout?.length,
+  );
+  if (rolePage?.layout?.length || !sharedPage)
+    return rolePage || allPages.find((page) => page.path === pagePath);
   return { ...sharedPage, ...rolePage, layout: sharedPage.layout };
 };
