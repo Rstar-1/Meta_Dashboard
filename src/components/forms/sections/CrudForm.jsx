@@ -930,22 +930,28 @@ export const useLocationCrud = () => {
     [],
   );
   const [selectedRole, setSelectedRole] = React.useState(isAdmin ? "vendor" : defaultSection);
+  const activeRoleKey = isAdmin ? selectedRole : defaultSection;
   const { locations, loading, getLocations, addLocation, editLocation, removeLocation, bulkRemoveLocations } = useLocations();
   const { combinedUsers, usersMap, vendorOptions, hrOptions } = useUserLookup(currentUser, { fetchAll: isAdmin });
   const [activeTab, setActiveTab] = React.useState("all");
   const [otherTabCounts, setOtherTabCounts] = React.useState({});
   const lastMutationAtRef = React.useRef(0);
   const selectedSection = React.useMemo(
-    () => sections.find((section) => section.name === selectedRole) || sections[0] || {},
-    [sections, selectedRole],
+    () => sections.find((section) => section.name === activeRoleKey) || sections[0] || {},
+    [sections, activeRoleKey],
   );
   const isTrashTab = activeTab === "trash";
 
   const fetchLocations = React.useCallback(() => {
-    getLocations({ page: 1, isDeleted: isTrashTab, limit: 500 }).catch((err) => {
+    getLocations({
+      page: 1,
+      isDeleted: isTrashTab,
+      limit: 500,
+      ...(!isAdmin && activeRoleKey ? { role: activeRoleKey } : {}),
+    }).catch((err) => {
       showToast(err?.message || "Failed to load locations", "error");
     });
-  }, [getLocations, isTrashTab]);
+  }, [getLocations, isTrashTab, isAdmin, activeRoleKey]);
 
   React.useEffect(() => { fetchLocations(); }, [fetchLocations]);
 
@@ -958,6 +964,8 @@ export const useLocationCrud = () => {
     const alias = `${key.charAt(0).toUpperCase()}${key.slice(1)}By`;
     const assignment = row?.[`${key}By`] || row?.[alias];
     if (assignment) return true;
+    const rowRole = low(row?.role);
+    if (rowRole) return rowRole === key;
     const creator = row?.createdby || row?.createdBy;
     const creatorId = typeof creator === "object"
       ? String(creator?._id?.$oid || creator?._id || creator?.id || creator?.userId || "")
@@ -971,7 +979,9 @@ export const useLocationCrud = () => {
       creator?.roleId?.rolename || creator?.rolename || creator?.role ||
       creatorUser?.roleId?.rolename || creatorUser?.rolename || creatorUser?.role || "",
     );
-    return creatorRole.includes(key);
+    if (creatorRole.includes(key)) return true;
+    const hasAnyAssignee = Boolean(row?.vendorBy || row?.VendorBy || row?.hrBy || row?.HrBy || row?.managerBy || row?.ManagerBy || row?.accountantBy || row?.AccountantBy);
+    return !hasAnyAssignee && key === "vendor";
   }, [getRoleKey, combinedUsers]);
 
   const refreshOtherTabCounts = React.useCallback(() => {
@@ -1004,33 +1014,36 @@ export const useLocationCrud = () => {
   const isAssignedToCurrentUser = React.useCallback((row) => {
     const roleKey = getRoleKey(currentRole || "vendor");
     const alias = `${roleKey.charAt(0).toUpperCase()}${roleKey.slice(1)}By`;
-    const explicit = [row?.[`${roleKey}By`], row?.[alias], row?.vendorBy, row?.VendorBy, row?.hrBy, row?.HrBy].filter(Boolean);
+    const explicit = [row?.[`${roleKey}By`], row?.[alias], row?.vendorBy, row?.VendorBy, row?.hrBy, row?.HrBy, row?.managerBy, row?.ManagerBy, row?.accountantBy, row?.AccountantBy].filter(Boolean);
     const refs = explicit.length ? explicit : [row?.createdby, row?.createdBy, row?.createdByName].filter(Boolean);
     return refs.some((ref) => matchesUserIdentity(ref, currentUser));
   }, [getRoleKey, currentRole, currentUser]);
 
   const data = React.useMemo(() => {
-    const scoped = locations.filter((row) => Boolean(row?.isDeleted) === isTrashTab && matchesRole(row, selectedRole));
+    const scoped = locations.filter((row) => Boolean(row?.isDeleted) === isTrashTab && matchesRole(row, activeRoleKey));
     const list = isAdmin ? scoped : scoped.filter((row) => isAssignedToCurrentUser(row) && isOwnerOrAssignedVendor(row, currentUser));
     return list.map((row) => {
       const createdby = resolveUserRef(row.createdby || row.createdBy || row.creator || row.userId, usersMap, row.createdByName || "") || row.createdby || row.createdBy || null;
-      const vendorBy = resolveUserRef(row.vendorBy || row.VendorBy || row.hrBy || row.HrBy, usersMap, row.vendorByName || "") || row.vendorBy || row.VendorBy || null;
+      const assignKey = `${activeRoleKey}By`;
+      const assignAlias = `${activeRoleKey.charAt(0).toUpperCase()}${activeRoleKey.slice(1)}By`;
+      const rawVendor = row?.[assignKey] || row?.[assignAlias] || row.vendorBy || row.VendorBy || row.hrBy || row.HrBy || row.managerBy || row.ManagerBy || row.accountantBy || row.AccountantBy || null;
+      const vendorBy = resolveUserRef(rawVendor, usersMap, row.vendorByName || "") || rawVendor;
       return { ...row, createdby, createdBy: createdby, vendorBy };
     });
-  }, [locations, isTrashTab, matchesRole, selectedRole, isAdmin, isAssignedToCurrentUser, currentUser, usersMap]);
+  }, [locations, isTrashTab, matchesRole, activeRoleKey, isAdmin, isAssignedToCurrentUser, currentUser, usersMap]);
 
   const roleCounts = React.useMemo(() => {
     const next = {};
     sections.forEach((section) => {
-      const currentCount = locations.filter(
-        (row) => Boolean(row?.isDeleted) === isTrashTab && matchesRole(row, section.name),
-      ).length;
+      const currentCount = isAdmin
+        ? locations.filter((row) => Boolean(row?.isDeleted) === isTrashTab && matchesRole(row, section.name)).length
+        : (section.name === activeRoleKey ? data.length : 0);
       next[section.name] = isTrashTab
-        ? { active: otherTabCounts[section.name] ?? 0, trash: currentCount }
-        : { active: currentCount, trash: otherTabCounts[section.name] ?? 0 };
+        ? { active: isAdmin ? (otherTabCounts[section.name] ?? 0) : 0, trash: currentCount }
+        : { active: currentCount, trash: isAdmin ? (otherTabCounts[section.name] ?? 0) : 0 };
     });
     return next;
-  }, [sections, locations, isTrashTab, matchesRole, otherTabCounts]);
+  }, [sections, isAdmin, locations, isTrashTab, matchesRole, activeRoleKey, data.length, otherTabCounts]);
 
   const formFields = React.useCallback(
     ({ editingItem }) => getLocationFormFields({
@@ -1045,10 +1058,10 @@ export const useLocationCrud = () => {
         .filter((user) => low(user?.roleId?.rolename || user?.rolename || user?.role).includes("accountant"))
         .map((user) => ({ label: user.fullname || user.name || "Accountant", value: String(user?._id?.$oid || user?._id || user?.id || "") }))
         .filter((option) => option.value),
-      sidebarRole: selectedRole,
+      sidebarRole: activeRoleKey,
       userRole,
     }),
-    [vendorOptions, hrOptions, combinedUsers, selectedRole, userRole],
+    [vendorOptions, hrOptions, combinedUsers, activeRoleKey, userRole],
   );
 
   const onSubmitForm = React.useCallback(async (formData, editingItem) => {
@@ -1062,8 +1075,9 @@ export const useLocationCrud = () => {
       payload.lat = Number(payload.lat);
       payload.lng = Number(payload.lng);
       payload.rating = Number(payload.rating ?? 4.5);
-      const assignmentKey = `${selectedRole}By`;
-      const aliasKey = `${selectedRole.charAt(0).toUpperCase()}${selectedRole.slice(1)}By`;
+      payload.role = activeRoleKey;
+      const assignmentKey = `${activeRoleKey}By`;
+      const aliasKey = `${activeRoleKey.charAt(0).toUpperCase()}${activeRoleKey.slice(1)}By`;
       const audited = applyAuditFields(payload, currentUser, Boolean(editingItem), assignmentKey, aliasKey);
       lastMutationAtRef.current = Date.now();
       await (id ? editLocation(id, audited) : addLocation(audited));
@@ -1071,7 +1085,7 @@ export const useLocationCrud = () => {
     } catch (err) {
       showToast(err?.message || "Failed to save location", "error");
     }
-  }, [userRole, currentUser, selectedRole, editLocation, addLocation]);
+  }, [userRole, currentUser, activeRoleKey, editLocation, addLocation]);
 
   const onDelete = React.useCallback(async (row) => {
     const id = getId(row);
@@ -1081,26 +1095,26 @@ export const useLocationCrud = () => {
       lastMutationAtRef.current = Date.now();
       await removeLocation(id, permanent);
       if (!permanent && !isTrashTab) {
-        setOtherTabCounts((prev) => ({ ...prev, [selectedRole]: (prev[selectedRole] ?? 0) + 1 }));
+        setOtherTabCounts((prev) => ({ ...prev, [activeRoleKey]: (prev[activeRoleKey] ?? 0) + 1 }));
       }
       showToast(permanent ? "Location permanently deleted" : "Location moved to trash", "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete location", "error");
     }
-  }, [removeLocation, isTrashTab, selectedRole]);
+  }, [removeLocation, isTrashTab, activeRoleKey]);
 
   const onBulkDelete = React.useCallback(async (ids, isTrash) => {
     try {
       lastMutationAtRef.current = Date.now();
       await bulkRemoveLocations({ ids, permanent: Boolean(isTrash) });
       if (!isTrash && !isTrashTab) {
-        setOtherTabCounts((prev) => ({ ...prev, [selectedRole]: (prev[selectedRole] ?? 0) + ids.length }));
+        setOtherTabCounts((prev) => ({ ...prev, [activeRoleKey]: (prev[activeRoleKey] ?? 0) + ids.length }));
       }
       showToast(`${ids.length} location(s) deleted`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete locations", "error");
     }
-  }, [bulkRemoveLocations, isTrashTab, selectedRole]);
+  }, [bulkRemoveLocations, isTrashTab, activeRoleKey]);
 
   const sidebarItems = React.useMemo(
     () => isAdmin ? sections.map((section) => ({
@@ -1112,16 +1126,18 @@ export const useLocationCrud = () => {
     })) : [],
     [isAdmin, sections, roleCounts],
   );
-  const activeRoleCount = roleCounts[selectedRole]?.active ?? (isTrashTab ? 0 : data.length);
+  const activeRoleCount = isAdmin
+    ? (roleCounts[activeRoleKey]?.active ?? (isTrashTab ? 0 : data.length))
+    : (isTrashTab ? 0 : data.length);
   const tabs = React.useMemo(
     () => (selectedSection.tabs || [])
       .filter((tab) => (!tab.adminOnly && tab.name !== "trash" && tab.name !== "documents") || isAdmin)
       .map((tab) => ({
         ...tab,
         value: tab.name,
-        count: tab.name === "trash" ? roleCounts[selectedRole]?.trash || 0 : activeRoleCount,
+        count: tab.name === "trash" ? (roleCounts[activeRoleKey]?.trash || 0) : activeRoleCount,
       })),
-    [selectedSection, isAdmin, roleCounts, selectedRole, activeRoleCount],
+    [selectedSection, isAdmin, roleCounts, activeRoleKey, activeRoleCount],
   );
 
   const onSidebarItemClick = React.useCallback((item) => {
@@ -1142,7 +1158,7 @@ export const useLocationCrud = () => {
     onTabChange,
     tabs,
     sidebarItems,
-    selectedSidebarItem: selectedRole,
+    selectedSidebarItem: activeRoleKey,
     onSidebarItemClick,
     showSidebar: isAdmin,
     sidebarTitle: "Map Explorer",
@@ -1157,7 +1173,7 @@ export const useLocationCrud = () => {
     showAddButton: !isVendor,
     entityName: "Location",
     itemName: "locations",
-    tabCounts: { all: activeRoleCount, documents: activeRoleCount, trash: roleCounts[selectedRole]?.trash || 0 },
+    tabCounts: { all: activeRoleCount, documents: activeRoleCount, trash: roleCounts[activeRoleKey]?.trash || 0 },
   };
 };
 

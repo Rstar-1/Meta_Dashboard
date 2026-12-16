@@ -242,8 +242,16 @@ body.privacy-protected {
     box-shadow: none !important;
 }
 
+.leaflet-popup-content {
+    margin: 13px !important;
+}
+
 .leaflet-popup-content-wrapper {
-    padding: 2px !important;
+    padding: 0.5px !important;
     border-radius: 5px !important;
     box-shadow: none !important;
+}
+
+.leaflet-popup-content p {
+    margin: 0px !important;
 }

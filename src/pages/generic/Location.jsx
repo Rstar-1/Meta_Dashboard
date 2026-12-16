@@ -13,19 +13,19 @@ const MapToggle = React.memo(({ location, mode = "pin" }) => {
 
   if (mode === "popup") {
     return (
-      <div className="location-map-popup flex items-center gap-8" style={{ minWidth: 160 }}>
+      <div className="location-map-popup flex items-center gap-8" style={{ maxWidth: 260 }}>
         {imgSrc && (
-          <img
+          <Image
             src={imgSrc}
             alt={location.title || ""}
             style={{ width: 42, height: 42, objectFit: "cover", borderRadius: 6, flexShrink: 0, display: "block" }}
           />
         )}
         <div>
-          <h3 className="headmini-text text-dark font-500">
+          <h3 className="headmini-text text-dark font-500 line-clamp1">
             {location.title || location.city || "Location"}
           </h3>
-          <p className="mini-text text-gray mt-2">{location.address || ""}</p>
+          <p className="mini-text text-gray mt-1">{location.address || ""}</p>
         </div>
       </div>
     );
@@ -33,9 +33,9 @@ const MapToggle = React.memo(({ location, mode = "pin" }) => {
 
   if (mode === "card") {
     return (
-      <div className="bg-white rounded-5 p-8 flex items-center gap-10" style={{ position: "absolute", left: 14, bottom: 14, maxWidth: 300, zIndex: 500 }}>
+      <div className="bg-white rounded-5 p-8 flex items-center gap-10 d-shadow border-ec" style={{ position: "absolute", left: 14, bottom: 14, maxWidth: 310, zIndex: 500 }}>
         {imgSrc && <Image src={imgSrc} alt="" loading="eager" className="rounded-5 object-cover" style={{ width: 60, height: 60, flexShrink: 0 }} />}
-        <div className="w-75">
+        <div className="w-75" style={{ minWidth: 0 }}>
           <div className="flex items-center gap-6">
             <p className="mini-text font-400 text-danger">{location.city}</p>
             <p className="mini-text font-400 text-dark">★ {Number(location.rating || 4.5).toFixed(1)}</p>
@@ -55,7 +55,6 @@ const MapToggle = React.memo(({ location, mode = "pin" }) => {
         minWidth: 90,
         maxWidth: 145,
         borderRadius: isPill ? 999 : 6,
-        boxShadow: "0 2px 8px rgba(15, 23, 42, 0.16)",
       }}
     >
       {imgSrc ? (
@@ -132,7 +131,7 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
     if (markers.current.length === 1) {
       map.setView(markers.current[0].getLatLng(), 13);
     } else if (markers.current.length > 1) {
-      map.fitBounds(L.featureGroup(markers.current).getBounds(), { padding: [40, 40], maxZoom: 13 });
+      map.fitBounds(L.featureGroup(markers.current).getBounds(), { padding: [55, 55], maxZoom: 13 });
     }
   }, [locations, onSelect]);
 
@@ -155,12 +154,12 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
   }, []);
 
   return (
-    <div className="relative w-full h-full overflow-hidden">
+    <div className="relative w-full h-full overflow-hidden rounded-5 border-ec bg-white">
       <div ref={mapElement} style={{ position: "absolute", inset: 0, zIndex: 1 }} />
       {selectedLocation && <MapToggle location={selectedLocation} mode="card" />}
       <div className="grid-cols-1 gap-6" style={{ position: "absolute", right: 12, bottom: 14, zIndex: 500 }}>
         <Button version="icon" bg="white" color="dark" icon="Send" title="Fit locations" onClick={fitPins} className="d-shadow border-ec" />
-        <div className="bg-white rounded-5 grid-cols-1 overflow-hidden">
+        <div className="bg-white rounded-5 grid-cols-1 overflow-hidden d-shadow border-ec">
           <Button version="icon" bg="white" color="dark" icon="Plus" title="Zoom in" onClick={() => mapInstance.current?.zoomIn()} />
           <Button version="icon" bg="white" color="dark" icon="Minus" title="Zoom out" onClick={() => mapInstance.current?.zoomOut()} />
         </div>
@@ -173,6 +172,12 @@ LocationMap.displayName = "LocationMap";
 const Location = () => {
   const locationCrud = useLocationCrud();
   const [selectedId, setSelectedId] = React.useState("");
+  const [prevFirstId, setPrevFirstId] = React.useState("");
+  const firstId = locationCrud.data[0]?.id || "";
+  if (firstId !== prevFirstId) {
+    setPrevFirstId(firstId);
+    if (firstId) setSelectedId(firstId);
+  }
   const activeLocation = locationCrud.data.find((item) => item.id === selectedId) || locationCrud.data[0] || null;
   const selectLocation = React.useCallback((item) => setSelectedId(item.id), []);
   const isMapTab = locationCrud.activeTab === "all";
@@ -188,29 +193,44 @@ const Location = () => {
       searchPlaceholder="Search locations..."
     >
       {isMapTab && (
-        <div className="flex items-start w-full gap-12" style={{ height: "min(72vh, 760px)", minHeight: 440 }}>
-          <div className="w-30 h-full">
-            {locationCrud.data.map((item) => (
-              <div
-                key={item.id}
-                onClick={() => selectLocation(item)}
-                className={`w-full flex items-center gap-8 p-8 text-left mb-6 ${activeLocation?.id === item.id ? "bg-forth" : "bg-white"}`}
-                style={{ border: 0, borderLeft: activeLocation?.id === item.id ? "3px solid var(--primary)" : "3px solid transparent", cursor: "pointer" }}
-              >
-                <Image src={item.image} alt="" style={{ width: 100, height: 100, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
-                <span className="min-w-0">
-                  <p className="mini-text text-danger font-500 block">{item.city}</p>
-                  <h4 className="headmini-text text-dark font-500 line-clamp1 mt-2">{item.title || "Location"}</h4>
-                  <p className="mini-text text-gray line-clamp1">{item.address}</p>
-                  <p className="mini-text text-gray font-500 mt-4">Longitude: <span className="text-primary">{item.lng}</span> &nbsp; Latitude: <span className="text-primary">{item.lat}</span></p>
-                </span>
-              </div>
-            ))}
+        <div
+          className="flex md-grid-cols-1 sm-grid-cols-1 w-full gap-10"
+          style={{ height: "calc(100vh - 196px)", minHeight: 500 }}
+        >
+          <div className="w-30 md-w-full sm-w-full h-full overflow-y-auto">
+            {locationCrud.data.map((item) => {
+              const isSelected = activeLocation?.id === item.id;
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => selectLocation(item)}
+                  className={`w-full mb-8 rounded-5 cursor-pointer ${isSelected ? "bg-forth" : "bg-white"}`}
+                >
+                  <div className="flex items-center gap-10 p-10">
+                    <Image
+                      src={item.image}
+                      alt={item.title || ""}
+                      style={{ width: 76, height: 76, objectFit: "cover", borderRadius: 6, flexShrink: 0 }}
+                    />
+                    <div className="w-75">
+                      <p className="mini-text text-danger font-500 block">{item.city}</p>
+                      <h4 className="headmini-text text-dark font-500 line-clamp1 mt-2">{item.title || "Location"}</h4>
+                      <p className="mini-text text-gray line-clamp1">{item.address}</p>
+                      <p className="mini-text text-gray font-500 mt-4">
+                        Longitude: <span className="text-primary">{item.lng}</span> &nbsp; Latitude: <span className="text-primary">{item.lat}</span>
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
             {!locationCrud.loading && locationCrud.data.length === 0 && (
-              <p className="small-text text-gray p-8">No locations found.</p>
+              <div className="bg-white rounded-5 px-16 py-80 text-center">
+                <p className="small-text text-gray">No locations found.</p>
+              </div>
             )}
           </div>
-          <div className="w-70 h-full">
+          <div className="w-70 md-w-full sm-w-full h-full" style={{ flex: 1, minWidth: 0 }}>
             <LocationMap locations={locationCrud.data} selectedLocation={activeLocation} onSelect={selectLocation} />
           </div>
         </div>
