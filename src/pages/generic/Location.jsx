@@ -5,16 +5,28 @@ import "leaflet/dist/leaflet.css";
 import MainLayout from "../../components/layout/sections/MainLayout";
 import Image from "../../components/common/Image";
 import Button from "../../components/common/Button";
+import { resolveImagePath } from "../../utils";
 import { useLocationCrud } from "../../components/forms/sections/CrudForm";
 
 const MapToggle = React.memo(({ location, mode = "pin" }) => {
+  const imgSrc = resolveImagePath(location?.image);
+
   if (mode === "popup") {
     return (
-      <div className="location-map-popup">
-        <h3 className="headmini-text text-dark font-500">
-          {location.title || location.city || "Location"}
-        </h3>
-        <p className="mini-text text-gray mt-2">{location.address || ""}</p>
+      <div className="location-map-popup flex items-center gap-8" style={{ minWidth: 160 }}>
+        {imgSrc && (
+          <img
+            src={imgSrc}
+            alt={location.title || ""}
+            style={{ width: 42, height: 42, objectFit: "cover", borderRadius: 6, flexShrink: 0, display: "block" }}
+          />
+        )}
+        <div>
+          <h3 className="headmini-text text-dark font-500">
+            {location.title || location.city || "Location"}
+          </h3>
+          <p className="mini-text text-gray mt-2">{location.address || ""}</p>
+        </div>
       </div>
     );
   }
@@ -22,7 +34,7 @@ const MapToggle = React.memo(({ location, mode = "pin" }) => {
   if (mode === "card") {
     return (
       <div className="bg-white rounded-5 p-8 flex items-center gap-10" style={{ position: "absolute", left: 14, bottom: 14, maxWidth: 300, zIndex: 500 }}>
-        {location.image && <Image src={location.image} alt="" loading="eager" className="rounded-5 object-cover w-25 flex" style={{ height: 60 }} />}
+        {imgSrc && <Image src={imgSrc} alt="" loading="eager" className="rounded-5 object-cover" style={{ width: 60, height: 60, flexShrink: 0 }} />}
         <div className="w-75">
           <div className="flex items-center gap-6">
             <p className="mini-text font-400 text-danger">{location.city}</p>
@@ -35,22 +47,32 @@ const MapToggle = React.memo(({ location, mode = "pin" }) => {
     );
   }
 
-  const isLandmark = location.mapType === "landmark" && location.image;
+  const isPill = location.mapType === "pill";
   return (
     <div
       className="bg-white rounded-5 p-6 flex items-center gap-6"
-      style={{ maxWidth: "90px" }}
+      style={{
+        minWidth: 90,
+        maxWidth: 145,
+        borderRadius: isPill ? 999 : 6,
+        boxShadow: "0 2px 8px rgba(15, 23, 42, 0.16)",
+      }}
     >
-      {isLandmark ? (
+      {imgSrc ? (
         <Image
-          src={location.image}
-          alt=""
-          loading="eager"
-          className="object-cover flex rounded-5"
-          style={{ width: 20, height: 20 }}
+          src={imgSrc}
+          alt={location.title || ""}
+          style={{
+            width: 24,
+            height: 24,
+            objectFit: "cover",
+            borderRadius: isPill ? 999 : 4,
+            flexShrink: 0,
+            display: "block",
+          }}
         />
       ) : (
-        <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#2563eb" }} />
+        <span className="bg-primary rounded-20" style={{ width: 20, height: 20, flexShrink: 0, display: "inline-block" }} />
       )}
       <p className="mini-text text-gray font-500 line-clamp1">{location.title || location.pinLabel || "Pin"}</p>
     </div>
@@ -98,8 +120,8 @@ const LocationMap = React.memo(({ locations, selectedLocation, onSelect }) => {
         const icon = L.divIcon({
           className: "location-map-pin",
           html: renderToStaticMarkup(<MapToggle location={location} mode="pin" />),
-          iconSize: [90, 32],
-          iconAnchor: [45, 16],
+          iconSize: [120, 34],
+          iconAnchor: [60, 17],
         });
         const marker = L.marker([location.lat, location.lng], { icon, locationId: location.id }).addTo(map);
         marker.bindPopup(renderToStaticMarkup(<MapToggle location={location} mode="popup" />));
