@@ -179,7 +179,7 @@ const SideListCard = memo(({ title, items, emptyText, onCardClick }) => (
                             )}
                             <div className="w-80">
                                 <h4 className="font-500 headmini-text text-secondary line-clamp1">{item.title}</h4>
-                                <p className="text-gray mini-text font-400 line-clamp1 mt-2">{item.subtitle}</p>
+                                <p className="text-gray mini-text font-400 line-clamp1">{item.subtitle}</p>
                             </div>
                         </div>
                     );
