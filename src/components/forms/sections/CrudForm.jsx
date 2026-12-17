@@ -4,7 +4,6 @@ import Badge from "../../common/Badge";
 import Button from "../../common/Button";
 import Fields from "../Fields";
 import FormBuilder from "../FormBuilder";
-import { getRolesApi } from "../../../api/endpoints/roleApi";
 import { getUsersApi } from "../../../api/endpoints/userApi";
 import { useRoles } from "../../../feature/roleSlice";
 import { useUsers } from "../../../feature/userSlice";
@@ -113,6 +112,7 @@ export const useRoleCrud = (roleConfigs = ROLE_CONFIGS) => {
   const { roles, loading, getRoles, addRole, editRole, removeRole, bulkRemoveRoles } = useRoles();
   const [draft, setDraft] = React.useState(EMPTY_DRAFT);
   const editingRef = React.useRef(null);
+  const lastMutationAtRef = React.useRef(0);
 
   const loadRoles = React.useCallback(() => {
     getRoles({ isDeleted: false, limit: 100 })
@@ -121,6 +121,16 @@ export const useRoleCrud = (roleConfigs = ROLE_CONFIGS) => {
   }, [getRoles]);
 
   React.useEffect(() => { loadRoles(); }, [loadRoles]);
+
+  React.useEffect(() => {
+    const onRealtime = (event) => {
+      if (event?.detail?.entityType !== "Role") return;
+      if (Date.now() - lastMutationAtRef.current < 2500) return;
+      loadRoles();
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [loadRoles]);
 
   const onFormChange = React.useCallback((name, value) => {
     if (name === "__reset__") return setDraft(EMPTY_DRAFT);
@@ -160,35 +170,35 @@ export const useRoleCrud = (roleConfigs = ROLE_CONFIGS) => {
     };
     const id = getId(editingItem);
     try {
+      lastMutationAtRef.current = Date.now();
       await (id ? editRole(id, payload) : addRole(payload));
-      loadRoles();
       showToast(`Role ${id ? "updated" : "created"} successfully!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to save role", "error");
     }
-  }, [addRole, editRole, loadRoles, roleConfigs]);
+  }, [addRole, editRole, roleConfigs]);
 
   const onDelete = React.useCallback(async (row) => {
     const id = getId(row);
     if (!id) return;
     try {
+      lastMutationAtRef.current = Date.now();
       await removeRole(id, Boolean(row?.isDeleted));
-      loadRoles();
       showToast(`Role "${row.rolename || row.name}" deleted!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete role", "error");
     }
-  }, [removeRole, loadRoles]);
+  }, [removeRole]);
 
   const onBulkDelete = React.useCallback(async (ids, isTrash) => {
     try {
+      lastMutationAtRef.current = Date.now();
       await bulkRemoveRoles({ ids, permanent: Boolean(isTrash) });
-      loadRoles();
       showToast(`${ids.length} role(s) deleted!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete roles", "error");
     }
-  }, [bulkRemoveRoles, loadRoles]);
+  }, [bulkRemoveRoles]);
 
   return { data: roles, loading, formFields, onFormChange, onSubmitForm, onDelete, onBulkDelete };
 };
@@ -204,19 +214,13 @@ export const useUserCrud = () => {
   const { roles, getRoles } = useRoles();
   const [selectedRole, setSelectedRole] = React.useState(isVendorUser ? "vendor" : "all");
   const [activeTab, setActiveTab] = React.useState("all-users");
-  const [allActiveUsers, setAllActiveUsers] = React.useState([]);
-
-  const refreshCounts = React.useCallback(() => {
-    getUsersApi({ isDeleted: false, limit: "all" })
-      .then((res) => setAllActiveUsers(extractRows(res).rows))
-      .catch(() => {});
-  }, []);
+  const [cachedActiveUsers, setCachedActiveUsers] = React.useState([]);
+  const lastMutationAtRef = React.useRef(0);
+  const isTrash = low(activeTab) === "trash";
 
   React.useEffect(() => {
     getRoles({ isDeleted: false, limit: 100 }).catch(() => {});
-    getRolesApi({ isDeleted: false, limit: 100 }).catch(() => {});
-    refreshCounts();
-  }, [getRoles, refreshCounts]);
+  }, [getRoles]);
 
   const activeRoles = React.useMemo(() => roles.filter((r) => !r.isDeleted), [roles]);
   const visibleRoles = React.useMemo(
@@ -235,11 +239,39 @@ export const useUserCrud = () => {
   }, [isVendorUser, selectedRole, visibleRoles]);
 
   const fetchUsers = React.useCallback(() => {
-    const isTrash = low(activeTab) === "trash";
-    getUsers({ isDeleted: isTrash, limit: "all", ...(effectiveSelectedRole !== "all" ? { role: effectiveSelectedRole } : {}) }).catch(() => {});
-  }, [getUsers, activeTab, effectiveSelectedRole]);
+    getUsers({ isDeleted: isTrash, limit: "all" })
+      .then((res) => {
+        if (!isTrash && Array.isArray(res?.items)) setCachedActiveUsers(res.items);
+      })
+      .catch(() => {});
+  }, [getUsers, isTrash]);
 
   React.useEffect(() => { fetchUsers(); }, [fetchUsers]);
+
+  React.useEffect(() => {
+    if (isTrash && cachedActiveUsers.length === 0) {
+      getUsersApi({ isDeleted: false, limit: "all" })
+        .then((res) => setCachedActiveUsers(extractRows(res).rows))
+        .catch(() => {});
+    }
+  }, [isTrash, cachedActiveUsers.length]);
+
+  React.useEffect(() => {
+    const onRealtime = (event) => {
+      const entity = event?.detail?.entityType;
+      if (entity !== "User" && entity !== "Role") return;
+      if (Date.now() - lastMutationAtRef.current < 2500) return;
+      if (entity === "Role") getRoles({ isDeleted: false, limit: 100 }).catch(() => {});
+      fetchUsers();
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [fetchUsers, getRoles]);
+
+  const activeUsersForCounts = React.useMemo(
+    () => (!isTrash ? (Array.isArray(users) ? users.filter((u) => !u?.isDeleted) : []) : cachedActiveUsers),
+    [isTrash, users, cachedActiveUsers],
+  );
 
   const sidebarItems = React.useMemo(() => {
     const roleItems = visibleRoles.map((r) => {
@@ -251,27 +283,31 @@ export const useUserCrud = () => {
         title: `${label} Users`,
         description: `Manage ${label} users and account access`,
         icon: key === "admin" ? "Lock" : "Users",
-        count: allActiveUsers.filter((u) => low(u.roleId?.rolename || u.rolename || u.role) === key).length,
+        count: activeUsersForCounts.filter((u) => low(u.roleId?.rolename || u.rolename || u.role) === key).length,
       };
     });
     if (isVendorUser) return roleItems;
     return [
-      { key: "all", name: "All Users", title: "All Users", description: "Manage All Users information", icon: "Customers", count: allActiveUsers.length },
+      { key: "all", name: "All Users", title: "All Users", description: "Manage All Users information", icon: "Customers", count: activeUsersForCounts.length },
       ...roleItems,
     ];
-  }, [visibleRoles, allActiveUsers, isVendorUser]);
+  }, [visibleRoles, activeUsersForCounts, isVendorUser]);
 
   const roleOptions = React.useMemo(
     () => visibleRoles.map((r) => ({ label: formatRoleLabel(r.rolename || r.name), value: low(r.rolename || r.name) })),
     [visibleRoles],
   );
 
-  const scopedUsers = React.useMemo(
-    () => (isVendorUser
-      ? (Array.isArray(users) ? users : []).filter((u) => VENDOR_USER_ROLES.has(low(u.roleId?.rolename || u.rolename || u.role)))
-      : users),
-    [users, isVendorUser],
-  );
+  const scopedUsers = React.useMemo(() => {
+    const list = Array.isArray(users) ? users : [];
+    return list.filter((u) => {
+      if (Boolean(u?.isDeleted) !== isTrash) return false;
+      const roleName = low(u.roleId?.rolename || u.rolename || u.role);
+      if (isVendorUser && !VENDOR_USER_ROLES.has(roleName)) return false;
+      if (effectiveSelectedRole !== "all" && roleName !== effectiveSelectedRole) return false;
+      return true;
+    });
+  }, [users, isTrash, isVendorUser, effectiveSelectedRole]);
 
   const formFields = React.useCallback(
     ({ editingItem }) => getUserFormFields({ editingUser: editingItem, roleOptions, defaultRole: effectiveSelectedRole !== "all" ? effectiveSelectedRole : undefined }),
@@ -283,44 +319,63 @@ export const useUserCrud = () => {
     const matchedRole = visibleRoles.find((r) => low(r.rolename || r.name) === low(fd.role));
     const payload = { ...fd, ...(matchedRole?._id ? { roleId: matchedRole._id } : {}) };
     if (id && !payload.password) delete payload.password;
+
     const rawImg = Array.isArray(payload.image) ? payload.image[0] : payload.image;
-    if (typeof File !== "undefined" && rawImg instanceof File) payload.image = await fileToBase64(rawImg);
-    else if (!rawImg) delete payload.image;
-    else payload.image = resolveImageVal(rawImg);
+    const isFileUpload =
+      (typeof File !== "undefined" && rawImg instanceof File) ||
+      (typeof Blob !== "undefined" && rawImg instanceof Blob);
+
+    let submitPayload = payload;
+    if (isFileUpload) {
+      const formBody = new FormData();
+      Object.entries(payload).forEach(([k, v]) => {
+        if (k === "image") formBody.append("image", rawImg);
+        else if (v !== undefined && v !== null) formBody.append(k, typeof v === "object" ? JSON.stringify(v) : String(v));
+      });
+      submitPayload = formBody;
+    } else if (!rawImg) {
+      delete payload.image;
+    } else {
+      payload.image = resolveImageVal(rawImg);
+    }
 
     try {
-      await (id ? editUser(id, payload) : addUser(payload));
-      fetchUsers();
-      refreshCounts();
+      lastMutationAtRef.current = Date.now();
+      await (id ? editUser(id, submitPayload) : addUser(submitPayload));
       showToast(`User ${id ? "updated" : "created"} successfully!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to save user", "error");
     }
-  }, [visibleRoles, addUser, editUser, fetchUsers, refreshCounts]);
+  }, [visibleRoles, addUser, editUser]);
 
   const onDelete = React.useCallback(async (row) => {
     const id = getId(row);
     if (!id) return;
     try {
+      lastMutationAtRef.current = Date.now();
       await removeUser(id, Boolean(row?.isDeleted));
-      fetchUsers();
-      refreshCounts();
+      if (!isTrash) {
+        setCachedActiveUsers((prev) => prev.filter((u) => String(getId(u)) !== String(id)));
+      }
       showToast(row.isDeleted ? `User "${row.fullname}" removed permanently!` : `User "${row.fullname}" moved to trash!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete user", "error");
     }
-  }, [removeUser, fetchUsers, refreshCounts]);
+  }, [removeUser, isTrash]);
 
-  const onBulkDelete = React.useCallback(async (ids, isTrash) => {
+  const onBulkDelete = React.useCallback(async (ids, isTrashTab) => {
     try {
-      await bulkRemoveUsers({ ids, permanent: Boolean(isTrash) });
-      fetchUsers();
-      refreshCounts();
-      showToast(`${ids.length} user(s) ${isTrash ? "removed permanently" : "moved to trash"}!`, "success");
+      lastMutationAtRef.current = Date.now();
+      await bulkRemoveUsers({ ids, permanent: Boolean(isTrashTab) });
+      if (!isTrash) {
+        const idSet = new Set(ids.map(String));
+        setCachedActiveUsers((prev) => prev.filter((u) => !idSet.has(String(getId(u)))));
+      }
+      showToast(`${ids.length} user(s) ${isTrashTab ? "removed permanently" : "moved to trash"}!`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to delete users", "error");
     }
-  }, [bulkRemoveUsers, fetchUsers, refreshCounts]);
+  }, [bulkRemoveUsers, isTrash]);
 
   const onSidebarItemClick = React.useCallback((item) => setSelectedRole(low(item?.key || (isVendorUser ? "vendor" : "all"))), [isVendorUser]);
 
@@ -1244,6 +1299,7 @@ export const useHrCrud = () => {
   const [offerNote, setOfferNote] = React.useState("");
   const [offerBusy, setOfferBusy] = React.useState(false);
   const [exportingCsv, setExportingCsv] = React.useState(false);
+  const lastMutationAtRef = React.useRef(0);
   const [counts, setCounts] = React.useState({ companies: 0, candidates: 0, offerLetters: 0, cmpTrash: 0, empTrash: 0 });
 
   const { companies, loading: cmpLoading, getCompanies, addCompany, editCompany, removeCompany, bulkRemoveCompanies } = useCompanies();
@@ -1257,22 +1313,18 @@ export const useHrCrud = () => {
     Promise.allSettled([
       getCompanies({ page: 1, limit: 500, isDeleted: isCompany && isTrash }),
       getEmployees({ page: 1, limit: 500, isDeleted: !isCompany && isTrash }),
-      getCompaniesApi({ page: 1, limit: 1, isDeleted: false }),
-      getCompaniesApi({ page: 1, limit: 1, isDeleted: true }),
-      getEmployeesApi({ page: 1, limit: 500, isDeleted: false }),
-      getEmployeesApi({ page: 1, limit: 1, isDeleted: true }),
+      ...(isCompany && !isTrash ? [getCompaniesApi({ page: 1, limit: 1, isDeleted: true })] : []),
+      ...(!isCompany && !isTrash ? [getEmployeesApi({ page: 1, limit: 1, isDeleted: true })] : []),
     ]).then((res) => {
-      const empRaw = res[4].status === "fulfilled"
-        ? (res[4].value?.data?.employees || res[4].value?.employees || res[4].value?.data || [])
-        : [];
-      const empList = Array.isArray(empRaw) ? empRaw : [];
-      setCounts({
-        companies: totalOf(res[2]),
-        cmpTrash: totalOf(res[3]),
-        candidates: empList.length || totalOf(res[4]),
-        offerLetters: empList.filter((e) => e.stage === "Offer Sent" || e.stage === "Hired").length,
-        empTrash: totalOf(res[5]),
-      });
+      const cmpItems = res[0].status === "fulfilled" ? (res[0].value?.items || []) : null;
+      const empItems = res[1].status === "fulfilled" ? (res[1].value?.items || []) : null;
+      setCounts((prev) => ({
+        companies: !(isCompany && isTrash) && cmpItems ? cmpItems.filter((c) => !c.isDeleted).length : prev.companies,
+        candidates: !(!isCompany && isTrash) && empItems ? empItems.filter((e) => !e.isDeleted).length : prev.candidates,
+        offerLetters: !(!isCompany && isTrash) && empItems ? empItems.filter((e) => !e.isDeleted && (e.stage === "Offer Sent" || e.stage === "Hired")).length : prev.offerLetters,
+        cmpTrash: isCompany && !isTrash && res[2] ? totalOf(res[2]) : isCompany && isTrash && cmpItems ? cmpItems.length : prev.cmpTrash,
+        empTrash: !isCompany && !isTrash && res[2] ? totalOf(res[2]) : !isCompany && isTrash && empItems ? empItems.length : prev.empTrash,
+      }));
     });
   }, [getCompanies, getEmployees, isCompany, isTrash]);
 
@@ -1280,7 +1332,9 @@ export const useHrCrud = () => {
 
   React.useEffect(() => {
     const onRealtime = (e) => {
-      if (["Company", "Employee"].includes(e?.detail?.entityType)) refreshAll();
+      if (!["Company", "Employee"].includes(e?.detail?.entityType)) return;
+      if (Date.now() - lastMutationAtRef.current < 2500) return;
+      refreshAll();
     };
     window.addEventListener("realtime-entity-updated", onRealtime);
     return () => window.removeEventListener("realtime-entity-updated", onRealtime);
@@ -1307,13 +1361,13 @@ export const useHrCrud = () => {
     const id = getId(row);
     if (!id || !stage) return;
     try {
+      lastMutationAtRef.current = Date.now();
       await editEmployee(id, { stage });
-      refreshAll();
       showToast(`Stage updated to ${stage}`, "success");
     } catch (err) {
       showToast(err?.message || "Failed to update stage", "error");
     }
-  }, [editEmployee, refreshAll]);
+  }, [editEmployee]);
 
   const openOfferPreview = React.useCallback((row) => {
     setOfferNote(row.offerNote || "");
@@ -1325,17 +1379,21 @@ export const useHrCrud = () => {
     if (!id) return;
     setOfferBusy(true);
     try {
-      if (markHired) await editEmployee(id, { stage: "Hired", offerNote });
-      else await sendCandidateOfferApi(id, { offerNote });
+      lastMutationAtRef.current = Date.now();
+      if (markHired) {
+        await editEmployee(id, { stage: "Hired", offerNote });
+      } else {
+        await sendCandidateOfferApi(id, { offerNote });
+        await getEmployees({ page: 1, limit: 500, isDeleted: !isCompany && isTrash });
+      }
       setOfferModal(null);
-      refreshAll();
       showToast(markHired ? "Candidate marked as Hired" : "Offer letter sent", "success");
     } catch (err) {
       showToast(err?.response?.data?.message || err?.message || "Offer action failed", "error");
     } finally {
       setOfferBusy(false);
     }
-  }, [offerModal, offerNote, editEmployee, refreshAll]);
+  }, [offerModal, offerNote, editEmployee, getEmployees, isCompany, isTrash]);
 
   const companyScopedCandidates = React.useMemo(
     () => employees
@@ -1427,35 +1485,48 @@ export const useHrCrud = () => {
   const onSubmitForm = React.useCallback(async (fd, editingItem) => {
     const id = getId(editingItem);
     try {
+      lastMutationAtRef.current = Date.now();
       await (isCompany ? (id ? editCompany(id, fd) : addCompany(fd)) : (id ? editEmployee(id, fd) : addEmployee(fd)));
       showToast(`${isCompany ? "Company" : "Candidate"} ${id ? "updated" : "saved"}`, "success");
-      refreshAll();
     } catch (err) {
       showToast(err?.message || "Save failed", "error");
     }
-  }, [isCompany, editCompany, addCompany, editEmployee, addEmployee, refreshAll]);
+  }, [isCompany, editCompany, addCompany, editEmployee, addEmployee]);
 
   const onDelete = React.useCallback(async (row) => {
     const id = getId(row);
     if (!id) return;
     try {
-      await (isCompany ? removeCompany(id, Boolean(row?.isDeleted)) : removeEmployee(id, Boolean(row?.isDeleted)));
-      refreshAll();
-      showToast(row?.isDeleted ? "Permanently deleted" : "Moved to trash", "success");
+      lastMutationAtRef.current = Date.now();
+      const permanent = Boolean(row?.isDeleted);
+      await (isCompany ? removeCompany(id, permanent) : removeEmployee(id, permanent));
+      if (!permanent && !isTrash) {
+        setCounts((prev) => ({
+          ...prev,
+          ...(isCompany ? { cmpTrash: prev.cmpTrash + 1 } : { empTrash: prev.empTrash + 1 }),
+        }));
+      }
+      showToast(permanent ? "Permanently deleted" : "Moved to trash", "success");
     } catch (err) {
       showToast(err?.message || "Delete failed", "error");
     }
-  }, [isCompany, removeCompany, removeEmployee, refreshAll]);
+  }, [isCompany, removeCompany, removeEmployee, isTrash]);
 
   const onBulkDelete = React.useCallback(async (ids, permanent) => {
     try {
+      lastMutationAtRef.current = Date.now();
       await (isCompany ? bulkRemoveCompanies({ ids, permanent: Boolean(permanent) }) : bulkRemoveEmployees({ ids, permanent: Boolean(permanent) }));
-      refreshAll();
+      if (!permanent && !isTrash) {
+        setCounts((prev) => ({
+          ...prev,
+          ...(isCompany ? { cmpTrash: prev.cmpTrash + ids.length } : { empTrash: prev.empTrash + ids.length }),
+        }));
+      }
       showToast(`${ids.length} item(s) deleted`, "success");
     } catch (err) {
       showToast(err?.message || "Bulk delete failed", "error");
     }
-  }, [isCompany, bulkRemoveCompanies, bulkRemoveEmployees, refreshAll]);
+  }, [isCompany, bulkRemoveCompanies, bulkRemoveEmployees, isTrash]);
 
   const onBulkUpload = React.useCallback(async (fileOrCsv) => {
     const isBinary = (typeof File !== "undefined" && fileOrCsv instanceof File) || (typeof Blob !== "undefined" && fileOrCsv instanceof Blob);
@@ -1557,16 +1628,25 @@ export const useHrCrud = () => {
 
   const offerCompany = offerModal?.companyObj || activeCompanies.find((c) => String(getId(c)) === String(offerModal?.companyId)) || {};
 
+  const activeEmpList = React.useMemo(() => employees.filter((e) => !e.isDeleted), [employees]);
+  const liveOfferCount = React.useMemo(
+    () => activeEmpList.filter((e) => e.stage === "Offer Sent" || e.stage === "Hired").length,
+    [activeEmpList],
+  );
+  const companyCount = isCompany && isTrash ? counts.companies : activeCompanies.length;
+  const candidateCount = !isCompany && isTrash ? counts.candidates : activeEmpList.length;
+  const offerCount = !isCompany && isTrash ? counts.offerLetters : liveOfferCount;
+
   return {
     pagePath: "/management/hr",
     showSidebar: true,
     selectedSidebarItem: selectedKey,
     onSidebarItemClick: (item) => { setSelectedKey(item?.key || "company"); setActiveTab("Overview"); },
-    sidebarCounts: { company: counts.companies, recruitment: counts.candidates, "offer-letters": counts.offerLetters },
+    sidebarCounts: { company: companyCount, recruitment: candidateCount, "offer-letters": offerCount },
     activeTab,
     onTabChange: setActiveTab,
     tabCounts: {
-      overview: isOffers ? counts.offerLetters : undefined,
+      overview: isOffers ? offerCount : undefined,
       trash: isCompany ? counts.cmpTrash : counts.empTrash,
     },
     entityName: isCompany ? "Company" : "Candidate",

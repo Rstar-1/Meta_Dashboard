@@ -363,7 +363,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
 
             {showTable && activeTabConfig.table !== false && resolvedColumns.length > 0 && (
               <div className="bg-white p-14 rounded-10">
-                {submitting ? (
+                {loading && filteredData.length === 0 ? (
                   <div className="py-8">
                     <h2 className="headmini-text text-dark font-500 mb-4">{tableTitle || `${resolvedEntity} List`}</h2>
                     <p className="text-gray font-400 mini-text mb-12">{tableSubtitle || `Manage ${resolvedEntity.toLowerCase()} records and status updates`}</p>
@@ -384,7 +384,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
                     searchPlaceholder={searchPlaceholder || `Search ${itemName}...`}
                     itemName={itemName}
                     entity={resolvedEntity}
-                    loading={loading}
+                    loading={loading || submitting}
                     collapsible={collapsible}
                     maxVisibleColumns={maxVisibleColumns}
                     minWidth={minWidth}

@@ -960,30 +960,7 @@ export const showToast = (message, type = "success") => {
   window.dispatchEvent(new CustomEvent("toast", { detail }));
 };
 
-export const resolveImagePath = (val) => {
-  const item = Array.isArray(val) ? val[0] : val;
-  const raw = typeof item === "string"
-    ? item
-    : getFirstValue(item, ["url", "src", "path", "secure_url", "preview", "image", "avatar", "profileImage"]);
-  const trimmed = raw ? String(raw).trim() : "";
-  if (!trimmed) return "";
-  if (/^(?:https?:\/\/|data:|blob:|\/\/)/i.test(trimmed)) return trimmed;
-
-  const normalized = trimmed.replace(/\\/g, "/");
-  const apiBase = (
-    (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
-    "http://localhost:5000"
-  ).replace(/\/+$/, "");
-
-  const uploadsIdx = normalized.toLowerCase().indexOf("uploads/");
-  if (uploadsIdx !== -1) {
-    return `${apiBase}/${normalized.slice(uploadsIdx)}`;
-  }
-  if (!normalized.includes("/") && /\.(?:png|jpe?g|webp|gif|avif|svg)$/i.test(normalized)) {
-    return `${apiBase}/uploads/${normalized}`;
-  }
-  return normalized;
-};
+export { resolveImagePath, getGitHubMediaProxyUrl } from "./imageResolver";
 
 export const formatDate = (dateInput, format = "human") => {
   if (!dateInput) return "";

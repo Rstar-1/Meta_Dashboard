@@ -341,6 +341,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   const [tabCounts, setTabCounts] = React.useState({});
 
   const lastBaseParamsRef = React.useRef({ page: 1, limit: 10, isDeleted: false });
+  const lastMutationAtRef = React.useRef(0);
   const prevFiltersRef = React.useRef({ activeSection, activeTab, statusFilter: "all", vendorFilter: "all", categoryFilter: "all", severityFilter: "all", noindexFilter: "all", seoTypeFilter: "all" });
 
   const activeSlice = React.useMemo(() => {
@@ -531,9 +532,29 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
       handleFetch(lastBaseParamsRef.current);
       refreshTabCounts();
     };
+    const sectionEntityMap = {
+      Products: "Product",
+      "Product Category": "ProductCategory",
+      Blogs: "Blog",
+      "Blog Category": "BlogCategory",
+      Seo: "SEO",
+      Leads: "Lead",
+    };
+    const onRealtime = (event) => {
+      const targetEntity = sectionEntityMap[activeSection];
+      const incoming = event?.detail?.entityType;
+      if (!targetEntity || (incoming !== targetEntity && incoming !== "Review")) return;
+      if (Date.now() - lastMutationAtRef.current < 2500) return;
+      handleFetch(lastBaseParamsRef.current);
+      refreshTabCounts();
+    };
     window.addEventListener("notification-action-completed", onNotifAction);
-    return () => window.removeEventListener("notification-action-completed", onNotifAction);
-  }, [handleFetch, refreshTabCounts]);
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => {
+      window.removeEventListener("notification-action-completed", onNotifAction);
+      window.removeEventListener("realtime-entity-updated", onRealtime);
+    };
+  }, [activeSection, handleFetch, refreshTabCounts]);
 
   React.useEffect(() => {
     const prev = prevFiltersRef.current;
@@ -576,6 +597,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   );
 
   const handleAdd = React.useCallback(async (payload) => {
+    lastMutationAtRef.current = Date.now();
     const r = await activeSlice.add(payload);
     setTabCounts((prev) => ({ ...prev, [activeTab]: (prev[activeTab] ?? total) + 1 }));
     if (onListCount && activeTab === "all" && activeSection !== "Leads") {
@@ -585,11 +607,13 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     return r;
   }, [activeSlice, activeTab, activeSection, total, tabCounts.all, onListCount, onMutationSuccess]);
   const handleEdit = React.useCallback(async (id, payload) => {
+    lastMutationAtRef.current = Date.now();
     const r = await activeSlice.edit(id, payload);
     onMutationSuccess?.(activeSection);
     return r;
   }, [activeSlice, activeSection, onMutationSuccess]);
   const handleDelete = React.useCallback(async (id, permanent = false) => {
+    lastMutationAtRef.current = Date.now();
     const r = await activeSlice.remove(id, permanent);
     setTabCounts((prev) => ({ ...prev, [activeTab]: Math.max(0, (prev[activeTab] ?? total) - 1) }));
     refreshTabCounts();
@@ -597,6 +621,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     return r;
   }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
   const handleBulkDelete = React.useCallback(async (d) => {
+    lastMutationAtRef.current = Date.now();
     const r = await activeSlice.bulkRemove(d);
     const removed = Array.isArray(d?.ids) ? d.ids.length : 1;
     setTabCounts((prev) => ({ ...prev, [activeTab]: Math.max(0, (prev[activeTab] ?? total) - removed) }));
@@ -606,6 +631,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
   }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
 
   const handleBulkUpload = React.useCallback(async (fileOrCsv) => {
+    lastMutationAtRef.current = Date.now();
     const apiFn = BULK_UPLOAD_APIS[activeSection];
     if (!apiFn || !isPrivilegedAdmin) return null;
     const payload = typeof File !== "undefined" && (fileOrCsv instanceof File || (typeof Blob !== "undefined" && fileOrCsv instanceof Blob))

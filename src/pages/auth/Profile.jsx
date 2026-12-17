@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import React from "react";
 import Icon from "../../components/common/Icon";
 import Image from "../../components/common/Image";
 import Button from "../../components/common/Button";
@@ -26,6 +26,61 @@ import { useRoles } from "../../feature/roleSlice";
 import { useUsers, setUsersDirectly, userApi } from "../../feature/userSlice";
 import { useAuth, setAuthUser } from "../../feature/authSlice";
 
+const PROFILE_TABS = [
+    { id: "account", title: "Account Information", subtitle: "Change your information", icon: "Users" },
+    { id: "address", title: "Address", subtitle: "Change your Address", icon: "MapPin" },
+    { id: "social", title: "Social Media", subtitle: "Change your Media", icon: "Globe" },
+    { id: "password", title: "Password", subtitle: "Change your Password", icon: "Lock" },
+];
+
+const ACCOUNT_FIELD_DEFS = [
+    ["fullname", "Full Name", "Users", "e.g. Monir UX Designer", { validation: { required: true } }],
+    ["email", "Email Address", "Mail", "e.g. monir@example.com", { type: "email", validation: { required: true, email: true } }],
+    ["mobile", "Mobile Number", "Phone", "e.g. 9876543210", { type: "tel", validation: { required: true } }],
+    ["roleName", "Assigned Role", "Shield", "", { disabled: true }],
+];
+
+const ADDRESS_FIELD_DEFS = [
+    ["street", "Street Address / Line 1", "MapPin", "Street Number / Line 1", { validation: { required: true } }],
+    ["apt", "Apt / House Number / Line 2", "Home", "Apt / House Number"],
+    ["city", "City", "Building", "City", { validation: { required: true } }],
+    ["state", "State / Region", "Map", "State", { validation: { required: true } }],
+    ["pincode", "Pincode", "MapPin", "e.g. 400001"],
+];
+
+const SOCIAL_FIELD_DEFS = [
+    ["website", "Website URL", "Globe", "e.g. ashmitavinyls.com"],
+    ["gst", "GST Number", "Receipt", "e.g. 27AAAAA0000A1Z5"],
+    ["instagram", "Instagram Profile / Handle", "Instagram", "e.g. ashmitaenterprises.co.in"],
+    ["whatsapp", "WhatsApp Number / Link", "WhatsApp", "e.g. +91 9876543210 or ashmitaenterprises.co.in"],
+    ["facebook", "Facebook Profile / Page", "FacebookCircle", "e.g. ashmitaenterprises.co.in"],
+    ["youtube", "YouTube Channel / Handle", "YouTube", "e.g. ashmitaenterprises.co.in"],
+    ["linkedin", "LinkedIn Profile / URL", "LinkedIn", "e.g. linkedin.com/company/ashmita"],
+    ["twitter", "Twitter / X Profile", "Twitter", "e.g. @ashmitavinyls"],
+];
+
+const toFields = (defs, values = {}) =>
+    defs.map(([name, label, icon, placeholder, extra]) => ({
+        name,
+        label,
+        type: "text",
+        icon,
+        iconPosition: "left",
+        placeholder,
+        defaultValue: values[name] || "",
+        ...extra,
+    }));
+
+const PASSWORD_FIELDS = toFields([
+    ["currentPassword", "Current Password", "Lock", "Enter current password", { type: "password", validation: { required: true }, colSpan: 1 }],
+    ["newPassword", "New Password", "Lock", "Enter new password (min 6 characters)", { type: "password", validation: { required: true, minLength: 6 }, colSpan: 1 }],
+    ["confirmPassword", "Confirm New Password", "Lock", "Confirm your new password", { type: "password", validation: { required: true }, colSpan: 1 }],
+]);
+
+const EMPTY_ADDRESS = { street: "", apt: "", city: "", state: "", pincode: "" };
+
+const isValidUser = (u) => Boolean(u && typeof u === "object" && (u._id || u.id || u.email || u.fullname));
+
 const extractImageValue = (u) => {
     const raw = u?.image || u?.avatar || u?.profileImage || u?.profilePicture || u?.photo || "";
     const item = Array.isArray(raw) ? raw[0] : raw;
@@ -41,72 +96,32 @@ const unwrapUserPayload = (res) => {
     return Array.isArray(data) ? data[0] : data;
 };
 
-// Navigation tabs array requested for mapping
-const PROFILE_TABS = [
-    {
-        id: "account",
-        title: "Account Information",
-        subtitle: "Change your information",
-        icon: (
-            <Icon name="Users" width="17" height="17" stroke="currentColor" className="flex" />
-        ),
-    },
-    {
-        id: "address",
-        title: "Address",
-        subtitle: "Change your Address",
-        icon: <Icon name="MapPin" width="17" height="17" stroke="currentColor" className="flex" />,
-    },
-    {
-        id: "social",
-        title: "Social Media",
-        subtitle: "Change your Media",
-        icon: <Icon name="Globe" width="17" height="17" stroke="currentColor" className="flex" />,
-    },
-    {
-        id: "password",
-        title: "Password",
-        subtitle: "Change your Password",
-        icon: <Icon name="Lock" width="17" height="17" stroke="currentColor" />,
-    },
-];
+const toAddressFields = (obj = {}) => ({
+    street: obj.street || obj.line1 || "",
+    apt: obj.apt || obj.line2 || "",
+    city: obj.city || "",
+    state: obj.state || "",
+    pincode: obj.pincode || obj.pin || obj.zip || obj.postalCode || "",
+});
 
-/**
- * Address serialization helpers
- * Parses stored single string into form fields and converts form fields into a single string
- */
 const parseAddressString = (addrStr) => {
-    if (!addrStr || typeof addrStr !== "string") {
-        if (typeof addrStr === "object" && addrStr !== null) {
-            return {
-                street: addrStr.street || addrStr.line1 || "",
-                apt: addrStr.apt || addrStr.line2 || "",
-                city: addrStr.city || "",
-                state: addrStr.state || "",
-                pincode: addrStr.pincode || addrStr.pin || addrStr.zip || addrStr.postalCode || "",
-            };
-        }
-        return { street: "", apt: "", city: "", state: "", pincode: "" };
-    }
+    if (!addrStr) return { ...EMPTY_ADDRESS };
+    if (typeof addrStr === "object") return toAddressFields(addrStr);
+    if (typeof addrStr !== "string") return { ...EMPTY_ADDRESS };
+
     const trimmed = addrStr.trim();
     if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
         try {
-            const obj = JSON.parse(trimmed);
-            return {
-                street: obj.street || obj.line1 || "",
-                apt: obj.apt || obj.line2 || "",
-                city: obj.city || "",
-                state: obj.state || "",
-                pincode: obj.pincode || obj.pin || obj.zip || obj.postalCode || "",
-            };
+            return toAddressFields(JSON.parse(trimmed));
         } catch {
             // fallback to comma-separated parse
         }
     }
+
     const parts = trimmed.split(",").map((s) => s.trim());
     if (parts.length >= 5) {
         return {
-            street: parts.slice(0, parts.length - 4).join(", "),
+            street: parts.slice(0, -4).join(", "),
             apt: parts[parts.length - 4] || "",
             city: parts[parts.length - 3] || "",
             state: parts[parts.length - 2] || "",
@@ -114,332 +129,176 @@ const parseAddressString = (addrStr) => {
         };
     }
     if (parts.length === 4) {
-        const lastPart = parts[parts.length - 1];
-        if (/^\d{5,6}$/.test(lastPart) || (/^[A-Za-z0-9\s-]{4,8}$/.test(lastPart) && !isNaN(Number(lastPart)))) {
-            return {
-                street: parts[0] || "",
-                apt: "",
-                city: parts[1] || "",
-                state: parts[2] || "",
-                pincode: parts[3] || "",
-            };
-        }
-        return {
-            street: parts[0] || "",
-            apt: parts[1] || "",
-            city: parts[2] || "",
-            state: parts[3] || "",
-            pincode: "",
-        };
+        const last = parts[3];
+        const isPin = /^\d{5,6}$/.test(last) || (/^[A-Za-z0-9\s-]{4,8}$/.test(last) && !isNaN(Number(last)));
+        return isPin
+            ? { street: parts[0] || "", apt: "", city: parts[1] || "", state: parts[2] || "", pincode: last || "" }
+            : { street: parts[0] || "", apt: parts[1] || "", city: parts[2] || "", state: last || "", pincode: "" };
     }
-    if (parts.length === 3) {
-        return {
-            street: parts[0] || "",
-            apt: "",
-            city: parts[1] || "",
-            state: parts[2] || "",
-            pincode: "",
-        };
-    }
-    if (parts.length === 2) {
-        return {
-            street: parts[0] || "",
-            apt: "",
-            city: parts[1] || "",
-            state: "",
-            pincode: "",
-        };
-    }
-    return {
-        street: parts[0] || "",
-        apt: "",
-        city: "",
-        state: "",
-        pincode: "",
-    };
+    return { ...EMPTY_ADDRESS, street: parts[0] || "", city: parts[1] || "", state: parts[2] || "" };
 };
 
 const formatAddressString = (addr) => {
     if (!addr) return "";
     if (typeof addr === "string") return addr.trim();
-    const { street = "", apt = "", city = "", state = "", pincode = "" } = addr;
-    return [street, apt, city, state, pincode]
+    return [addr.street, addr.apt, addr.city, addr.state, addr.pincode]
         .map((s) => (s || "").trim())
         .filter(Boolean)
         .join(", ");
 };
 
-/**
- * 1. Account Information Section (Personal Details, Avatar, Role)
- */
-const AccountSection = React.memo(
-    ({
-        profile,
-        resolvedAvatar,
-        onDeletePhoto,
-        onUpdateAccount,
-        saving,
-        fileInputRef,
-    }) => {
-        const [avatarFailed, setAvatarFailed] = useState(false);
-        useEffect(() => {
-            setAvatarFailed(false);
-        }, [resolvedAvatar]);
-
-        const accountFields = useMemo(
-            () => [
-                {
-                    name: "fullname",
-                    label: "Full Name",
-                    type: "text",
-                    icon: "Users",
-                    iconPosition: "left",
-                    placeholder: "e.g. Monir UX Designer",
-                    defaultValue: profile.fullname || "",
-                    validation: { required: true },
-                },
-                {
-                    name: "email",
-                    label: "Email Address",
-                    type: "email",
-                    icon: "Mail",
-                    iconPosition: "left",
-                    placeholder: "e.g. monir@example.com",
-                    defaultValue: profile.email || "",
-                    validation: { required: true, email: true },
-                },
-                {
-                    name: "mobile",
-                    label: "Mobile Number",
-                    type: "tel",
-                    icon: "Phone",
-                    iconPosition: "left",
-                    placeholder: "e.g. 9876543210",
-                    defaultValue: profile.mobile || "",
-                    validation: { required: true },
-                },
-                {
-                    name: "roleName",
-                    label: "Assigned Role",
-                    type: "text",
-                    icon: "Shield",
-                    iconPosition: "left",
-                    defaultValue: profile.roleName || "Admin",
-                    disabled: true,
-                },
-            ],
-            [profile.fullname, profile.email, profile.mobile, profile.roleName]
-        );
-
-        return (
-            <div>
-                <div className="bg-white p-15 rounded-5">
-                    <div className="flex items-center gap-8">
-                        <span style={{ width: "3px", height: "22px", background: "var(--primary)" }} />
-                        <h3 className="title-text font-600 text-dark">Personal Informations</h3>
-                    </div>
-                    <p className="small-text text-gray font-400 mt-3">
-                        Manage your personal details and keep your account up to date.
-                    </p>
-                </div>
-
-                <div className="mt-8 bg-white p-15 rounded-5">
-                    <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
-                        {resolvedAvatar && !avatarFailed ? (
-                            <Image
-                                src={resolvedAvatar}
-                                alt={profile.fullname || "User Profile"}
-                                className="w-full h-full object-contain"
-                                referrerPolicy="no-referrer"
-                                onError={() => setAvatarFailed(true)}
-                            />
-                        ) : (
-                            <div className="flex flex-column items-center justify-center gap-6 text-gray">
-                                <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
-                                <p className="mini-text text-gray font-400">No profile photo uploaded</p>
-                            </div>
-                        )}
-                        <Button
-                            icon='Upload'
-                            type="button"
-                            onClick={() => fileInputRef.current?.click()}
-                            title="Upload photo"
-                            className='absolute bottom-0 right-0 rounded-30 m-5'
-                            version='icon'
-                        />
-                        {(profile.image || resolvedAvatar) && (
-                            <Button
-                                icon='Trash'
-                                type="button"
-                                bg="danger"
-                                color="white"
-                                onClick={onDeletePhoto}
-                                title="Remove photo"
-                                className='absolute top-0 right-0 rounded-30 m-5'
-                                version='icon'
-                            />
-                        )}
-                    </div>
-
-                    <div className="mt-15 bg-forth p-20 rounded-5">
-                        <FormBuilder
-                            col="2"
-                            smcol="1"
-                            fields={accountFields}
-                            onSubmit={onUpdateAccount}
-                            submitType="json"
-                            submitText={saving ? "Updating..." : "Update Account"}
-                            buttonBg="primary"
-                            buttonVersion="v2"
-                            isSubmitting={saving}
-                            buttonClassName="flex justify-start mt-20"
-                        />
-                    </div>
-                </div>
-            </div>
-        );
+const normalizeAddressList = (addr) => {
+    let list = [];
+    if (Array.isArray(addr)) {
+        list = addr;
+    } else if (typeof addr === "string" && addr.trim()) {
+        try {
+            const parsed = JSON.parse(addr);
+            list = Array.isArray(parsed) ? parsed : [addr];
+        } catch {
+            list = [addr];
+        }
     }
-);
-AccountSection.displayName = "AccountSection";
+    const cleaned = list.map((a) => (typeof a === "string" ? a : String(a || "")).trim()).filter(Boolean);
+    return cleaned.length > 0 ? cleaned : [""];
+};
 
-/**
- * 2. Password Change Section
- */
-const PasswordSection = React.memo(({ onUpdatePassword, saving }) => {
-    const passwordFields = useMemo(
-        () => [
-            {
-                name: "currentPassword",
-                label: "Current Password",
-                type: "password",
-                icon: "Lock",
-                iconPosition: "left",
-                placeholder: "Enter current password",
-                validation: { required: true },
-                colSpan: 1,
-            },
-            {
-                name: "newPassword",
-                label: "New Password",
-                type: "password",
-                icon: "Lock",
-                iconPosition: "left",
-                placeholder: "Enter new password (min 6 characters)",
-                validation: { required: true, minLength: 6 },
-                colSpan: 1,
-            },
-            {
-                name: "confirmPassword",
-                label: "Confirm New Password",
-                type: "password",
-                icon: "Lock",
-                iconPosition: "left",
-                placeholder: "Confirm your new password",
-                validation: { required: true },
-                colSpan: 1,
-            },
-        ],
-        []
+const normalizeSocialList = (social) => {
+    if (Array.isArray(social)) return social;
+    if (typeof social === "string" && social.trim()) {
+        try {
+            const parsed = JSON.parse(social);
+            return Array.isArray(parsed) ? parsed : [];
+        } catch {
+            return [];
+        }
+    }
+    if (social && typeof social === "object") {
+        return Object.entries(social).map(([k, v]) => ({ [k]: v }));
+    }
+    return [];
+};
+
+const SectionHeader = ({ title, subtitle, action }) => (
+    <div className={`bg-white p-15 rounded-5${action ? " flex items-center justify-between" : ""}`}>
+        <div>
+            <div className="flex items-center gap-8">
+                <span style={{ width: "3px", height: "22px", background: "var(--primary)" }} />
+                <h3 className="title-text font-600 text-dark">{title}</h3>
+            </div>
+            <p className="small-text text-gray font-400 mt-3">{subtitle}</p>
+        </div>
+        {action}
+    </div>
+);
+
+const AccountSection = React.memo(({ profile, resolvedAvatar, onDeletePhoto, onUpdateAccount, saving, fileInputRef }) => {
+    const [failedSrc, setFailedSrc] = React.useState("");
+    const avatarFailed = Boolean(resolvedAvatar) && failedSrc === resolvedAvatar;
+
+    const accountFields = React.useMemo(
+        () => toFields(ACCOUNT_FIELD_DEFS, { ...profile, roleName: profile.roleName || "Admin" }),
+        [profile]
     );
 
     return (
         <div>
-            <div className="bg-white p-15 rounded-5">
-                <div className="flex items-center gap-8">
-                    <span style={{ width: "3px", height: "22px", background: "var(--primary)" }} />
-                    <h3 className="title-text font-600 text-dark">Change Password</h3>
-                </div>
-                <p className="small-text text-gray font-400 mt-3">
-                    Ensure your account is using a secure and random password to stay protected.
-                </p>
-            </div>
+            <SectionHeader
+                title="Personal Informations"
+                subtitle="Manage your personal details and keep your account up to date."
+            />
             <div className="mt-8 bg-white p-15 rounded-5">
-                <div className="w-50 bg-forth p-20 rounded-5">
+                <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
+                    {resolvedAvatar && !avatarFailed ? (
+                        <Image
+                            src={resolvedAvatar}
+                            alt={profile.fullname || "User Profile"}
+                            className="w-full h-full object-cover"
+                            referrerPolicy="no-referrer"
+                            onError={() => setFailedSrc(resolvedAvatar)}
+                        />
+                    ) : (
+                        <div className="flex flex-column items-center justify-center gap-6 text-gray">
+                            <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
+                            <p className="mini-text text-gray font-400">No profile photo uploaded</p>
+                        </div>
+                    )}
+                    <Button
+                        icon="Upload"
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        title="Upload photo"
+                        className="absolute bottom-0 right-0 rounded-30 m-5"
+                        version="icon"
+                    />
+                    {(profile.image || resolvedAvatar) && (
+                        <Button
+                            icon="Trash"
+                            type="button"
+                            bg="danger"
+                            color="white"
+                            onClick={onDeletePhoto}
+                            title="Remove photo"
+                            className="absolute top-0 right-0 rounded-30 m-5"
+                            version="icon"
+                        />
+                    )}
+                </div>
+
+                <div className="mt-15 bg-forth p-20 rounded-5">
                     <FormBuilder
-                        col="1"
+                        col="2"
                         smcol="1"
-                        fields={passwordFields}
-                        onSubmit={onUpdatePassword}
+                        fields={accountFields}
+                        onSubmit={onUpdateAccount}
                         submitType="json"
-                        submitText={saving ? "Updating Password..." : "Update Password"}
+                        submitText={saving ? "Updating..." : "Update Account"}
                         buttonBg="primary"
-                        buttonVersion="v1"
+                        buttonVersion="v2"
                         isSubmitting={saving}
-                        buttonClassName="mt-20"
+                        buttonClassName="flex justify-start mt-20"
                     />
                 </div>
             </div>
         </div>
     );
 });
+AccountSection.displayName = "AccountSection";
+
+const PasswordSection = React.memo(({ onUpdatePassword, saving }) => (
+    <div>
+        <SectionHeader
+            title="Change Password"
+            subtitle="Ensure your account is using a secure and random password to stay protected."
+        />
+        <div className="mt-8 bg-white p-15 rounded-5">
+            <div className="w-50 bg-forth p-20 rounded-5">
+                <FormBuilder
+                    col="1"
+                    smcol="1"
+                    fields={PASSWORD_FIELDS}
+                    onSubmit={onUpdatePassword}
+                    submitType="json"
+                    submitText={saving ? "Updating Password..." : "Update Password"}
+                    buttonBg="primary"
+                    buttonVersion="v1"
+                    isSubmitting={saving}
+                    buttonClassName="mt-20"
+                />
+            </div>
+        </div>
+    </div>
+));
 PasswordSection.displayName = "PasswordSection";
 
-/**
- * 3. Address Section
- */
 let addressIdSeq = 0;
-const toAddressItem = (addr, idx = 0) => {
-    const parsed = parseAddressString(addr);
-    return {
-        _key: `addr_${idx}_${++addressIdSeq}`,
-        ...parsed,
-    };
-};
+const toAddressItem = (addr, idx = 0) => ({
+    _key: `addr_${idx}_${++addressIdSeq}`,
+    ...parseAddressString(addr),
+});
 
 const AddressCard = React.memo(({ index, initialData, onFieldChange, onRemove, canRemove }) => {
-    const fields = useMemo(
-        () => [
-            {
-                name: "street",
-                label: "Street Address / Line 1",
-                type: "text",
-                icon: "MapPin",
-                iconPosition: "left",
-                placeholder: "Street Number / Line 1",
-                defaultValue: initialData?.street || "",
-                validation: { required: true },
-            },
-            {
-                name: "apt",
-                label: "Apt / House Number / Line 2",
-                type: "text",
-                icon: "Home",
-                iconPosition: "left",
-                placeholder: "Apt / House Number",
-                defaultValue: initialData?.apt || "",
-            },
-            {
-                name: "city",
-                label: "City",
-                type: "text",
-                icon: "Building",
-                iconPosition: "left",
-                placeholder: "City",
-                defaultValue: initialData?.city || "",
-                validation: { required: true },
-            },
-            {
-                name: "state",
-                label: "State / Region",
-                type: "text",
-                icon: "Map",
-                iconPosition: "left",
-                placeholder: "State",
-                defaultValue: initialData?.state || "",
-                validation: { required: true },
-            },
-            {
-                name: "pincode",
-                label: "Pincode",
-                type: "text",
-                icon: "MapPin",
-                iconPosition: "left",
-                placeholder: "e.g. 400001",
-                defaultValue: initialData?.pincode || "",
-            },
-        ],
-        [initialData]
-    );
+    const fields = React.useMemo(() => toFields(ADDRESS_FIELD_DEFS, initialData), [initialData]);
 
     return (
         <div className="bg-forth py-10 px-15 rounded-5">
@@ -464,9 +323,7 @@ const AddressCard = React.memo(({ index, initialData, onFieldChange, onRemove, c
                 fields={fields}
                 showButton={false}
                 showSubmitButton={false}
-                onChange={(name, value, updatedForm) =>
-                    onFieldChange(index, name, value, updatedForm)
-                }
+                onChange={(name, value, updatedForm) => onFieldChange(index, name, value, updatedForm)}
             />
         </div>
     );
@@ -474,47 +331,33 @@ const AddressCard = React.memo(({ index, initialData, onFieldChange, onRemove, c
 AddressCard.displayName = "AddressCard";
 
 const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
-    const rawAddresses = useMemo(() => {
-        if (Array.isArray(profile.address) && profile.address.length > 0) {
-            const list = profile.address
-                .map((a) => (typeof a === "string" ? a : String(a || "")).trim())
-                .filter(Boolean);
-            return list.length > 0 ? list : [""];
-        }
-        return [""];
-    }, [profile.address]);
-
-    const [addressList, setAddressList] = useState(() =>
-        rawAddresses.map((a, i) => toAddressItem(a, i))
+    const [addressList, setAddressList] = React.useState(() =>
+        normalizeAddressList(profile.address).map((a, i) => toAddressItem(a, i))
     );
+    const addressListRef = React.useRef(addressList);
 
-    const addressListRef = useRef(addressList);
-
-    useEffect(() => {
+    React.useEffect(() => {
         addressListRef.current = addressList;
     }, [addressList]);
 
-    const handleAddAddress = useCallback(() => {
-        const newItem = toAddressItem({}, addressListRef.current.length);
-        const updated = [...addressListRef.current, newItem];
+    const handleAddAddress = React.useCallback(() => {
+        const updated = [...addressListRef.current, toAddressItem({}, addressListRef.current.length)];
         addressListRef.current = updated;
         setAddressList(updated);
     }, []);
 
-    const handleRemoveAddress = useCallback(
+    const handleRemoveAddress = React.useCallback(
         async (idx) => {
             const nextList = addressListRef.current.filter((_, i) => i !== idx);
             const finalList = nextList.length > 0 ? nextList : [toAddressItem({}, 0)];
             addressListRef.current = finalList;
             setAddressList(finalList);
-
-            const stringArray = finalList.map(formatAddressString).filter(Boolean);
-            await onUpdateAddress(stringArray);
+            await onUpdateAddress(finalList.map(formatAddressString).filter(Boolean));
         },
         [onUpdateAddress]
     );
 
-    const handleFieldChange = useCallback((index, fieldName, value, updatedForm) => {
+    const handleFieldChange = React.useCallback((index, fieldName, value, updatedForm) => {
         if (addressListRef.current[index]) {
             addressListRef.current[index] = {
                 ...addressListRef.current[index],
@@ -524,49 +367,26 @@ const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
         }
     }, []);
 
-    const handleSaveAllAddresses = useCallback(async () => {
+    const handleSaveAllAddresses = React.useCallback(async () => {
         const currentList = addressListRef.current;
         for (let i = 0; i < currentList.length; i++) {
             const a = currentList[i];
-            const hasAnyField = Boolean(
-                a.street?.trim() ||
-                a.apt?.trim() ||
-                a.city?.trim() ||
-                a.state?.trim() ||
-                a.pincode?.trim()
-            );
+            const hasAnyField = Boolean(a.street?.trim() || a.apt?.trim() || a.city?.trim() || a.state?.trim() || a.pincode?.trim());
             if (hasAnyField && (!a.street?.trim() || !a.city?.trim() || !a.state?.trim())) {
                 showToast(`Please complete required fields (Street, City, State) in Address ${i + 1}`, "warning");
                 return;
             }
         }
-
-        const stringArray = currentList.map(formatAddressString).filter(Boolean);
-        await onUpdateAddress(stringArray);
+        await onUpdateAddress(currentList.map(formatAddressString).filter(Boolean));
     }, [onUpdateAddress]);
 
     return (
         <div>
-            <div className="bg-white p-15 rounded-5 flex items-center justify-between">
-                <div>
-                    <div className="flex items-center gap-8">
-                        <span style={{ width: "3px", height: "22px", background: "var(--primary)" }} />
-                        <h3 className="title-text font-600 text-dark">Address Information</h3>
-                    </div>
-                    <p className="small-text text-gray font-400 mt-3">
-                        Manage your residential street, apartment, city, state, and pincode information.
-                    </p>
-                </div>
-                <Button
-                    type="button"
-                    version="v2"
-                    bg="primary"
-                    icon="Plus"
-                    text="Add Address"
-                    onClick={handleAddAddress}
-                />
-            </div>
-
+            <SectionHeader
+                title="Address Information"
+                subtitle="Manage your residential street, apartment, city, state, and pincode information."
+                action={<Button type="button" version="v2" bg="primary" icon="Plus" text="Add Address" onClick={handleAddAddress} />}
+            />
             <div className="mt-8 bg-white p-15 rounded-5">
                 <div className="grid-cols-2 sm-grid-cols-1 gap-12">
                     {addressList.map((addrObj, index) => (
@@ -580,15 +400,8 @@ const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
                         />
                     ))}
                 </div>
-
                 <div className="mt-20">
-                    <Button
-                        type="button"
-                        version="v1"
-                        bg="primary"
-                        disabled={saving}
-                        onClick={handleSaveAllAddresses}
-                    >
+                    <Button type="button" version="v1" bg="primary" disabled={saving} onClick={handleSaveAllAddresses}>
                         {saving ? "Updating Address..." : "Update Address"}
                     </Button>
                 </div>
@@ -598,123 +411,31 @@ const AddressSection = React.memo(({ profile, onUpdateAddress, saving }) => {
 });
 AddressSection.displayName = "AddressSection";
 
-/**
- * 4. Social Media & Business Handles Section
- */
 const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
-    const parsedSocial = useMemo(() => parseSocialArray(profile.social), [profile.social]);
-    const [formData, setFormData] = useState(parsedSocial);
+    const parsedSocial = React.useMemo(() => parseSocialArray(profile.social), [profile.social]);
+    const [formData, setFormData] = React.useState(parsedSocial);
 
-    const activeSocialHandles = useMemo(
+    const activeSocialHandles = React.useMemo(
         () => SOCIAL_HANDLES_CONFIG.filter((item) => Boolean(String(formData[item.key] || "").trim())),
         [formData]
     );
+    const socialFields = React.useMemo(() => toFields(SOCIAL_FIELD_DEFS, parsedSocial), [parsedSocial]);
 
-    const socialFields = useMemo(
-        () => [
-            {
-                name: "website",
-                label: "Website URL",
-                type: "text",
-                icon: "Globe",
-                iconPosition: "left",
-                placeholder: "e.g. ashmitavinyls.com",
-                defaultValue: parsedSocial.website || "",
-            },
-            {
-                name: "gst",
-                label: "GST Number",
-                type: "text",
-                icon: "Receipt",
-                iconPosition: "left",
-                placeholder: "e.g. 27AAAAA0000A1Z5",
-                defaultValue: parsedSocial.gst || "",
-            },
-            {
-                name: "instagram",
-                label: "Instagram Profile / Handle",
-                type: "text",
-                icon: "Instagram",
-                iconPosition: "left",
-                placeholder: "e.g. ashmitaenterprises.co.in",
-                defaultValue: parsedSocial.instagram || "",
-            },
-            {
-                name: "whatsapp",
-                label: "WhatsApp Number / Link",
-                type: "text",
-                icon: "WhatsApp",
-                iconPosition: "left",
-                placeholder: "e.g. +91 9876543210 or ashmitaenterprises.co.in",
-                defaultValue: parsedSocial.whatsapp || "",
-            },
-            {
-                name: "facebook",
-                label: "Facebook Profile / Page",
-                type: "text",
-                icon: "FacebookCircle",
-                iconPosition: "left",
-                placeholder: "e.g. ashmitaenterprises.co.in",
-                defaultValue: parsedSocial.facebook || "",
-            },
-            {
-                name: "youtube",
-                label: "YouTube Channel / Handle",
-                type: "text",
-                icon: "YouTube",
-                iconPosition: "left",
-                placeholder: "e.g. ashmitaenterprises.co.in",
-                defaultValue: parsedSocial.youtube || "",
-            },
-            {
-                name: "linkedin",
-                label: "LinkedIn Profile / URL",
-                type: "text",
-                icon: "LinkedIn",
-                iconPosition: "left",
-                placeholder: "e.g. linkedin.com/company/ashmita",
-                defaultValue: parsedSocial.linkedin || "",
-            },
-            {
-                name: "twitter",
-                label: "Twitter / X Profile",
-                type: "text",
-                icon: "Twitter",
-                iconPosition: "left",
-                placeholder: "e.g. @ashmitavinyls",
-                defaultValue: parsedSocial.twitter || "",
-            },
-        ],
-        [parsedSocial]
-    );
-
-    const handleFormChange = useCallback((name, value, allValues) => {
-        setFormData((prev) => ({
-            ...prev,
-            ...(allValues || {}),
-            [name]: value,
-        }));
+    const handleFormChange = React.useCallback((name, value, allValues) => {
+        setFormData((prev) => ({ ...prev, ...(allValues || {}), [name]: value }));
     }, []);
 
-    const handleSubmit = useCallback(
-        async (values) => {
-            await onUpdateSocial({ ...formData, ...(values || {}) });
-        },
+    const handleSubmit = React.useCallback(
+        (values) => onUpdateSocial({ ...formData, ...(values || {}) }),
         [formData, onUpdateSocial]
     );
 
     return (
         <div>
-            <div className="bg-white p-15 rounded-5">
-                <div className="flex items-center gap-8">
-                    <span style={{ width: "3px", height: "22px", background: "var(--primary)" }} />
-                    <h3 className="title-text font-600 text-dark">Social Media & Business Links</h3>
-                </div>
-                <p className="small-text text-gray font-400 mt-3">
-                    Manage your business website, GST registration, and social media handles.
-                </p>
-            </div>
-
+            <SectionHeader
+                title="Social Media & Business Links"
+                subtitle="Manage your business website, GST registration, and social media handles."
+            />
             <div className="mt-8 bg-white p-15 rounded-5">
                 <div className="bg-forth p-20 rounded-5">
                     <FormBuilder
@@ -743,9 +464,7 @@ const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
                                     rel="noopener noreferrer"
                                     className="flex items-center gap-12 pb-10 bordb"
                                 >
-                                    <div
-                                        className="icon-lg text-white bg-primary rounded-5"
-                                    >
+                                    <div className="icon-lg text-white bg-primary rounded-5">
                                         <Icon name="Globe" width="22" height="22" stroke="white" />
                                     </div>
                                     <div className="w-80">
@@ -761,11 +480,8 @@ const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
                             )}
 
                             {formData.gst && (
-                                <div
-                                    className="flex items-center gap-12 pb-10 bordb">
-                                    <div
-                                        className="icon-lg text-white bg-primary rounded-5"
-                                    >
+                                <div className="flex items-center gap-12 pb-10 bordb">
+                                    <div className="icon-lg text-white bg-primary rounded-5">
                                         <Icon name="File" width="20" height="20" stroke="white" />
                                     </div>
                                     <div className="w-80">
@@ -777,10 +493,10 @@ const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
                         </div>
                     </div>
 
-                    <div className="">
+                    <div>
                         <h4 className="mid-text uppercase font-600 text-dark">Social Handles</h4>
                         {activeSocialHandles.length > 0 ? (
-                            <div className="grid-cols-3 gap-12  py-20">
+                            <div className="grid-cols-3 gap-12 py-20">
                                 {activeSocialHandles.map(({ key, label, icon, bgClass, getHref }) => {
                                     const val = String(formData[key] || "").trim();
                                     return (
@@ -815,13 +531,8 @@ const SocialSection = React.memo(({ profile, onUpdateSocial, saving }) => {
 });
 SocialSection.displayName = "SocialSection";
 
-/**
- * 4. Top Profile Completeness Gauge Card
- */
 const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerified, onVerify }) => (
-    <div
-        className="rounded-5 p-20 text-white relative overflow-hidden bg-primary"
-    >
+    <div className="rounded-5 p-20 text-white relative overflow-hidden bg-primary">
         <div className="flex items-center gap-12">
             <div style={{ position: "relative", width: "64px", height: "64px", flexShrink: 0 }}>
                 <svg width="64" height="64" viewBox="0 0 64 64" style={{ transform: "rotate(-90deg)" }}>
@@ -842,10 +553,7 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerifi
                 <div
                     style={{
                         position: "absolute",
-                        top: 0,
-                        left: 0,
-                        width: "100%",
-                        height: "100%",
+                        inset: 0,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -856,7 +564,6 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerifi
                     {completionPercentage}%
                 </div>
             </div>
-
             <div>
                 <h4 className="font-500 mid-text text-white capitalize">Complete profile</h4>
                 <p className="font-400 mini-text text-white text-muted mt-3">
@@ -864,7 +571,6 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerifi
                 </p>
             </div>
         </div>
-
         <Button
             type="button"
             version="v3"
@@ -879,31 +585,85 @@ const CompleteProfileCard = React.memo(({ completionPercentage, isIdentityVerifi
 ));
 CompleteProfileCard.displayName = "CompleteProfileCard";
 
-/**
- * Main Profile Component
- */
+const ProfileSkeleton = React.memo(() => (
+    <Container version="v0" className="bg-forth" style={{ minHeight: "calc(100vh - 60px)" }}>
+        <div className="flex md-flex-column sm-flex-column items-start gap-12 p-12">
+            <div className="grid-cols-1 gap-12 w-25 md-w-full sm-w-full">
+                <div className="bg-white rounded-5 p-20 border-ec">
+                    <div className="flex items-center gap-12">
+                        <Skeleton variant="circle" width="64px" height="64px" />
+                        <div className="flex-1">
+                            <Skeleton width="75%" height="16px" />
+                            <Skeleton width="90%" height="12px" style={{ marginTop: "8px" }} />
+                        </div>
+                    </div>
+                    <Skeleton width="100%" height="40px" borderRadius="20px" style={{ marginTop: "14px" }} />
+                </div>
+                <div className="bg-white rounded-5 p-12 border-ec">
+                    <Skeleton width="45%" height="16px" />
+                    <Skeleton width="65%" height="12px" style={{ marginTop: "6px" }} />
+                    <div className="bg-forth p-12 rounded-5 mt-12 grid-cols-1 gap-10">
+                        {[0, 1, 2, 3].map((idx) => (
+                            <div key={idx} className="bg-white rounded-5 p-12 flex items-center gap-10">
+                                <Skeleton width="38px" height="38px" borderRadius="6px" />
+                                <div className="flex-1">
+                                    <Skeleton width="60%" height="14px" />
+                                    <Skeleton width="80%" height="11px" style={{ marginTop: "6px" }} />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </div>
+            <div className="w-75 md-w-full sm-w-full grid-cols-1 gap-12">
+                <div className="bg-white p-15 rounded-5 border-ec">
+                    <Skeleton width="220px" height="20px" />
+                    <Skeleton width="320px" height="12px" style={{ marginTop: "8px" }} />
+                </div>
+                <div className="bg-white p-20 rounded-5 border-ec">
+                    <div className="flex items-center gap-14 mb-20">
+                        <Skeleton variant="circle" width="76px" height="76px" />
+                        <div className="flex items-center gap-10">
+                            <Skeleton width="120px" height="38px" borderRadius="6px" />
+                            <Skeleton width="90px" height="38px" borderRadius="6px" />
+                        </div>
+                    </div>
+                    <div className="grid-cols-2 sm-grid-cols-1 gap-12">
+                        {[0, 1, 2, 3].map((idx) => (
+                            <div key={idx}>
+                                <Skeleton width="35%" height="12px" />
+                                <Skeleton width="100%" height="45px" borderRadius="8px" style={{ marginTop: "6px" }} />
+                            </div>
+                        ))}
+                    </div>
+                    <Skeleton width="160px" height="40px" borderRadius="20px" style={{ marginTop: "20px" }} />
+                </div>
+            </div>
+        </div>
+    </Container>
+));
+ProfileSkeleton.displayName = "ProfileSkeleton";
+
 const Profile = () => {
     const { roles, getRoles, fetchRoles: fetchRolesList } = useRoles();
     const { users, resetPassword: resetPasswordUser, dispatch } = useUsers();
     const { user: authUser } = useAuth();
 
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [activeTab, setActiveTab] = useState("account"); // 'account' | 'password' | 'address'
-    const [previewImage, setPreviewImage] = useState("");
+    const [loading, setLoading] = React.useState(true);
+    const [saving, setSaving] = React.useState(false);
+    const [activeTab, setActiveTab] = React.useState("account");
+    const [previewImage, setPreviewImage] = React.useState("");
 
-    const fileInputRef = useRef(null);
-    const rolesRef = useRef(roles);
-    const authUserRef = useRef(authUser);
-    useEffect(() => {
+    const fileInputRef = React.useRef(null);
+    const rolesRef = React.useRef(roles);
+    const authUserRef = React.useRef(authUser);
+
+    React.useEffect(() => {
         rolesRef.current = roles;
-    }, [roles]);
-    useEffect(() => {
         authUserRef.current = authUser;
-    }, [authUser]);
+    }, [roles, authUser]);
 
-    // User schema state matching mongoose userSchema
-    const [profile, setProfile] = useState({
+    const [profile, setProfile] = React.useState({
         _id: "",
         id: "",
         fullname: "",
@@ -918,88 +678,37 @@ const Profile = () => {
         isActive: true,
     });
 
-    // Load roles on mount
-    useEffect(() => {
-        const loader = fetchRolesList || getRoles;
-        loader?.({ isDeleted: false, limit: 100 });
+    React.useEffect(() => {
+        (fetchRolesList || getRoles)?.({ isDeleted: false, limit: 100 });
     }, [fetchRolesList, getRoles]);
 
-    // Normalize user payload from API/storage according to userSchema
-    const normalizeUserData = useCallback(
-        (u) => {
-            if (!u || typeof u !== "object") return null;
+    const normalizeUserData = React.useCallback((u) => {
+        if (!u || typeof u !== "object") return null;
 
-            const rawId = u.id || u._id?.$oid || u._id || "USR-001";
-            const rawRoleObj = typeof u.roleId === "object" ? u.roleId : null;
-            const currentRoles = rolesRef.current || [];
-            const matchedRole = currentRoles.find(
-                (r) =>
-                    String(r._id || r.id).toLowerCase() ===
-                    String(u.roleId?._id || u.roleId || "").toLowerCase()
-            );
+        const rawId = u.id || u._id?.$oid || u._id || "USR-001";
+        const rawRoleObj = typeof u.roleId === "object" ? u.roleId : null;
+        const targetRoleId = String(u.roleId?._id || u.roleId || "").toLowerCase();
+        const matchedRole = (rolesRef.current || []).find(
+            (r) => String(r._id || r.id).toLowerCase() === targetRoleId
+        );
 
-            const rName =
-                rawRoleObj?.rolename ||
-                matchedRole?.rolename ||
-                matchedRole?.name ||
-                u.rolename ||
-                u.role ||
-                "Admin";
+        return {
+            _id: u._id || rawId,
+            id: String(rawId),
+            fullname: u.fullname || u.name || "",
+            email: (u.email || "").toLowerCase().trim(),
+            mobile: u.mobile || "",
+            image: extractImageValue(u),
+            address: normalizeAddressList(u.address),
+            social: normalizeSocialList(u.social),
+            roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
+            roleName: rawRoleObj?.rolename || matchedRole?.rolename || matchedRole?.name || u.rolename || u.role || "Admin",
+            isOtpVerified: Boolean(u.isOtpVerified),
+            isActive: u.isActive !== undefined ? Boolean(u.isActive) : true,
+        };
+    }, []);
 
-            let addrList = [];
-            if (Array.isArray(u.address)) {
-                addrList = u.address
-                    .map((a) => (typeof a === "string" ? a : String(a || "")).trim())
-                    .filter(Boolean);
-            } else if (typeof u.address === "string" && u.address.trim()) {
-                try {
-                    const parsed = JSON.parse(u.address);
-                    if (Array.isArray(parsed)) {
-                        addrList = parsed.map(String).map((s) => s.trim()).filter(Boolean);
-                    } else {
-                        addrList = [u.address.trim()];
-                    }
-                } catch {
-                    addrList = [u.address.trim()];
-                }
-            }
-            if (addrList.length === 0) {
-                addrList = [""];
-            }
-
-            let socialList = [];
-            if (Array.isArray(u.social)) {
-                socialList = u.social;
-            } else if (typeof u.social === "string" && u.social.trim()) {
-                try {
-                    const parsed = JSON.parse(u.social);
-                    if (Array.isArray(parsed)) socialList = parsed;
-                } catch {
-                    // ignore invalid social JSON
-                }
-            } else if (u.social && typeof u.social === "object") {
-                socialList = Object.entries(u.social).map(([k, v]) => ({ [k]: v }));
-            }
-
-            return {
-                _id: u._id || rawId,
-                id: String(rawId),
-                fullname: u.fullname || u.name || "",
-                email: (u.email || "").toLowerCase().trim(),
-                mobile: u.mobile || "",
-                image: extractImageValue(u),
-                address: addrList,
-                social: socialList,
-                roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
-                roleName: rName,
-                isOtpVerified: Boolean(u.isOtpVerified),
-                isActive: u.isActive !== undefined ? Boolean(u.isActive) : true,
-            };
-        },
-        []
-    );
-
-    useEffect(() => {
+    React.useEffect(() => {
         let active = true;
 
         (async () => {
@@ -1008,26 +717,18 @@ const Profile = () => {
                 const reduxUser = authUserRef.current;
                 let remoteUser = null;
                 try {
-                    const res = await getUserProfileApi();
-                    remoteUser = unwrapUserPayload(res);
+                    remoteUser = unwrapUserPayload(await getUserProfileApi());
                 } catch {
                     // fallback to getUserByIdApi below
                 }
 
-                const validRemote =
-                    remoteUser && typeof remoteUser === "object" && (remoteUser._id || remoteUser.id || remoteUser.email || remoteUser.fullname)
-                        ? remoteUser
-                        : null;
-
+                const validRemote = isValidUser(remoteUser) ? remoteUser : null;
                 let byIdUser = null;
                 const lookupId = validRemote?._id || validRemote?.id || cached?._id || cached?.id || reduxUser?._id || reduxUser?.id;
                 if (lookupId && (!validRemote || !extractImageValue(validRemote))) {
                     try {
-                        const byIdRes = await getUserByIdApi(lookupId);
-                        const parsed = unwrapUserPayload(byIdRes);
-                        if (parsed && typeof parsed === "object" && (parsed._id || parsed.id || parsed.email || parsed.fullname)) {
-                            byIdUser = parsed;
-                        }
+                        const parsed = unwrapUserPayload(await getUserByIdApi(lookupId));
+                        if (isValidUser(parsed)) byIdUser = parsed;
                     } catch {
                         // keep remote/cached fallback
                     }
@@ -1036,20 +737,15 @@ const Profile = () => {
                 const avatarCleared = Boolean(cached?._avatarCleared && !extractImageValue(validRemote) && !extractImageValue(byIdUser));
                 const resolvedImage = avatarCleared
                     ? ""
-                    : extractImageValue(validRemote) ||
-                    extractImageValue(byIdUser) ||
-                    extractImageValue(cached) ||
-                    extractImageValue(reduxUser) ||
-                    "";
+                    : extractImageValue(validRemote) || extractImageValue(byIdUser) || extractImageValue(cached) || extractImageValue(reduxUser) || "";
 
-                const mergedSource = {
+                const normalized = normalizeUserData({
                     ...(cached || {}),
                     ...(reduxUser || {}),
                     ...(byIdUser || {}),
                     ...(validRemote || {}),
                     image: resolvedImage,
-                };
-                const normalized = normalizeUserData(mergedSource);
+                });
                 if (active && normalized) {
                     setProfile(normalized);
                     setPreviewImage(normalized.image || "");
@@ -1067,43 +763,28 @@ const Profile = () => {
         };
     }, [normalizeUserData]);
 
-    const resolvedRoleName = useMemo(() => {
+    const resolvedRoleName = React.useMemo(() => {
         if (roles?.length && profile.roleId) {
-            const matched = roles.find(
-                (r) => String(r._id || r.id).toLowerCase() === String(profile.roleId).toLowerCase()
-            );
+            const matched = roles.find((r) => String(r._id || r.id).toLowerCase() === String(profile.roleId).toLowerCase());
             if (matched?.rolename || matched?.name) return matched.rolename || matched.name;
         }
         return profile.roleName || "Admin";
     }, [roles, profile.roleId, profile.roleName]);
 
-    const parsedSocial = useMemo(() => parseSocialArray(profile.social), [profile.social]);
+    const parsedSocial = React.useMemo(() => parseSocialArray(profile.social), [profile.social]);
     const hasGstNumber = Boolean(String(parsedSocial.gst || "").trim());
 
-    // Profile completion calculation: Account (40%) + Address (30%) + All Social Media fields (30%) = 100%
-    const completionPercentage = useMemo(() => {
-        let score = 0;
-        const hasAccount = Boolean(
-            profile.fullname?.trim() &&
-            profile.email?.trim() &&
-            profile.mobile?.trim() &&
-            (profile.image || previewImage)
-        );
-        const hasAddress = Boolean(
-            profile.address?.some((a) => {
-                const parsed = parseAddressString(a);
-                return Boolean(parsed.street?.trim() && parsed.city?.trim() && parsed.state?.trim());
-            })
-        );
+    const completionPercentage = React.useMemo(() => {
+        const hasAccount = Boolean(profile.fullname?.trim() && profile.email?.trim() && profile.mobile?.trim() && (profile.image || previewImage));
+        const hasAddress = Boolean(profile.address?.some((a) => {
+            const parsed = parseAddressString(a);
+            return Boolean(parsed.street?.trim() && parsed.city?.trim() && parsed.state?.trim());
+        }));
         const hasAllSocial = Object.values(parsedSocial).every((val) => Boolean(String(val || "").trim()));
-
-        if (hasAccount) score += 40;
-        if (hasAddress) score += 30;
-        if (hasAllSocial) score += 30;
-        return score;
+        return (hasAccount ? 40 : 0) + (hasAddress ? 30 : 0) + (hasAllSocial ? 30 : 0);
     }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage, parsedSocial]);
 
-    const saveProfilePatch = useCallback(
+    const saveProfilePatch = React.useCallback(
         async (patch, successMessage, failMessage, rawFile = null) => {
             setSaving(true);
             try {
@@ -1123,56 +804,37 @@ const Profile = () => {
                 const buildFormData = (fileObj) => {
                     const fd = new FormData();
                     Object.entries(payload).forEach(([k, v]) => {
-                        if (k === "image" && fileObj) {
-                            fd.append("image", fileObj);
-                        } else if (Array.isArray(v) || (v && typeof v === "object")) {
-                            fd.append(k, JSON.stringify(v));
-                        } else if (v !== undefined) {
-                            fd.append(k, String(v));
-                        }
+                        if (k === "image" && fileObj) fd.append("image", fileObj);
+                        else if (Array.isArray(v) || (v && typeof v === "object")) fd.append(k, JSON.stringify(v));
+                        else if (v !== undefined) fd.append(k, String(v));
                     });
                     return fd;
                 };
 
+                const saveByUserId = async () => {
+                    const targetId = profile._id || profile.id;
+                    return targetId ? unwrapUserPayload(await updateUserApi(targetId, payload)) : null;
+                };
+
                 let updated = null;
                 try {
-                    const res = await updateProfileApi(payload);
-                    updated = unwrapUserPayload(res);
+                    updated = unwrapUserPayload(await updateProfileApi(payload));
                 } catch {
                     if (rawFile) {
                         try {
-                            const fdRes = await updateProfileApi(buildFormData(rawFile));
-                            updated = unwrapUserPayload(fdRes);
+                            updated = unwrapUserPayload(await updateProfileApi(buildFormData(rawFile)));
                         } catch {
-                            const targetId = profile._id || profile.id;
-                            if (targetId) {
-                                const res = await updateUserApi(targetId, payload);
-                                updated = unwrapUserPayload(res);
-                            }
+                            updated = await saveByUserId();
                         }
                     } else {
-                        const targetId = profile._id || profile.id;
-                        if (targetId) {
-                            const res = await updateUserApi(targetId, payload);
-                            updated = unwrapUserPayload(res);
-                        }
+                        updated = await saveByUserId();
                     }
                 }
 
-                const validUpdated =
-                    updated && typeof updated === "object" && (updated._id || updated.id || updated.email || updated.fullname)
-                        ? updated
-                        : null;
+                const validUpdated = isValidUser(updated) ? updated : null;
                 const isClearingImg = patch?.image === "";
-                const resolvedImg = isClearingImg
-                    ? ""
-                    : extractImageValue(validUpdated) || payload.image || "";
-                const normalized = normalizeUserData({
-                    ...profile,
-                    ...payload,
-                    ...(validUpdated || {}),
-                    image: resolvedImg,
-                });
+                const resolvedImg = isClearingImg ? "" : extractImageValue(validUpdated) || payload.image || "";
+                const normalized = normalizeUserData({ ...profile, ...payload, ...(validUpdated || {}), image: resolvedImg });
                 const merged = normalized
                     ? {
                         ...normalized,
@@ -1198,8 +860,7 @@ const Profile = () => {
                                 users.map((u) => {
                                     const uIds = [u._id, u.id].filter(Boolean).map(String);
                                     const uEmail = String(u.email || "").toLowerCase().trim();
-                                    const isSame =
-                                        uIds.some((id) => mIds.includes(id)) || (mEmail && uEmail === mEmail);
+                                    const isSame = uIds.some((id) => mIds.includes(id)) || (mEmail && uEmail === mEmail);
                                     return isSame ? { ...u, ...merged, image: resolvedImg, avatar: resolvedImg } : u;
                                 })
                             )
@@ -1216,8 +877,7 @@ const Profile = () => {
         [profile, previewImage, normalizeUserData, dispatch, users]
     );
 
-    // Handle Photo Upload (auto-save and sync across Header & User directory)
-    const handlePhotoUpload = useCallback(
+    const handlePhotoUpload = React.useCallback(
         async (e) => {
             const file = e.target.files?.[0];
             if (!file) return;
@@ -1233,16 +893,14 @@ const Profile = () => {
         [saveProfilePatch]
     );
 
-    // Handle Photo Delete
-    const handleDeletePhoto = useCallback(async () => {
+    const handleDeletePhoto = React.useCallback(async () => {
         setPreviewImage("");
         setProfile((prev) => ({ ...prev, image: "" }));
         if (fileInputRef.current) fileInputRef.current.value = "";
         await saveProfilePatch({ image: "" }, "Profile photo removed!", "Failed to remove profile photo");
     }, [saveProfilePatch]);
 
-    // Update Account Information
-    const handleUpdateAccount = useCallback(
+    const handleUpdateAccount = React.useCallback(
         (formData) =>
             saveProfilePatch(
                 {
@@ -1256,8 +914,7 @@ const Profile = () => {
         [saveProfilePatch]
     );
 
-    // Update Password via /api/auth/reset-password
-    const handleUpdatePassword = useCallback(
+    const handleUpdatePassword = React.useCallback(
         async (formData) => {
             const currentPassword = (formData.currentPassword || "").trim();
             const newPassword = (formData.newPassword || "").trim();
@@ -1279,11 +936,8 @@ const Profile = () => {
                     currentPassword,
                     password: newPassword,
                 };
-                if (typeof resetPasswordUser === "function") {
-                    await resetPasswordUser(payload).unwrap();
-                } else {
-                    await resetPasswordApi(payload);
-                }
+                if (typeof resetPasswordUser === "function") await resetPasswordUser(payload).unwrap();
+                else await resetPasswordApi(payload);
                 showToast("Password updated successfully!", "success");
                 setActiveTab("account");
             } catch (err) {
@@ -1295,8 +949,7 @@ const Profile = () => {
         [profile._id, profile.id, profile.email, profile.mobile, resetPasswordUser]
     );
 
-    // Update Address
-    const handleUpdateAddress = useCallback(
+    const handleUpdateAddress = React.useCallback(
         (addressData) => {
             let addressArray = [];
             if (Array.isArray(addressData)) {
@@ -1306,17 +959,12 @@ const Profile = () => {
             } else if (typeof addressData === "string" && addressData.trim()) {
                 addressArray = [addressData.trim()];
             }
-            return saveProfilePatch(
-                { address: addressArray },
-                "Address updated successfully!",
-                "Failed to update address"
-            );
+            return saveProfilePatch({ address: addressArray }, "Address updated successfully!", "Failed to update address");
         },
         [saveProfilePatch]
     );
 
-    // Update Social Media & Business Handles
-    const handleUpdateSocial = useCallback(
+    const handleUpdateSocial = React.useCallback(
         (socialData) =>
             saveProfilePatch(
                 { social: formatSocialArray(socialData) },
@@ -1326,7 +974,7 @@ const Profile = () => {
         [saveProfilePatch]
     );
 
-    const handleVerifyIdentity = useCallback(() => {
+    const handleVerifyIdentity = React.useCallback(() => {
         if (hasGstNumber) {
             showToast("Identity is verified via GST Number!", "success");
         } else {
@@ -1335,90 +983,14 @@ const Profile = () => {
         }
     }, [hasGstNumber]);
 
-    const accountProfile = useMemo(
-        () => ({ ...profile, roleName: resolvedRoleName }),
-        [profile, resolvedRoleName]
-    );
+    const accountProfile = React.useMemo(() => ({ ...profile, roleName: resolvedRoleName }), [profile, resolvedRoleName]);
+    const resolvedAvatar = React.useMemo(() => resolveImagePath(previewImage || profile.image || ""), [previewImage, profile.image]);
 
-    const resolvedAvatar = useMemo(
-        () => resolveImagePath(previewImage || profile.image || ""),
-        [previewImage, profile.image],
-    );
-
-    if (loading) {
-        return (
-            <Container version="v0" className="bg-forth" style={{ minHeight: "calc(100vh - 60px)" }}>
-                <div className="flex md-flex-column sm-flex-column items-start gap-12 p-12">
-                    <div className="grid-cols-1 gap-12 w-25 md-w-full sm-w-full">
-                        <div className="bg-white rounded-5 p-20 border-ec">
-                            <div className="flex items-center gap-12">
-                                <Skeleton variant="circle" width="64px" height="64px" />
-                                <div className="flex-1">
-                                    <Skeleton width="75%" height="16px" />
-                                    <Skeleton width="90%" height="12px" style={{ marginTop: "8px" }} />
-                                </div>
-                            </div>
-                            <Skeleton width="100%" height="40px" borderRadius="20px" style={{ marginTop: "14px" }} />
-                        </div>
-
-                        <div className="bg-white rounded-5 p-12 border-ec">
-                            <Skeleton width="45%" height="16px" />
-                            <Skeleton width="65%" height="12px" style={{ marginTop: "6px" }} />
-                            <div className="bg-forth p-12 rounded-5 mt-12 grid-cols-1 gap-10">
-                                {[0, 1, 2, 3].map((idx) => (
-                                    <div key={idx} className="bg-white rounded-5 p-12 flex items-center gap-10">
-                                        <Skeleton width="38px" height="38px" borderRadius="6px" />
-                                        <div className="flex-1">
-                                            <Skeleton width="60%" height="14px" />
-                                            <Skeleton width="80%" height="11px" style={{ marginTop: "6px" }} />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="w-75 md-w-full sm-w-full grid-cols-1 gap-12">
-                        <div className="bg-white p-15 rounded-5 border-ec">
-                            <Skeleton width="220px" height="20px" />
-                            <Skeleton width="320px" height="12px" style={{ marginTop: "8px" }} />
-                        </div>
-
-                        <div className="bg-white p-20 rounded-5 border-ec">
-                            <div className="flex items-center gap-14 mb-20">
-                                <Skeleton variant="circle" width="76px" height="76px" />
-                                <div className="flex items-center gap-10">
-                                    <Skeleton width="120px" height="38px" borderRadius="6px" />
-                                    <Skeleton width="90px" height="38px" borderRadius="6px" />
-                                </div>
-                            </div>
-
-                            <div className="grid-cols-2 sm-grid-cols-1 gap-12">
-                                {[0, 1, 2, 3].map((idx) => (
-                                    <div key={idx}>
-                                        <Skeleton width="35%" height="12px" />
-                                        <Skeleton width="100%" height="45px" borderRadius="8px" style={{ marginTop: "6px" }} />
-                                    </div>
-                                ))}
-                            </div>
-
-                            <Skeleton width="160px" height="40px" borderRadius="20px" style={{ marginTop: "20px" }} />
-                        </div>
-                    </div>
-                </div>
-            </Container>
-        );
-    }
+    if (loading) return <ProfileSkeleton />;
 
     return (
-        <Container version='v0' className="bg-forth" style={{ height: "calc(100vh - 60px)" }}>
-            <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handlePhotoUpload}
-                style={{ display: "none" }}
-            />
+        <Container version="v0" className="bg-forth" style={{ height: "calc(100vh - 60px)" }}>
+            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: "none" }} />
 
             <div className="flex items-start gap-12 p-12">
                 <div className="grid-cols-1 gap-12 w-25">
@@ -1438,12 +1010,11 @@ const Profile = () => {
                                     <div
                                         key={tab.id}
                                         onClick={() => setActiveTab(tab.id)}
-                                        className={`flex items-center justify-between rounded-5 p-15 cursor-pointer ${isActive ? "bg-white" : "bordb"
-                                            }`}
+                                        className={`flex items-center justify-between rounded-5 p-15 cursor-pointer ${isActive ? "bg-white" : "bordb"}`}
                                     >
                                         <div className="flex items-center gap-10">
                                             <div className={`icon-lg ${isActive ? "bg-forth" : "bg-forth border-ec"} rounded-5`}>
-                                                {tab.icon}
+                                                <Icon name={tab.icon} width="17" height="17" stroke="currentColor" className="flex" />
                                             </div>
                                             <div>
                                                 <h5 className="headmini-text text-dark font-600">{tab.title}</h5>
@@ -1469,7 +1040,6 @@ const Profile = () => {
                             fileInputRef={fileInputRef}
                         />
                     )}
-
                     {activeTab === "social" && (
                         <SocialSection
                             key={JSON.stringify(profile.social || [])}
@@ -1478,14 +1048,7 @@ const Profile = () => {
                             saving={saving}
                         />
                     )}
-
-                    {activeTab === "password" && (
-                        <PasswordSection
-                            onUpdatePassword={handleUpdatePassword}
-                            saving={saving}
-                        />
-                    )}
-
+                    {activeTab === "password" && <PasswordSection onUpdatePassword={handleUpdatePassword} saving={saving} />}
                     {activeTab === "address" && (
                         <AddressSection
                             key={(profile.address || []).join("|")}

@@ -1177,11 +1177,13 @@ export const ScheduleCalendar = React.memo(({
   onCategoryChange,
   onDayAdd,
   onItemEdit,
+  maxVisible = 4,
   className = "",
   style = {},
 }) => {
   const today = React.useMemo(() => new Date(), []);
   const [month, setMonth] = React.useState(() => new Date(today.getFullYear(), today.getMonth(), 1));
+  const [expandedDays, setExpandedDays] = React.useState({});
   const monthIndex = month.getMonth();
   const year = month.getFullYear();
   const todayKey = formatScheduleDateKey(today);
@@ -1243,6 +1245,9 @@ export const ScheduleCalendar = React.memo(({
         <div className="grid-cols-7 bordb">
           {cells.map((cell, index) => {
             const dayEvents = cell ? eventsByDay[cell.key] || [] : [];
+            const isExpanded = Boolean(cell && expandedDays[cell.key]);
+            const visibleEvents = isExpanded ? dayEvents : dayEvents.slice(0, maxVisible);
+            const remainingCount = Math.max(0, dayEvents.length - maxVisible);
             const isToday = cell?.key === todayKey;
             return (
               <div
@@ -1263,7 +1268,7 @@ export const ScheduleCalendar = React.memo(({
                       {cell.day}
                     </p>
                     <div className="grid-cols-1 gap-6 mt-6">
-                      {dayEvents.map((event) => {
+                      {visibleEvents.map((event) => {
                         const published = event.publishStatus === "Published";
                         const failed = event.publishStatus === "Failed";
                         return (
@@ -1289,6 +1294,16 @@ export const ScheduleCalendar = React.memo(({
                           </div>
                         );
                       })}
+                      {remainingCount > 0 && (
+                        <p
+                          className="text-gray font-500 mini-text"
+                          onClick={(clickEvent) => {
+                            clickEvent.stopPropagation();
+                            setExpandedDays((prev) => ({ ...prev, [cell.key]: !prev[cell.key] }));
+                          }}>
+                          {isExpanded ? "Show Less" : `View More +${remainingCount}`}
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
@@ -1752,6 +1767,7 @@ const Fields = React.memo(
               onCategoryChange={props.onCategoryChange}
               onDayAdd={props.onDayAdd}
               onItemEdit={props.onItemEdit}
+              maxVisible={props.maxVisible}
               className={className}
               style={style}
             />

@@ -199,8 +199,13 @@ export const createEntitySlice = ({
           state[`current${capSingular}`] = action.payload;
         })
         .addCase(createThunk.fulfilled, (state, action) => {
-          state[itemsProp].unshift(action.payload);
-          state.total += 1;
+          const created = action.payload;
+          const cId = created?._id || created?.id;
+          const exists = cId && state[itemsProp].some((item) => item?._id === cId || item?.id === cId);
+          if (!exists) {
+            state[itemsProp].unshift(created);
+            state.total += 1;
+          }
         })
         .addCase(updateThunk.fulfilled, (state, action) => {
           const updated = action.payload;

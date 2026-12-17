@@ -37,6 +37,7 @@ const Scheduler = () => {
           onCategoryChange={scheduler.setCategoryFilter}
           onDayAdd={onDayAdd}
           onItemEdit={(item) => layoutRef.current?.openEdit(item)}
+          maxVisible={2}
         />
       )}
     </MainLayout>
