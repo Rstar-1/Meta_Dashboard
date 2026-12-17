@@ -440,8 +440,13 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
 
   const visibleColumns = React.useMemo(() => {
     const cols = Array.isArray(activeTabCfg.columns) ? activeTabCfg.columns : [];
-    return isPrivilegedAdmin ? cols : cols.filter((c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && String(c?.header || "").trim().toLowerCase() !== "vendor");
-  }, [activeTabCfg.columns, isPrivilegedAdmin]);
+    if (isPrivilegedAdmin) {
+      return activeSection === "Leads"
+        ? cols.map((c) => (c?.accessor === "actions" ? { ...c, canEdit: true } : c))
+        : cols;
+    }
+    return cols.filter((c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && String(c?.header || "").trim().toLowerCase() !== "vendor");
+  }, [activeTabCfg.columns, activeSection, isPrivilegedAdmin]);
 
   const fetchActiveSlice = activeSlice.fetch;
   const handleFetch = React.useCallback(
