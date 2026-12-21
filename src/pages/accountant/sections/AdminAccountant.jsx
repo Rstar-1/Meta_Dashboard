@@ -1,481 +1,617 @@
 import React from "react";
 import MainLayout from "../../../components/layout/sections/MainLayout";
+import Badge from "../../../components/common/Badge";
 import Button from "../../../components/common/Button";
-import Fields from "../../../components/forms/Fields";
-import { DEFAULT_PAGE } from "../../../utils/sidebar";
-import { STATUS_OPTIONS } from "../../../utils/apiData";
-import { showToast } from "../../../utils";
 import {
-  getInvoiceTotals,
-  loadAccountantState,
-  saveAccountantState,
-} from "./accountantData";
+  TRANSACTION_CATEGORIES,
+  computeCompanyMetrics,
+  computeExpenseCategories,
+  computeMonthlySeries,
+  formatRs,
+  useAccountCompanies,
+  useAccountInvoices,
+  useAccountTransactions,
+} from "../../../feature/accountSlice";
+import { markAccountInvoicePaidApi } from "../../../api/endpoints/accountApi";
 import {
-  CompanyFormModal,
-  InvoiceFormModal,
-  InvoiceViewModal,
-  TransactionFormModal,
-} from "./AccountantModals";
-import {
-  AccountantAnalyticsView,
-  CompanyBooksView,
-  CompanyListView,
-} from "./AccountantViews";
+  accountCompanyTrashColumns,
+  accountTransactionColumns,
+  getAccountInvoiceColumns,
+} from "../../../utils/tableColumns";
+import { showToast, useCurrentUser } from "../../../utils";
+import { InvoiceFormModal, InvoiceViewModal } from "./AccountantModals";
 
-const lower = (v) => String(v || "").trim().toLowerCase();
-const readVal = (v, fb = "") =>
-  typeof v === "string" ? v : v?.target?.value ?? v?.value ?? fb;
+const low = (v) => String(v || "").toLowerCase();
+const getId = (it) => String(it?._id || it?.id || "");
+const readVal = (v, fb = "all") => (typeof v === "string" ? v : v?.target?.value ?? v?.value ?? fb);
+const ALL_TXN_CATEGORIES = Array.from(
+  new Set([...TRANSACTION_CATEGORIES.Income, ...TRANSACTION_CATEGORIES.Expense]),
+).map((c) => ({ label: c, value: c }));
 
-const AdminAccountant = () => {
-  const accountantPage = React.useMemo(
-    () => DEFAULT_PAGE.find((p) => p.path === "/management/accountant") || {},
-    [],
+const formatAxisRs = (val = 0) => {
+  const num = Number(val) || 0;
+  if (num >= 100000) return `${(num / 100000).toFixed(num % 100000 === 0 ? 0 : 1)}L`;
+  if (num >= 1000) return `${Math.round(num / 1000)}k`;
+  return String(num);
+};
+
+const MonthlyCashFlowChart = React.memo(({ series = [] }) => {
+  const [hovered, setHovered] = React.useState(null);
+  const w = 520;
+  const h = 210;
+  const pad = { top: 14, right: 10, bottom: 26, left: 42 };
+  const plotW = w - pad.left - pad.right;
+  const plotH = h - pad.top - pad.bottom;
+  const maxVal = Math.max(10000, ...series.flatMap((m) => [m.income, m.expense]));
+  const step = Math.ceil(maxVal / 4 / 1000) * 1000 || 1000;
+  const yMax = step * 4;
+  const slotW = series.length ? plotW / series.length : plotW;
+  const barW = Math.min(20, Math.max(8, (slotW - 14) / 2));
+
+  return (
+    <div style={{ position: "relative" }}>
+      <svg viewBox={`0 0 ${w} ${h}`} style={{ width: "100%", height: "auto", display: "block" }}>
+        {[0, 1, 2, 3, 4].map((t) => {
+          const val = t * step;
+          const y = pad.top + plotH - (val / yMax) * plotH;
+          return (
+            <g key={t}>
+              <line x1={pad.left} y1={y} x2={w - pad.right} y2={y} stroke="#eef2f7" strokeWidth="1" />
+              <text x={pad.left - 6} y={y + 3} textAnchor="end" fontSize="9.5" fill="#94a3b8">
+                {formatAxisRs(val)}
+              </text>
+            </g>
+          );
+        })}
+        {series.map((m, idx) => {
+          const cx = pad.left + idx * slotW + slotW / 2;
+          const incH = Math.max(2, (m.income / yMax) * plotH);
+          const expH = Math.max(2, (m.expense / yMax) * plotH);
+          return (
+            <g
+              key={m.key}
+              style={{ cursor: "pointer" }}
+              onMouseEnter={() => setHovered({ idx, ...m })}
+              onMouseLeave={() => setHovered(null)}
+            >
+              <rect x={cx - slotW / 2} y={pad.top} width={slotW} height={plotH} fill={hovered?.idx === idx ? "#f8fafc" : "transparent"} />
+              <rect x={cx - barW - 2} y={pad.top + plotH - incH} width={barW} height={incH} rx="3" fill="#22c55e" />
+              <rect x={cx + 2} y={pad.top + plotH - expH} width={barW} height={expH} rx="3" fill="#ef4444" />
+              <text x={cx} y={h - 6} textAnchor="middle" fontSize="10" fill={hovered?.idx === idx ? "#0f172a" : "#64748b"}>
+                {m.label}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+      {hovered && (
+        <div
+          className="bg-white border-ec rounded-5 p-8 shadow-sm"
+          style={{ position: "absolute", top: 6, right: 8, pointerEvents: "none", minWidth: 165 }}
+        >
+          <p className="mini-text font-700 text-dark mb-4">{hovered.label} ({hovered.key})</p>
+          <p className="mini-text text-success">Income: {formatRs(hovered.income)}</p>
+          <p className="mini-text text-danger">Expense: {formatRs(hovered.expense)}</p>
+          <p className="mini-text font-600 text-dark mt-2">Net: {formatRs(hovered.net)}</p>
+        </div>
+      )}
+    </div>
+  );
+});
+MonthlyCashFlowChart.displayName = "MonthlyCashFlowChart";
+
+const AccountantKpis = React.memo(({ metrics }) => (
+  <div className="grid-cols-4 md-grid-cols-2 sm-grid-cols-1 gap-10 mb-12">
+    <div className="bg-white border-ec rounded-5 p-14">
+      <p className="mini-text text-gray font-500">Total income</p>
+      <h3 className="mid-text font-700 text-success mt-4">{formatRs(metrics.totalIncome)}</h3>
+    </div>
+    <div className="bg-white border-ec rounded-5 p-14">
+      <p className="mini-text text-gray font-500">Total expense</p>
+      <h3 className="mid-text font-700 text-danger mt-4">{formatRs(metrics.totalExpense)}</h3>
+    </div>
+    <div className="bg-white border-ec rounded-5 p-14">
+      <p className="mini-text text-gray font-500">Net profit</p>
+      <h3 className="mid-text font-700 text-dark mt-4">{formatRs(metrics.netProfit)}</h3>
+    </div>
+    <div className="bg-white border-ec rounded-5 p-14">
+      <p className="mini-text text-gray font-500">Receivable (unpaid)</p>
+      <h3 className="mid-text font-700 text-dark mt-4">{formatRs(metrics.receivable)}</h3>
+      {metrics.overdueCount > 0 && (
+        <p className="mini-text text-danger mt-2">{metrics.overdueCount} overdue</p>
+      )}
+    </div>
+  </div>
+));
+AccountantKpis.displayName = "AccountantKpis";
+
+const AdminAccountant = ({ pagePath = "/management/accountant", roleScoped = false }) => {
+  const { user: currentUser, isAdmin } = useCurrentUser();
+  const currentUserId = React.useMemo(
+    () => String(currentUser?._id?.$oid || currentUser?._id || currentUser?.id || "").trim(),
+    [currentUser],
   );
 
-  const sections = React.useMemo(() => accountantPage.layout || [], [accountantPage]);
-  const [selectedKey, setSelectedKey] = React.useState(() => sections[0]?.name || "company");
-  const [companyTab, setCompanyTab] = React.useState("overview");
-  const [booksTab, setBooksTab] = React.useState("transactions");
-  const [openedCompanyId, setOpenedCompanyId] = React.useState(null);
+  const {
+    companies: rawCompanies = [],
+    loading: cmpLoading,
+    getAccountCompanies,
+    addAccountCompany,
+    editAccountCompany,
+    removeAccountCompany,
+    bulkRemoveAccountCompanies,
+  } = useAccountCompanies();
 
-  const [store, setStore] = React.useState(() => loadAccountantState());
-  const { companies, transactions, invoices } = store;
+  const {
+    transactions: rawTransactions = [],
+    loading: txnLoading,
+    getAccountTransactions,
+    addAccountTransaction,
+    editAccountTransaction,
+    removeAccountTransaction,
+    bulkRemoveAccountTransactions,
+  } = useAccountTransactions();
 
+  const {
+    invoices: rawInvoices = [],
+    loading: invLoading,
+    getAccountInvoices,
+    addAccountInvoice,
+    editAccountInvoice,
+    removeAccountInvoice,
+    bulkRemoveAccountInvoices,
+  } = useAccountInvoices();
+
+  const [selectedKey, setSelectedKey] = React.useState("company");
+  const [activeTab, setActiveTab] = React.useState("Overview");
+  const [companyFilter, setCompanyFilter] = React.useState("all");
+  const [typeFilter, setTypeFilter] = React.useState("all");
   const [statusFilter, setStatusFilter] = React.useState("all");
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [analyticsCompanyId, setAnalyticsCompanyId] = React.useState(() => {
-    const firstActive = loadAccountantState().companies.find((c) => !c.isDeleted);
-    return firstActive?.id || "all";
-  });
-
-  // Modal states
-  const [companyModal, setCompanyModal] = React.useState({ open: false, item: null });
-  const [txnModalOpen, setTxnModalOpen] = React.useState(false);
-  const [invoiceModalOpen, setInvoiceModalOpen] = React.useState(false);
+  const [invoiceModalState, setInvoiceModalState] = React.useState({ open: false, item: null });
   const [viewingInvoice, setViewingInvoice] = React.useState(null);
 
+  const refreshAll = React.useCallback(() => {
+    getAccountCompanies();
+    getAccountTransactions();
+    getAccountInvoices();
+  }, [getAccountCompanies, getAccountTransactions, getAccountInvoices]);
+
   React.useEffect(() => {
-    saveAccountantState(store);
-  }, [store]);
+    refreshAll();
+  }, [refreshAll]);
 
-  const activeSection = React.useMemo(
-    () => sections.find((s) => s.name === selectedKey) || sections[0] || {},
-    [sections, selectedKey],
-  );
-
-  const isAnalytics = lower(activeSection.name) === "analytics";
-  const isTrashTab = lower(companyTab) === "trash";
-
-  const activeCompanies = React.useMemo(
-    () => companies.filter((c) => !c.isDeleted),
-    [companies],
-  );
-
-  const openedCompany = React.useMemo(
-    () => (openedCompanyId ? activeCompanies.find((c) => c.id === openedCompanyId) || null : null),
-    [activeCompanies, openedCompanyId],
-  );
-
-  const resolvedAnalyticsCompanyId = React.useMemo(() => {
-    if (analyticsCompanyId === "all") return "all";
-    if (activeCompanies.some((c) => c.id === analyticsCompanyId)) return analyticsCompanyId;
-    return activeCompanies[0]?.id || "all";
-  }, [analyticsCompanyId, activeCompanies]);
-
-  const filteredCompanies = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return companies.filter((c) => {
-      if (Boolean(c.isDeleted) !== isTrashTab) return false;
-      if (!isTrashTab && statusFilter !== "all") {
-        const active = c.isActive !== false;
-        if (statusFilter === "Active" && !active) return false;
-        if (statusFilter === "Inactive" && active) return false;
+  React.useEffect(() => {
+    const onRealtime = (e) => {
+      const entity = e?.detail?.entityType;
+      if (entity === "AccountCompany" || entity === "AccountTransaction" || entity === "AccountInvoice") {
+        refreshAll();
       }
-      if (!q) return true;
-      return [c.companyName, c.panVat, c.email, c.phone, c.address]
-        .some((val) => String(val || "").toLowerCase().includes(q));
-    });
-  }, [companies, isTrashTab, statusFilter, searchQuery]);
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+  }, [refreshAll]);
 
-  const companyInvoices = React.useMemo(
-    () => (openedCompany ? invoices.filter((inv) => inv.companyId === openedCompany.id) : []),
-    [invoices, openedCompany],
+  const scopeMatches = React.useCallback(
+    (row) => {
+      if (!roleScoped || isAdmin || !currentUserId) return true;
+      const assigned = String(row?.accountantBy?._id || row?.accountantBy?.id || row?.accountantBy || "");
+      const creator = String(row?.createdBy?._id || row?.createdBy?.id || row?.createdBy || "");
+      return !assigned || assigned === currentUserId || creator === currentUserId;
+    },
+    [roleScoped, isAdmin, currentUserId],
   );
 
-  const nextInvoiceNo = React.useMemo(() => {
-    const maxNum = invoices.reduce((max, inv) => {
-      const m = String(inv.invoiceNo || "").match(/(\d+)$/);
-      return m ? Math.max(max, Number(m[1])) : max;
-    }, 0);
-    return `INV-${String(maxNum + 1).padStart(3, "0")}`;
-  }, [invoices]);
+  const companies = React.useMemo(() => rawCompanies.filter(scopeMatches), [rawCompanies, scopeMatches]);
+  const transactions = React.useMemo(() => rawTransactions.filter(scopeMatches), [rawTransactions, scopeMatches]);
+  const invoices = React.useMemo(() => rawInvoices.filter(scopeMatches), [rawInvoices, scopeMatches]);
 
-  // Sidebar & Tab configs
-  const sidebarItems = React.useMemo(
+  const activeCompanies = React.useMemo(() => companies.filter((c) => !c.isDeleted), [companies]);
+  const activeTransactions = React.useMemo(() => transactions.filter((t) => !t.isDeleted), [transactions]);
+  const activeInvoices = React.useMemo(() => invoices.filter((i) => !i.isDeleted), [invoices]);
+
+  const enrichedCompanies = React.useMemo(
     () =>
-      sections.map((s) => ({
-        key: s.name,
-        name: s.layoutSidebar || s.title || s.name,
-        icon: s.icon || "Box",
-      })),
-    [sections],
+      companies.map((c) => {
+        const m = computeCompanyMetrics(transactions, invoices, getId(c));
+        return {
+          ...c,
+          transactionCount: m.transactionCount || c.transactionCount || 0,
+          invoiceCount: m.invoiceCount || c.invoiceCount || 0,
+          totalIncome: m.totalIncome,
+          totalExpense: m.totalExpense,
+          netProfit: m.netProfit,
+          receivable: m.receivable,
+        };
+      }),
+    [companies, transactions, invoices],
   );
 
-  const tabs = React.useMemo(() => {
-    if (isAnalytics) return [];
-    if (openedCompany) {
+  const isCompany = selectedKey === "company";
+  const isTransactions = selectedKey === "transactions";
+  const isInvoices = selectedKey === "invoices";
+  const isAnalytics = selectedKey === "analytics";
+  const isTrash = low(activeTab) === "trash";
+
+  const openBooks = React.useCallback((company) => {
+    setCompanyFilter(getId(company));
+    setSelectedKey("transactions");
+    setActiveTab("Overview");
+  }, []);
+
+  const handleMarkPaid = React.useCallback(async (invoice) => {
+    try {
+      await markAccountInvoicePaidApi(getId(invoice));
+      showToast(`${invoice.invoiceNo} marked as Paid and recorded as Income`, "success");
+      refreshAll();
+    } catch (err) {
+      showToast(err?.message || "Failed to mark invoice paid", "error");
+    }
+  }, [refreshAll]);
+
+  const handleDeleteRecord = React.useCallback(
+    async (entity, row) => {
+      const id = getId(row);
+      if (!id) return;
+      const perm = Boolean(row?.isDeleted);
+      try {
+        if (entity === "company") await removeAccountCompany(id, perm);
+        else if (entity === "transaction") await removeAccountTransaction(id, perm);
+        else await removeAccountInvoice(id, perm);
+        showToast(`${perm ? "Permanently deleted" : "Moved to trash"}!`, "success");
+        refreshAll();
+      } catch (err) {
+        showToast(err?.message || "Failed to delete record", "error");
+      }
+    },
+    [removeAccountCompany, removeAccountTransaction, removeAccountInvoice, refreshAll],
+  );
+
+  const invoiceColumns = React.useMemo(
+    () =>
+      getAccountInvoiceColumns({
+        renderStatus: (row) => (
+          <Badge size="sm" theme={row.status === "Paid" ? "success" : "danger"} text={row.status} />
+        ),
+        renderInvoiceActions: (row) => (
+          <div className="flex items-center gap-4">
+            <Button text="View" version="v0" variant="outline" border="#cbd5e1" color="dark" onClick={() => setViewingInvoice(row)} />
+            {!row.isDeleted && row.status === "Unpaid" && (
+              <Button text="Mark paid" version="v0" bg="light-success" color="success" onClick={() => handleMarkPaid(row)} />
+            )}
+            {!row.isDeleted && (
+              <Button icon="Edit" version="icon" bg="light-primary" color="primary" title="Edit invoice" onClick={() => setInvoiceModalState({ open: true, item: row })} />
+            )}
+            <Button icon="Trash" version="icon" bg="light-danger" color="danger" title={row.isDeleted ? "Delete permanently" : "Move to trash"} onClick={() => handleDeleteRecord("invoice", row)} />
+          </div>
+        ),
+      }),
+    [handleMarkPaid, handleDeleteRecord],
+  );
+
+  const companyOptions = React.useMemo(
+    () => activeCompanies.map((c) => ({ label: c.companyName, value: getId(c) })),
+    [activeCompanies],
+  );
+
+  const formFields = React.useMemo(() => {
+    if (isCompany) {
       return [
-        { name: "Transactions", value: "transactions", icon: "Box" },
-        { name: `Invoices (${companyInvoices.length})`, value: "invoices", icon: "Box" },
+        { name: "companyName", label: "Company Name", type: "text", required: true, placeholder: "e.g. Himalayan Tech Pvt. Ltd." },
+        { name: "panVat", label: "PAN / VAT", type: "text", placeholder: "e.g. 601234567" },
+        { name: "email", label: "Email", type: "email", placeholder: "accounts@company.com" },
+        { name: "phone", label: "Phone", type: "text", placeholder: "9801112233" },
+        { name: "address", label: "Address", type: "text", placeholder: "Baneshwor, Kathmandu" },
       ];
     }
-    return (activeSection.tabs || []).map((t) => ({
-      name: t.title || t.name,
-      value: lower(t.name),
-      icon: t.icon || "Box",
-    }));
-  }, [isAnalytics, openedCompany, companyInvoices.length, activeSection]);
+    if (isTransactions) {
+      return [
+        {
+          name: "companyId",
+          label: "Company",
+          type: "select",
+          required: true,
+          ...(companyFilter !== "all" ? { defaultValue: companyFilter } : {}),
+          options: companyOptions,
+        },
+        { name: "type", label: "Type", type: "select", required: true, defaultValue: "Income", options: [{ label: "Income", value: "Income" }, { label: "Expense", value: "Expense" }] },
+        { name: "date", label: "Date", type: "date", required: true, defaultValue: new Date().toISOString().slice(0, 10) },
+        { name: "category", label: "Category", type: "select", required: true, options: ALL_TXN_CATEGORIES },
+        { name: "party", label: "Party / Note", type: "text", required: true, placeholder: "e.g. Stationery House, Fonepay" },
+        { name: "amount", label: "Amount (Rs.)", type: "number", required: true, placeholder: "e.g. 25000" },
+      ];
+    }
+    return [];
+  }, [isCompany, isTransactions, companyOptions, companyFilter]);
 
-  const handleSidebarClick = React.useCallback(
-    (item) => {
-      const next = sections.find((s) => s.name === (item?.key || item?.name));
-      setSelectedKey(next?.name || "company");
-      setOpenedCompanyId(null);
-      setCompanyTab("overview");
-      setBooksTab("transactions");
-    },
-    [sections],
-  );
-
-  const handleTabChange = React.useCallback(
-    (val) => {
-      if (openedCompany) setBooksTab(val);
-      else setCompanyTab(val);
-    },
-    [openedCompany],
-  );
-
-  // Company CRUD
-  const handleSaveCompany = React.useCallback((payload) => {
-    setStore((prev) => {
-      if (payload.id) {
-        return {
-          ...prev,
-          companies: prev.companies.map((c) => (c.id === payload.id ? { ...c, ...payload } : c)),
-        };
+  const onSubmitForm = React.useCallback(
+    async (fd, editingItem) => {
+      const id = getId(editingItem);
+      const scopeExtra = roleScoped && !isAdmin && currentUserId ? { accountantBy: currentUserId } : {};
+      try {
+        if (isCompany) {
+          await (id ? editAccountCompany(id, fd) : addAccountCompany({ ...fd, ...scopeExtra }));
+          showToast(`Company ${id ? "updated" : "created"} successfully!`, "success");
+        } else if (isTransactions) {
+          const payload = { ...fd, amount: Math.max(0, Number(fd.amount) || 0), ...scopeExtra };
+          await (id ? editAccountTransaction(id, payload) : addAccountTransaction(payload));
+          showToast(`Transaction ${id ? "updated" : "added"} successfully!`, "success");
+        }
+        refreshAll();
+      } catch (err) {
+        showToast(err?.message || "Failed to save record", "error");
       }
-      const newCompany = {
-        ...payload,
-        id: `cmp-${Date.now()}`,
-        isDeleted: false,
-        createdAt: new Date().toISOString(),
-      };
-      return { ...prev, companies: [newCompany, ...prev.companies] };
-    });
-    showToast(payload.id ? "Company updated" : "Company added", "success");
-  }, []);
-
-  const handleTrashCompany = React.useCallback((company) => {
-    setStore((prev) => ({
-      ...prev,
-      companies: prev.companies.map((c) => (c.id === company.id ? { ...c, isDeleted: true } : c)),
-    }));
-    showToast(`${company.companyName} moved to trash`, "success");
-  }, []);
-
-  const handleRestoreCompany = React.useCallback((company) => {
-    setStore((prev) => ({
-      ...prev,
-      companies: prev.companies.map((c) => (c.id === company.id ? { ...c, isDeleted: false } : c)),
-    }));
-    showToast(`${company.companyName} restored`, "success");
-  }, []);
-
-  const handlePermanentDeleteCompany = React.useCallback((company) => {
-    setStore((prev) => ({
-      ...prev,
-      companies: prev.companies.filter((c) => c.id !== company.id),
-      transactions: prev.transactions.filter((t) => t.companyId !== company.id),
-      invoices: prev.invoices.filter((inv) => inv.companyId !== company.id),
-    }));
-    showToast(`${company.companyName} permanently deleted`, "success");
-  }, []);
-
-  // Transaction & Invoice actions
-  const handleAddTransaction = React.useCallback(
-    (txn) => {
-      if (!openedCompany) return;
-      setStore((prev) => ({
-        ...prev,
-        transactions: [
-          { ...txn, id: `txn-${Date.now()}`, companyId: openedCompany.id },
-          ...prev.transactions,
-        ],
-      }));
-      showToast("Transaction added", "success");
     },
-    [openedCompany],
+    [isCompany, isTransactions, roleScoped, isAdmin, currentUserId, addAccountCompany, editAccountCompany, addAccountTransaction, editAccountTransaction, refreshAll],
   );
 
-  const handleDeleteTransaction = React.useCallback((txnId) => {
-    setStore((prev) => ({
-      ...prev,
-      transactions: prev.transactions.filter((t) => t.id !== txnId),
-    }));
-    showToast("Transaction deleted", "success");
-  }, []);
-
-  const handleCreateInvoice = React.useCallback(
-    (inv) => {
-      if (!openedCompany) return;
-      setStore((prev) => ({
-        ...prev,
-        invoices: [
-          { ...inv, id: `inv-${Date.now()}`, companyId: openedCompany.id },
-          ...prev.invoices,
-        ],
-      }));
-      showToast(`Invoice ${inv.invoiceNo} created`, "success");
+  const handleSaveInvoiceModal = React.useCallback(
+    async (payload, editingInvoice) => {
+      const id = getId(editingInvoice);
+      const scopeExtra = roleScoped && !isAdmin && currentUserId ? { accountantBy: currentUserId } : {};
+      try {
+        await (id ? editAccountInvoice(id, payload) : addAccountInvoice({ ...payload, ...scopeExtra }));
+        showToast(`Invoice ${id ? "updated" : "created"} successfully!`, "success");
+        refreshAll();
+      } catch (err) {
+        showToast(err?.message || "Failed to save invoice", "error");
+      }
     },
-    [openedCompany],
+    [roleScoped, isAdmin, currentUserId, addAccountInvoice, editAccountInvoice, refreshAll],
   );
 
-  const handleMarkInvoicePaid = React.useCallback((invoiceId) => {
-    let paidInvoiceNo = "";
-    setStore((prev) => {
-      const target = prev.invoices.find((inv) => inv.id === invoiceId);
-      if (!target || target.status === "Paid") return prev;
-      paidInvoiceNo = target.invoiceNo;
-      const { total } = getInvoiceTotals(target);
-      const paymentTxn = {
-        id: `txn-${Date.now()}`,
-        companyId: target.companyId,
-        date: new Date().toISOString().slice(0, 10),
-        type: "Income",
-        category: "Services",
-        party: `${target.client} (${target.invoiceNo})`,
-        amount: total,
-      };
-      return {
-        ...prev,
-        invoices: prev.invoices.map((inv) =>
-          inv.id === invoiceId ? { ...inv, status: "Paid" } : inv,
-        ),
-        transactions: [paymentTxn, ...prev.transactions],
-      };
-    });
-    if (paidInvoiceNo) showToast(`${paidInvoiceNo} marked as paid`, "success");
-  }, []);
+  const onBulkDelete = React.useCallback(
+    async (ids, permanent) => {
+      try {
+        const body = { ids, permanent: Boolean(permanent) };
+        if (isCompany) await bulkRemoveAccountCompanies(body);
+        else if (isTransactions) await bulkRemoveAccountTransactions(body);
+        else if (isInvoices) await bulkRemoveAccountInvoices(body);
+        showToast(`${ids.length} item(s) ${permanent ? "permanently deleted" : "moved to trash"}!`, "success");
+        refreshAll();
+      } catch (err) {
+        showToast(err?.message || "Bulk delete failed", "error");
+      }
+    },
+    [isCompany, isTransactions, isInvoices, bulkRemoveAccountCompanies, bulkRemoveAccountTransactions, bulkRemoveAccountInvoices, refreshAll],
+  );
 
-  const handleDeleteInvoice = React.useCallback((invoiceId) => {
-    setStore((prev) => ({
-      ...prev,
-      invoices: prev.invoices.filter((inv) => inv.id !== invoiceId),
-    }));
-    showToast("Invoice deleted", "success");
-  }, []);
+  const filteredTransactions = React.useMemo(
+    () =>
+      transactions.filter((t) => {
+        if (Boolean(t.isDeleted) !== isTrash) return false;
+        if (companyFilter !== "all" && t.companyId !== companyFilter) return false;
+        if (typeFilter !== "all" && t.type !== typeFilter) return false;
+        return true;
+      }),
+    [transactions, isTrash, companyFilter, typeFilter],
+  );
 
-  // FilterBar config for Company Overview
+  const filteredInvoices = React.useMemo(
+    () =>
+      invoices.filter((i) => {
+        if (Boolean(i.isDeleted) !== isTrash) return false;
+        if (companyFilter !== "all" && i.companyId !== companyFilter) return false;
+        if (statusFilter !== "all" && i.status !== statusFilter) return false;
+        return true;
+      }),
+    [invoices, isTrash, companyFilter, statusFilter],
+  );
+
+  const overallMetrics = React.useMemo(() => computeCompanyMetrics(transactions, invoices), [transactions, invoices]);
+  const monthlySeries = React.useMemo(() => computeMonthlySeries(transactions), [transactions]);
+  const expenseCategories = React.useMemo(() => computeExpenseCategories(transactions), [transactions]);
+
   const filterFields = React.useMemo(() => {
-    if (isAnalytics || openedCompany || isTrashTab) return [];
-    return [
+    if (isCompany || isAnalytics) return [];
+    const list = [
       {
+        name: "companyId",
+        type: "select",
+        label: "Company",
+        value: companyFilter,
+        onChange: (v) => setCompanyFilter(readVal(v)),
+        options: [{ label: "All Companies", value: "all" }, ...companyOptions],
+      },
+    ];
+    if (isTransactions) {
+      list.push({
+        name: "type",
+        type: "select",
+        label: "Type",
+        value: typeFilter,
+        onChange: (v) => setTypeFilter(readVal(v)),
+        options: [{ label: "All Types", value: "all" }, { label: "Income", value: "Income" }, { label: "Expense", value: "Expense" }],
+      });
+    } else if (isInvoices) {
+      list.push({
         name: "status",
         type: "select",
         label: "Status",
-        options: STATUS_OPTIONS,
         value: statusFilter,
-        onChange: (v) => setStatusFilter(readVal(v, "all")),
-      },
-      {
-        name: "search",
-        type: "text",
-        label: "Search",
-        placeholder: "Search company, PAN/VAT, email, address...",
-        value: searchQuery,
-        onChange: (v) => setSearchQuery(readVal(v, "")),
-      },
-    ];
-  }, [isAnalytics, openedCompany, isTrashTab, statusFilter, searchQuery]);
+        onChange: (v) => setStatusFilter(readVal(v)),
+        options: [{ label: "All Status", value: "all" }, { label: "Paid", value: "Paid" }, { label: "Unpaid", value: "Unpaid" }],
+      });
+    }
+    return list;
+  }, [isCompany, isAnalytics, isTransactions, isInvoices, companyFilter, companyOptions, typeFilter, statusFilter]);
 
-  // Quick Action in Header
-  const quickAction = React.useMemo(() => {
-    if (isAnalytics) {
+  const renderCompanyCardBody = React.useCallback(
+    (item) => {
+      const contact = [item.email, item.phone].filter(Boolean).join(" · ");
       return (
-        <div style={{ minWidth: 210, textAlign: "left" }}>
-          <Fields
-            type="select"
-            value={resolvedAnalyticsCompanyId}
-            options={[
-              { label: "All companies", value: "all" },
-              ...activeCompanies.map((c) => ({ label: c.companyName, value: c.id })),
-            ]}
-            onChange={(v) => setAnalyticsCompanyId(readVal(v, "all"))}
-          />
+        <div className="mt-8 flex flex-column gap-8">
+          {contact && <p className="mini-text text-gray line-clamp1">{contact}</p>}
+          <p className="mini-text text-dark font-600 line-clamp1">Net Balance: {formatRs(item.netProfit)}</p>
+          <div className="flex items-center gap-6">
+            <Badge size="sm" theme="info" text={`${item.transactionCount || 0} Transactions`} />
+            <Badge size="sm" theme="success" text={`${item.invoiceCount || 0} Invoices`} />
+          </div>
+          <div onClick={(e) => e.stopPropagation()} className="mt-4">
+            <Button text="Open books" version="v2" bg="primary" color="white" onClick={() => openBooks(item)} />
+          </div>
         </div>
       );
-    }
+    },
+    [openBooks],
+  );
 
-    if (openedCompany) {
-      return booksTab === "invoices" ? (
-        <Button
-          text="+ Create Invoice"
-          version="v2"
-          bg="primary"
-          color="white"
-          onClick={() => setInvoiceModalOpen(true)}
-        />
-      ) : (
-        <Button
-          text="+ Add Transaction"
-          version="v2"
-          bg="primary"
-          color="white"
-          onClick={() => setTxnModalOpen(true)}
-        />
-      );
-    }
-
-    if (!isTrashTab) {
-      return (
-        <Button
-          text="+ Add Company"
-          version="v2"
-          bg="primary"
-          color="white"
-          onClick={() => setCompanyModal({ open: true, item: null })}
-        />
-      );
-    }
-
-    return null;
-  }, [
-    isAnalytics,
-    resolvedAnalyticsCompanyId,
-    activeCompanies,
-    openedCompany,
-    booksTab,
-    isTrashTab,
-  ]);
-
-  const headerTitle = React.useMemo(() => {
-    if (openedCompany) {
-      return (
-        <div>
-          <button
-            type="button"
-            onClick={() => {
-              setOpenedCompanyId(null);
-              setBooksTab("transactions");
-            }}
-            className="mini-text text-gray font-400 cursor-pointer border-0 bg-transparent p-0 mb-2 block"
-            style={{ lineHeight: "16px" }}
-          >
-            ← Company
-          </button>
-          <span className="headmini-text text-dark font-500">{openedCompany.companyName}</span>
-        </div>
-      );
-    }
-    return activeSection.title || accountantPage.title;
-  }, [openedCompany, activeSection.title, accountantPage.title]);
-
-  const headerSub = React.useMemo(() => {
-    if (openedCompany) return "";
-    if (isAnalytics) return "Income, expense and profit overview";
-    return activeSection.description || accountantPage.description;
-  }, [openedCompany, isAnalytics, activeSection.description, accountantPage.description]);
+  const invoiceQuickAction = isInvoices && !isTrash ? (
+    <Button
+      text="Create Invoice"
+      version="v2"
+      bg="primary"
+      variant="outline"
+      border="primary"
+      color="white"
+      onClick={() => setInvoiceModalState({ open: true, item: null })}
+    />
+  ) : undefined;
 
   return (
     <>
       <MainLayout
+        pagePath={pagePath}
         showSidebar
-        sidebarTitle={accountantPage.title || "Accountant"}
-        sidebarItems={sidebarItems}
-        selectedSidebarItem={activeSection.name}
-        onSidebarItemClick={handleSidebarClick}
-        headerIcon={activeSection.icon || accountantPage.icon || "Box"}
-        headerTitle={headerTitle}
-        headerSub={headerSub}
-        quickAction={quickAction}
-        entityName="Company"
-        showTabControls={!isAnalytics}
-        tabs={tabs}
-        activeTab={openedCompany ? booksTab : companyTab}
-        onTabChange={handleTabChange}
-        showFilterBar={filterFields.length > 0}
-        filterFields={filterFields}
-        hasActiveFilters={statusFilter !== "all" || Boolean(searchQuery.trim())}
-        onClearAllFilters={() => {
-          setStatusFilter("all");
-          setSearchQuery("");
+        selectedSidebarItem={selectedKey}
+        onSidebarItemClick={(item) => {
+          setSelectedKey(item?.key || "company");
+          setActiveTab("Overview");
         }}
-        showTable={false}
-        showModal={false}
+        sidebarCounts={{
+          company: activeCompanies.length,
+          transactions: activeTransactions.length,
+          invoices: activeInvoices.length,
+        }}
+        quickAction={invoiceQuickAction}
+        showTabControls={!isAnalytics}
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        tabCounts={{
+          overview: isCompany ? activeCompanies.length : isTransactions ? filteredTransactions.length : filteredInvoices.length,
+          trash: isCompany
+            ? companies.filter((c) => c.isDeleted).length
+            : isTransactions
+              ? transactions.filter((t) => t.isDeleted).length
+              : invoices.filter((i) => i.isDeleted).length,
+        }}
+        filterFields={filterFields}
+        showFilterBar={filterFields.length > 0}
+        filterDescription={
+          isTransactions
+            ? "Filter transactions by company or type"
+            : isInvoices
+              ? "Filter invoices by company or status"
+              : "Filter companies by status or search keywords"
+        }
+        hasActiveFilters={companyFilter !== "all" || typeFilter !== "all" || statusFilter !== "all"}
+        onClearAllFilters={() => { setCompanyFilter("all"); setTypeFilter("all"); setStatusFilter("all"); }}
+        entityName={isCompany ? "Company" : isTransactions ? "Transaction" : "Invoice"}
+        addBtnText={isCompany ? "Add Company" : "Add Transaction"}
+        itemName={isCompany ? "companies" : isTransactions ? "transactions" : "invoices"}
+        showAddButton={!isAnalytics && !isInvoices}
+        data={isCompany ? enrichedCompanies : isTransactions ? filteredTransactions : filteredInvoices}
+        columns={isCompany ? accountCompanyTrashColumns : isTransactions ? accountTransactionColumns : invoiceColumns}
+        loading={isCompany ? cmpLoading : isTransactions ? txnLoading : invLoading}
+        showCards={isCompany && !isTrash}
+        renderCardBody={renderCompanyCardBody}
+        onCardClick={isCompany && !isTrash ? openBooks : undefined}
+        showTable={!isAnalytics && (!isCompany || isTrash)}
+        maxVisibleColumns={7}
+        formFields={formFields}
+        onSubmitForm={onSubmitForm}
+        onDelete={(row) => handleDeleteRecord(isCompany ? "company" : isTransactions ? "transaction" : "invoice", row)}
+        onBulkDelete={onBulkDelete}
+        tableTitle={
+          isTrash
+            ? `Deleted ${isCompany ? "Companies" : isTransactions ? "Transactions" : "Invoices"}`
+            : isTransactions
+              ? "Transactions Ledger"
+              : "Invoices"
+        }
       >
-        {isAnalytics ? (
-          <AccountantAnalyticsView
-            companies={companies}
-            transactions={transactions}
-            invoices={invoices}
-            selectedCompanyId={resolvedAnalyticsCompanyId}
-            onSelectCompany={setAnalyticsCompanyId}
-          />
-        ) : openedCompany ? (
-          <CompanyBooksView
-            company={openedCompany}
-            activeTab={booksTab}
-            transactions={transactions}
-            invoices={invoices}
-            onDeleteTransaction={handleDeleteTransaction}
-            onViewInvoice={setViewingInvoice}
-            onMarkInvoicePaid={handleMarkInvoicePaid}
-            onDeleteInvoice={handleDeleteInvoice}
-          />
-        ) : (
-          <CompanyListView
-            companies={filteredCompanies}
-            transactions={transactions}
-            invoices={invoices}
-            isTrash={isTrashTab}
-            onOpenBooks={(cmp) => {
-              setOpenedCompanyId(cmp.id);
-              setBooksTab("transactions");
-            }}
-            onEditCompany={(cmp) => setCompanyModal({ open: true, item: cmp })}
-            onTrashCompany={handleTrashCompany}
-            onRestoreCompany={handleRestoreCompany}
-            onPermanentDeleteCompany={handlePermanentDeleteCompany}
-          />
+        {isAnalytics && (
+          <div className="flex flex-column gap-14">
+            <AccountantKpis metrics={overallMetrics} />
+            <div className="grid-cols-12 md-grid-cols-1 gap-12">
+              <div className="bg-white border-ec rounded-5 p-16" style={{ gridColumn: "span 7 / span 7" }}>
+                <div className="flex items-center justify-between gap-8 mb-10">
+                  <h4 className="small-text font-600 text-dark">Income vs Expense (Monthly)</h4>
+                  <div className="flex items-center gap-12 mini-text text-gray">
+                    <span className="flex items-center gap-4">
+                      <span style={{ width: 9, height: 9, borderRadius: 2, background: "#22c55e", display: "inline-block" }} /> Income
+                    </span>
+                    <span className="flex items-center gap-4">
+                      <span style={{ width: 9, height: 9, borderRadius: 2, background: "#ef4444", display: "inline-block" }} /> Expense
+                    </span>
+                  </div>
+                </div>
+                <MonthlyCashFlowChart series={monthlySeries} />
+              </div>
+
+              <div className="bg-white border-ec rounded-5 p-16" style={{ gridColumn: "span 5 / span 5" }}>
+                <h4 className="small-text font-600 text-dark mb-12">Expense Categories</h4>
+                <div className="flex flex-column gap-10">
+                  {expenseCategories.length === 0 ? (
+                    <p className="mini-text text-gray">No expenses recorded yet.</p>
+                  ) : (
+                    expenseCategories.map((cat) => (
+                      <div key={cat.category} className="flex flex-column gap-4">
+                        <div className="flex items-center justify-between mini-text">
+                          <span className="text-dark font-500">{cat.category}</span>
+                          <span className="text-gray font-500">{formatRs(cat.amount)} ({cat.pct}%)</span>
+                        </div>
+                        <div className="w-full rounded-5 overflow-hidden" style={{ height: 6, background: "#eef2f7" }}>
+                          <div style={{ width: `${cat.pct}%`, height: "100%", background: "#0f172a", borderRadius: 4 }} />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-white border-ec rounded-5 p-14">
+              <h4 className="small-text font-600 text-dark mb-10">Company Financial Breakdown</h4>
+              <div className="flex flex-column gap-6">
+                {activeCompanies.map((cmp) => {
+                  const m = computeCompanyMetrics(transactions, invoices, getId(cmp));
+                  return (
+                    <div
+                      key={getId(cmp)}
+                      onClick={() => openBooks(cmp)}
+                      className="grid-cols-5 sm-grid-cols-2 gap-10 items-center p-10 rounded-5 bordb cursor-pointer"
+                    >
+                      <span className="small-text font-600 text-dark">{cmp.companyName}</span>
+                      <span className="small-text font-500 text-success">Income: {formatRs(m.totalIncome)}</span>
+                      <span className="small-text font-500 text-danger">Expense: {formatRs(m.totalExpense)}</span>
+                      <span className="small-text font-600 text-dark">Net: {formatRs(m.netProfit)}</span>
+                      <span className="small-text text-gray text-right">Unpaid: {formatRs(m.receivable)}</span>
+                    </div>
+                  );
+                })}
+                {activeCompanies.length === 0 && (
+                  <p className="mini-text text-gray text-center p-12">No companies available.</p>
+                )}
+              </div>
+            </div>
+          </div>
         )}
       </MainLayout>
 
-      <CompanyFormModal
-        isOpen={companyModal.open}
-        onClose={() => setCompanyModal({ open: false, item: null })}
-        editingCompany={companyModal.item}
-        onSave={handleSaveCompany}
-      />
-
-      <TransactionFormModal
-        isOpen={txnModalOpen}
-        onClose={() => setTxnModalOpen(false)}
-        companyName={openedCompany?.companyName}
-        onSave={handleAddTransaction}
-      />
-
       <InvoiceFormModal
-        isOpen={invoiceModalOpen}
-        onClose={() => setInvoiceModalOpen(false)}
-        companyName={openedCompany?.companyName}
-        nextInvoiceNo={nextInvoiceNo}
-        onSave={handleCreateInvoice}
+        isOpen={invoiceModalState.open}
+        onClose={() => setInvoiceModalState({ open: false, item: null })}
+        companies={activeCompanies}
+        defaultCompanyId={companyFilter !== "all" ? companyFilter : ""}
+        editingInvoice={invoiceModalState.item}
+        onSave={handleSaveInvoiceModal}
       />
 
       <InvoiceViewModal
         invoice={viewingInvoice}
-        company={openedCompany}
+        company={activeCompanies.find((c) => getId(c) === viewingInvoice?.companyId)}
         onClose={() => setViewingInvoice(null)}
+        onMarkPaid={handleMarkPaid}
       />
     </>
   );

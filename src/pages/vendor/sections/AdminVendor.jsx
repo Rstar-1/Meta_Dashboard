@@ -9,7 +9,7 @@ const AdminVendor = () => {
     <MainLayout
       pagePath="/management/vendor"
       modalsize="sm"
-      maxVisibleColumns={5}
+      maxVisibleColumns={4}
       {...vendorCrud}
     />
   );

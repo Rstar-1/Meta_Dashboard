@@ -369,6 +369,7 @@ const Builder = () => {
         {activeSection.name === "github" && (
           <GithubSection
             activeTab={activeTab}
+            onTabChange={handleTabChange}
             projects={projectsBySection.github}
             selectedProjectId={activeProjectId}
             selectedRepo={selectedRepo}

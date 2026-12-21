@@ -664,13 +664,13 @@ export const DEFAULT_PAGE = [
       {
         layoutSidebar: "Company",
         name: "company",
-        icon: "Box",
+        icon: "Building",
         title: "Company",
-        description: "Manage Company information",
+        description: "Manage registered companies and open books",
         tabs: [
           {
             name: "Overview",
-            icon: "Box",
+            icon: "Building",
             title: "Overview",
             table: true,
             filter: ["status", "id"],
@@ -678,7 +678,57 @@ export const DEFAULT_PAGE = [
           },
           {
             name: "trash",
-            icon: "Box",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: [],
+          },
+        ],
+      },
+      {
+        layoutSidebar: "Transactions",
+        name: "transactions",
+        icon: "Payment",
+        title: "Transactions",
+        description: "Manage income and expense ledger entries",
+        tabs: [
+          {
+            name: "Overview",
+            icon: "Payment",
+            title: "Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: [],
+          },
+        ],
+      },
+      {
+        layoutSidebar: "Invoices",
+        name: "invoices",
+        icon: "Receipt",
+        title: "Invoices",
+        description: "Create, track, and collect client invoices",
+        tabs: [
+          {
+            name: "Overview",
+            icon: "Receipt",
+            title: "Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+          {
+            name: "trash",
+            icon: "Trash",
             title: "Trash",
             table: true,
             filter: [],
@@ -689,9 +739,9 @@ export const DEFAULT_PAGE = [
       {
         layoutSidebar: "Analytics",
         name: "analytics",
-        icon: "Box",
+        icon: "Analytic",
         title: "Analytics",
-        description: "Manage analytics information",
+        description: "Financial statements, cash flow, and category breakdown",
         tabs: [
           {
             name: "Statement",
@@ -1403,45 +1453,54 @@ export const ACCOUNTANT_PAGE = [
     description: "Manage Scheduler information",
   },
   {
-    name: "company",
-    path: "/overview/company",
-    icon: "Building",
-    title: "Company",
-    description: "Manage company information",
+    name: "accountant",
+    path: "/overview/accountant",
+    icon: "Payment",
+    title: "Accountant",
+    description: "Manage Company books, transactions, invoices & analytics",
     category: "Overview",
     layout: [
       {
-        layoutTabs: [
-          {
-            name: "overview",
-            icon: "Settings",
-            title: "Company Overview",
-            table: true,
-            filter: ["status", "id"],
-            columns: [],
-          },
+        layoutSidebar: "Company",
+        name: "company",
+        icon: "Building",
+        title: "Company",
+        description: "Manage registered companies and open books",
+        tabs: [
+          { name: "Overview", icon: "Building", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
+          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
         ],
       },
-    ],
-  },
-  {
-    name: "statement",
-    path: "/overview/statement",
-    icon: "Building",
-    title: "Statement",
-    description: "Manage statement information",
-    category: "Overview",
-    layout: [
       {
-        layoutTabs: [
-          {
-            name: "overview",
-            icon: "Settings",
-            title: "Statement Overview",
-            table: true,
-            filter: ["status", "id"],
-            columns: [],
-          },
+        layoutSidebar: "Transactions",
+        name: "transactions",
+        icon: "Payment",
+        title: "Transactions",
+        description: "Manage income and expense ledger entries",
+        tabs: [
+          { name: "Overview", icon: "Payment", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
+          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
+        ],
+      },
+      {
+        layoutSidebar: "Invoices",
+        name: "invoices",
+        icon: "Receipt",
+        title: "Invoices",
+        description: "Create, track, and collect client invoices",
+        tabs: [
+          { name: "Overview", icon: "Receipt", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
+          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
+        ],
+      },
+      {
+        layoutSidebar: "Analytics",
+        name: "analytics",
+        icon: "Analytic",
+        title: "Analytics",
+        description: "Financial statements, cash flow, and category breakdown",
+        tabs: [
+          { name: "Statement", icon: "Zap", title: "Statement", table: true, filter: [], columns: [] },
         ],
       },
     ],

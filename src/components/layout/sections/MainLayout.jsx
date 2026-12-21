@@ -268,7 +268,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canExportCsv || canBulkAdd || canViewFormat || canAddHere ? (
     <div className="flex items-center gap-8">
       {canBulkAdd && (
-        <Button text={`Bulk Add ${resolvedEntity}`} version="v2" bg="primary" border="primary" color="white" onClick={() => { setBulkFile(null); setBulkModalOpen(true); }} />
+        <Button text="Bulk Deploy" version="v2" bg="primary" border="primary" color="white" onClick={() => { setBulkFile(null); setBulkModalOpen(true); }} />
       )}
       {canAddHere && (
         <Button text={addBtnText || `Add ${resolvedEntity}`} version="v2" bg="primary" variant="outline" border="primary" color="white" onClick={() => handleOpenAdd(null)} />

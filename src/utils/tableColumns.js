@@ -368,3 +368,40 @@ export const getHrRecruitmentColumns = ({ renderStage, renderOffer } = {}) => [
   ...hrDetailColumns,
   { header: "Actions", accessor: "actions", ui: "actions", width: 110 },
 ];
+
+export const accountCompanyTrashColumns = [
+  checkCol(),
+  { header: "ID", accessor: "id", ui: "code", width: 95 },
+  { header: "Company", accessor: "companyName", style: { fontWeight: 600 }, width: 200 },
+  { header: "PAN / VAT", accessor: "panVat", ui: "code", width: 130 },
+  { header: "Email", accessor: "email", width: 180 },
+  { header: "Phone", accessor: "phone", width: 130 },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true, width: 110 },
+];
+
+export const accountTransactionColumns = [
+  checkCol(),
+  { header: "ID", accessor: "id", ui: "code", width: 95 },
+  { header: "Date", accessor: "dateLabel", width: 120 },
+  { header: "Company", accessor: "companyName", style: { fontWeight: 500 }, width: 175 },
+  { header: "Category", accessor: "category", width: 140 },
+  { header: "Party", accessor: "party", style: { fontWeight: 500 }, width: 190 },
+  { header: "Type", accessor: "type", ui: "badge", width: 105 },
+  { header: "Amount", accessor: "amountLabel", ui: "code", width: 140 },
+  ...hrDetailColumns,
+  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true, width: 110 },
+];
+
+export const getAccountInvoiceColumns = ({ renderStatus, renderInvoiceActions } = {}) => [
+  checkCol(),
+  { header: "Invoice No.", accessor: "invoiceNo", ui: "code", width: 115 },
+  { header: "Company", accessor: "companyName", style: { fontWeight: 500 }, width: 175 },
+  { header: "Client", accessor: "client", style: { fontWeight: 500 }, width: 180 },
+  { header: "Date", accessor: "dateLabel", width: 115 },
+  { header: "Due", accessor: "dueDateLabel", width: 115 },
+  { header: "Total", accessor: "totalLabel", ui: "code", width: 130 },
+  { header: "Status", accessor: "status", width: 100, render: renderStatus },
+  { header: "Manage", accessor: "manage", width: 220, render: renderInvoiceActions },
+  ...hrDetailColumns,
+];

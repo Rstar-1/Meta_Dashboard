@@ -20,6 +20,9 @@ const ENTITY_TAGS = {
   SocialPost: ["Social"],
   Company: ["Company"],
   Employee: ["Employee"],
+  AccountCompany: ["AccountCompany"],
+  AccountTransaction: ["AccountTransaction", "AccountCompany"],
+  AccountInvoice: ["AccountInvoice", "AccountCompany", "AccountTransaction"],
   Review: ["Review", "Product"],
 };
 

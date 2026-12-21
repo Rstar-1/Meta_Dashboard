@@ -1,6 +1,8 @@
 import React from "react";
-import Container from "../../../components/common/Container";
+import AdminAccountant from "./AdminAccountant";
 
-const RoleAccountant = () => <Container version="v4">Role Vendor</Container>;
+const RoleAccountant = () => (
+  <AdminAccountant pagePath="/overview/accountant" roleScoped />
+);
 
 export default React.memo(RoleAccountant);

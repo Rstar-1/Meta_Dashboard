@@ -34,6 +34,33 @@ export const githubApi = apiSlice.injectEndpoints({
       }),
       providesTags: [{ type: "Github", id: "REPOS" }],
     }),
+    getGithubPulls: builder.query({
+      query: ({ token, projectId, ...params } = {}) => ({
+        url: "/api/github/pulls",
+        method: "GET",
+        params,
+        headers: buildGithubHeaders(token, projectId),
+      }),
+      providesTags: [{ type: "Github", id: "PULLS" }],
+    }),
+    getGithubIssues: builder.query({
+      query: ({ token, projectId, ...params } = {}) => ({
+        url: "/api/github/issues",
+        method: "GET",
+        params,
+        headers: buildGithubHeaders(token, projectId),
+      }),
+      providesTags: [{ type: "Github", id: "ISSUES" }],
+    }),
+    getGithubWorkflows: builder.query({
+      query: ({ token, projectId, ...params } = {}) => ({
+        url: "/api/github/workflows",
+        method: "GET",
+        params,
+        headers: buildGithubHeaders(token, projectId),
+      }),
+      providesTags: [{ type: "Github", id: "WORKFLOWS" }],
+    }),
     getGithubRepoDetails: builder.query({
       query: ({ owner, repo, token, projectId } = {}) => ({
         url: `/api/github/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`,
@@ -66,6 +93,9 @@ export const {
   useGetGithubOverviewQuery,
   useLazyGetGithubOverviewQuery,
   useGetGithubReposQuery,
+  useGetGithubPullsQuery,
+  useGetGithubIssuesQuery,
+  useGetGithubWorkflowsQuery,
   useGetGithubRepoDetailsQuery,
   useLazyGetGithubRepoCommitsQuery,
   useLazyGetGithubRepoWorkflowsQuery,

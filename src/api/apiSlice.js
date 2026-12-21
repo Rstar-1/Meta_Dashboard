@@ -213,6 +213,9 @@ export const apiSlice = createApi({
     "Schedule",
     "Company",
     "Employee",
+    "AccountCompany",
+    "AccountTransaction",
+    "AccountInvoice",
   ],
   endpoints: () => ({}),
 });

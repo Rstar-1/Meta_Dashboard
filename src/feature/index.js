@@ -18,6 +18,11 @@ import seoReducer from "./seoSlice.js";
 import locationReducer from "./locationSlice.js";
 import scheduleReducer from "./schedulerSlice.js";
 import { companyReducer, employeeReducer } from "./hrSlice.js";
+import {
+  accountCompanyReducer,
+  accountTransactionReducer,
+  accountInvoiceReducer,
+} from "./accountSlice.js";
 
 // Re-export individual reducers
 export {
@@ -35,6 +40,9 @@ export {
   scheduleReducer,
   companyReducer,
   employeeReducer,
+  accountCompanyReducer,
+  accountTransactionReducer,
+  accountInvoiceReducer,
   reviewReducer,
 };
 
@@ -52,6 +60,11 @@ export { seoSlice } from "./seoSlice.js";
 export { locationSlice } from "./locationSlice.js";
 export { scheduleSlice } from "./schedulerSlice.js";
 export { companySlice, employeeSlice } from "./hrSlice.js";
+export {
+  accountCompanySlice,
+  accountTransactionSlice,
+  accountInvoiceSlice,
+} from "./accountSlice.js";
 
 // Combined reducer map for Redux store configuration
 export const featureReducers = {
@@ -69,6 +82,9 @@ export const featureReducers = {
   schedules: scheduleReducer,
   companies: companyReducer,
   employees: employeeReducer,
+  accountCompanies: accountCompanyReducer,
+  accountTransactions: accountTransactionReducer,
+  accountInvoices: accountInvoiceReducer,
   reviews: reviewReducer,
 };
 
@@ -86,6 +102,7 @@ export * from "./seoSlice.js";
 export * from "./locationSlice.js";
 export * from "./schedulerSlice.js";
 export * from "./hrSlice.js";
+export * from "./accountSlice.js";
 
 // Disambiguate shared exports between authSlice and userSlice
 export { resetPassword, useResetPasswordMutation } from "./authSlice.js";
