@@ -288,27 +288,6 @@ export const DEFAULT_PAGE = [
     ],
   },
   {
-    name: "AI ChatBot",
-    path: "/features/ai-chatbot",
-    icon: "AI",
-    title: "AI ChatBot",
-    description: "Manage AI ChatBot information",
-    category: "Features",
-    layout: [
-      {
-        layoutTabs: [
-          {
-            name: "chat",
-            icon: "AI",
-            title: "ChatBot",
-            table: false,
-            filter: [],
-          },
-        ],
-      },
-    ],
-  },
-  {
     name: "vendor",
     path: "/management/vendor",
     icon: "Task Manager",
@@ -1467,8 +1446,22 @@ export const ACCOUNTANT_PAGE = [
         title: "Company",
         description: "Manage registered companies and open books",
         tabs: [
-          { name: "Overview", icon: "Building", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
-          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
+          {
+            name: "Overview",
+            icon: "Building",
+            title: "Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: [],
+          },
         ],
       },
       {
@@ -1478,8 +1471,22 @@ export const ACCOUNTANT_PAGE = [
         title: "Transactions",
         description: "Manage income and expense ledger entries",
         tabs: [
-          { name: "Overview", icon: "Payment", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
-          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
+          {
+            name: "Overview",
+            icon: "Payment",
+            title: "Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: [],
+          },
         ],
       },
       {
@@ -1489,8 +1496,22 @@ export const ACCOUNTANT_PAGE = [
         title: "Invoices",
         description: "Create, track, and collect client invoices",
         tabs: [
-          { name: "Overview", icon: "Receipt", title: "Overview", table: true, filter: ["status", "id"], columns: [] },
-          { name: "trash", icon: "Trash", title: "Trash", table: true, filter: [], columns: [] },
+          {
+            name: "Overview",
+            icon: "Receipt",
+            title: "Overview",
+            table: true,
+            filter: ["status", "id"],
+            columns: [],
+          },
+          {
+            name: "trash",
+            icon: "Trash",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: [],
+          },
         ],
       },
       {
@@ -1500,7 +1521,14 @@ export const ACCOUNTANT_PAGE = [
         title: "Analytics",
         description: "Financial statements, cash flow, and category breakdown",
         tabs: [
-          { name: "Statement", icon: "Zap", title: "Statement", table: true, filter: [], columns: [] },
+          {
+            name: "Statement",
+            icon: "Zap",
+            title: "Statement",
+            table: true,
+            filter: [],
+            columns: [],
+          },
         ],
       },
     ],
