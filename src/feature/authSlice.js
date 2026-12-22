@@ -19,7 +19,7 @@ import {
   useVerifyForgotOtpMutation,
   useResetPasswordMutation,
 } from "../api/endpoints/authApi.js";
-import { getCurrentUser, setCurrentUser } from "../utils/utils.js";
+import { getCurrentUser, setCurrentUser, signOutAllAccounts, upsertSavedAccount } from "../utils/utils.js";
 
 export {
   authApi,
@@ -89,7 +89,10 @@ export const login = createAsyncThunk("auth/login", async (creds, { rejectWithVa
     const { user, token } = payload || {};
     if (token && typeof window !== "undefined") localStorage.setItem("token", token);
     const normalized = normalizeAuthUser(user, token);
-    if (normalized) setCurrentUser(normalized);
+    if (normalized) {
+      setCurrentUser(normalized);
+      upsertSavedAccount(normalized, token);
+    }
     return { user: normalized, token };
   } catch (err) {
     return rejectWithValue(err.message || "Login failed");
@@ -105,7 +108,10 @@ export const oauthLogin = createAsyncThunk(
       const { user, token } = payload || {};
       if (token && typeof window !== "undefined") localStorage.setItem("token", token);
       const normalized = normalizeAuthUser(user, token);
-      if (normalized) setCurrentUser(normalized);
+      if (normalized) {
+      setCurrentUser(normalized);
+      upsertSavedAccount(normalized, token);
+    }
       return { user: normalized, token };
     } catch (err) {
       return rejectWithValue(err.message || "OAuth login failed");
@@ -120,7 +126,10 @@ export const verifyOtp = createAsyncThunk("auth/verifyOtp", async (data, { rejec
     const payload = res?.data !== undefined ? res.data : res;
     const { user, token } = payload || {};
     const normalized = user ? normalizeAuthUser(user, token) : null;
-    if (normalized) setCurrentUser(normalized);
+    if (normalized) {
+      setCurrentUser(normalized);
+      upsertSavedAccount(normalized, token);
+    }
     return { message: payload?.message || "Verified successfully", user: normalized };
   } catch (err) {
     return rejectWithValue(err.message || "OTP verification failed");
@@ -131,12 +140,7 @@ export const logout = createAsyncThunk("auth/logout", async () => {
   try {
     await logoutApi();
   } catch { /* ignore */ }
-  if (typeof window !== "undefined") {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    localStorage.removeItem("appState");
-    window.dispatchEvent(new Event("auth-user-changed"));
-  }
+  signOutAllAccounts();
   return true;
 });
 
@@ -160,14 +164,25 @@ export const authSlice = createSlice({
       state.error = null;
     },
     setAuthUser: (state, action) => {
-      state.user = action.payload;
-      state.isAuthenticated = Boolean(action.payload && state.token);
+      const payload = action.payload;
+      if (payload && typeof payload === "object" && "token" in payload && "user" in payload) {
+        state.user = payload.user;
+        state.token = payload.token;
+        state.isAuthenticated = Boolean(payload.user && payload.token);
+      } else {
+        state.user = payload;
+        state.token = typeof window !== "undefined" ? localStorage.getItem("token") : state.token;
+        state.isAuthenticated = Boolean(payload && state.token);
+      }
     },
     setOAuthSession: (state, action) => {
       const { token, user } = action.payload || {};
       if (token && typeof window !== "undefined") localStorage.setItem("token", token);
       const normalized = user ? normalizeAuthUser(user, token) : state.user;
-      if (normalized) setCurrentUser(normalized);
+      if (normalized) {
+      setCurrentUser(normalized);
+      upsertSavedAccount(normalized, token);
+    }
       state.user = normalized;
       state.token = token || state.token;
       state.isAuthenticated = Boolean(token || state.token);

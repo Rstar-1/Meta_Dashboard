@@ -2,7 +2,19 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import { DEFAULT_PAGE } from "../../utils/sidebar";
-import { resolveImagePath, setCurrentUser, showToast, useCurrentUser } from "../../utils";
+import {
+  getAccountId,
+  getSavedAccounts,
+  resolveImagePath,
+  showToast,
+  signOutAllAccounts,
+  signOutCurrentAccount,
+  switchAccountSession,
+  upsertSavedAccount,
+  useCurrentUser,
+} from "../../utils";
+import { apiSlice } from "../../api/apiSlice";
+import { setAuthUser, useAuth } from "../../feature/authSlice";
 import {
   useClearAllNotificationsMutation,
   useGetNotificationsQuery,
@@ -93,8 +105,9 @@ const Header = () => {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user, isAdmin } = useCurrentUser();
+  const { dispatch } = useAuth();
 
-  const userKey = String(user?._id || user?.id || "");
+  const userKey = String(getAccountId(user));
   const [failedSrc, setFailedSrc] = React.useState(null);
   const [openMenu, setOpenMenu] = React.useState(null);
   const [busyId, setBusyId] = React.useState(null);
@@ -103,8 +116,9 @@ const Header = () => {
     () => (dismissedState.userKey === userKey ? dismissedState.ids : []),
     [dismissedState, userKey],
   );
-  const [isDarkMode, setIsDarkMode] = React.useState(() => document.body.classList.contains("dark-mode"));
+  const [savedTick, setSavedTick] = React.useState(0);
   const notifTriggerRef = React.useRef(null);
+  const profileTriggerRef = React.useRef(null);
 
   const hasToken = Boolean(user && typeof localStorage !== "undefined" && localStorage.getItem("token"));
   const { data: notifRes, refetch: refetchNotifications } = useGetNotificationsQuery(
@@ -161,11 +175,19 @@ const Header = () => {
 
   const profile = React.useMemo(() => {
     const name = (user?.fullname || user?.name || "Admin User").trim();
+    const rawHandle =
+      user?.username ||
+      (user?.email && String(user.email).includes("@") ? String(user.email).split("@")[0] : "") ||
+      user?.rolename ||
+      user?.role ||
+      "";
     return {
       name,
       initials: getInitials(name),
       subtext: user?.mobile || user?.email || "9876543210",
+      handle: rawHandle ? `@${String(rawHandle).replace(/^@/, "").toLowerCase()}` : "",
       image: resolveImagePath(user?.image || user?.avatar || user?.profileImage || ""),
+      website: user?.website || "",
     };
   }, [user]);
 
@@ -176,12 +198,21 @@ const Header = () => {
     return { pageTitle: matched?.title || titleFromPath(pathname), pageDescription: matched?.description || "" };
   }, [pathname]);
 
-  React.useEffect(() => { document.body.classList.toggle("dark-mode", isDarkMode); }, [isDarkMode]);
+  React.useEffect(() => {
+    if (hasToken && user) upsertSavedAccount(user);
+    const onSync = () => setSavedTick((t) => t + 1);
+    window.addEventListener("auth-user-changed", onSync);
+    window.addEventListener("storage", onSync);
+    return () => {
+      window.removeEventListener("auth-user-changed", onSync);
+      window.removeEventListener("storage", onSync);
+    };
+  }, [hasToken, user]);
+
   React.useEffect(() => { document.title = pageTitle; }, [pageTitle]);
 
   const closeMenu = React.useCallback(() => setOpenMenu(null), []);
   const toggleMenu = React.useCallback((menu) => setOpenMenu((prev) => (prev === menu ? null : menu)), []);
-  const toggleDarkMode = React.useCallback(() => setIsDarkMode((prev) => !prev), []);
 
   const addDismissedIds = React.useCallback((nextIds) => {
     const list = (Array.isArray(nextIds) ? nextIds : [nextIds]).filter(Boolean);
@@ -226,22 +257,97 @@ const Header = () => {
     }
   }, [addDismissedIds, respondNotificationAction]);
 
+  const handleGoToStore = React.useCallback(() => {
+    const site = String(profile.website || "").trim();
+    if (site) {
+      const targetUrl = /^https?:\/\//i.test(site) ? site : `https://${site}`;
+      window.open(targetUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    navigate("/management/vendor");
+  }, [profile.website, navigate]);
+
   const handleLogout = React.useCallback(() => {
-    setCurrentUser(null);
-    showToast("You have been logged out.", "info");
+    const { switchedTo } = signOutCurrentAccount();
+    dispatch(apiSlice.util.resetApiState());
+    dispatch(setAuthUser(switchedTo));
+    setSavedTick((t) => t + 1);
+    if (switchedTo) {
+      showToast(`Signed out. Switched to ${switchedTo.fullname || switchedTo.name || "next account"}.`, "info");
+      navigate("/dashboard");
+    } else {
+      showToast("You have been logged out.", "info");
+      navigate("/login");
+    }
+  }, [dispatch, navigate]);
+
+  const handleSignOutAll = React.useCallback(() => {
+    signOutAllAccounts();
+    dispatch(apiSlice.util.resetApiState());
+    dispatch(setAuthUser(null));
+    setSavedTick((t) => t + 1);
+    showToast("Signed out of all accounts.", "info");
     navigate("/login");
-  }, [navigate]);
+  }, [dispatch, navigate]);
+
+  const handleSelectAccount = React.useCallback(
+    (account) => {
+      if (!account || account.active) return;
+      const nextUser = switchAccountSession(account.id);
+      if (!nextUser) {
+        showToast("Please sign in again to switch to this account.", "info");
+        navigate("/login");
+        return;
+      }
+      dispatch(apiSlice.util.resetApiState());
+      dispatch(setAuthUser(nextUser));
+      setSavedTick((t) => t + 1);
+      showToast(`Switched to ${account.name}`, "success");
+      navigate("/dashboard");
+    },
+    [dispatch, navigate],
+  );
 
   const profileMenuItems = React.useMemo(
     () => [
-      { label: "Profile", icon: <Icon name="Users" width="14" height="14" />, onClick: () => navigate("/settings/profile") },
-      { label: "Help", icon: <Icon name="Help" width="14" height="14" />, onClick: () => showToast("Dashboard support & shortcuts.", "info") },
-      { label: isDarkMode ? "Light Mode" : "Dark Mode", icon: <Icon name={isDarkMode ? "Sun" : "Moon"} width="14" height="14" />, onClick: toggleDarkMode },
-      { divider: true },
-      { label: "Logout", icon: <Icon name="Logout" width="14" height="14" />, danger: true, onClick: handleLogout },
+      { label: "My profile", subtext: profile.handle, icon: "Users", onClick: () => navigate("/settings/profile") },
+      { label: "Go to store", icon: "Bag", onClick: handleGoToStore },
+      { label: "Account settings", icon: "Settings", onClick: () => navigate("/settings/profile") },
+      { label: "Sign out", icon: "Logout", onClick: handleLogout },
     ],
-    [isDarkMode, toggleDarkMode, navigate, handleLogout],
+    [profile.handle, navigate, handleGoToStore, handleLogout],
   );
+
+  const accountSwitcherList = React.useMemo(() => {
+    void savedTick;
+    const saved = getSavedAccounts();
+    const hasCurrentInSaved = Boolean(userKey && saved.some((acc) => String(acc.id) === userKey));
+    const currentFallback = user
+      ? [
+          {
+            id: userKey || "current",
+            name: profile.name,
+            subtext: user?.email || user?.mobile || profile.subtext,
+            image: user?.image || user?.avatar || user?.profileImage || "",
+            verified: Boolean(user?.isOtpVerified ?? user?.verified),
+          },
+        ]
+      : [];
+    const entries = hasCurrentInSaved ? saved : [...currentFallback, ...saved];
+    return entries.map((acc) => {
+      const name = acc.fullname || acc.name || "User";
+      const isCurrent = Boolean(userKey && String(acc.id) === userKey) || (!userKey && entries.length === 1);
+      return {
+        id: acc.id,
+        name,
+        initials: getInitials(name),
+        subtext: acc.email || acc.mobile || acc.subtext || "",
+        image: resolveImagePath(acc.image || acc.avatar || ""),
+        verified: Boolean(acc.verified),
+        active: isCurrent,
+      };
+    });
+  }, [savedTick, user, userKey, profile.name, profile.subtext]);
 
   const isDashboard = pathname === "/dashboard";
 
@@ -307,7 +413,7 @@ const Header = () => {
           </div>
 
           <div className="relative bg-forth p-5 rounded-5">
-            <div onClick={() => toggleMenu("profile")} className="flex items-center gap-10 cursor-pointer">
+            <div ref={profileTriggerRef} onClick={() => toggleMenu("profile")} className="flex items-center gap-10 cursor-pointer">
               <div className="icon-lg rounded-5 overflow-hidden">
                 {showAvatarImg ? <Image src={profile.image} alt={profile.name || "User"} className="w-full h-full object-cover" onError={() => setFailedSrc(profile.image)} /> : profile.initials}
               </div>
@@ -317,7 +423,19 @@ const Header = () => {
               </div>
               <Icon name="ChevronDown" width="14" height="14" stroke="var(--dark)" style={{ transform: openMenu === "profile" ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s ease" }} />
             </div>
-            <Dropdown isOpen={openMenu === "profile"} onClose={closeMenu} align="right" minWidth="200px" items={profileMenuItems} />
+            <Dropdown
+              isOpen={openMenu === "profile"}
+              onClose={closeMenu}
+              triggerRef={profileTriggerRef}
+              align="right"
+              minWidth="280px"
+              style={{ maxWidth: "calc(100vw - 24px)" }}
+              items={profileMenuItems}
+              accounts={accountSwitcherList}
+              switchLabel="Switch Account"
+              onSelectAccount={handleSelectAccount}
+              footerAction={{ label: "Sign out of all accounts", icon: "Logout", onClick: handleSignOutAll }}
+            />
           </div>
         </div>
       </div>

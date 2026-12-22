@@ -748,9 +748,87 @@ export const getCurrentUser = () => {
   return null;
 };
 
+const SAVED_ACCOUNTS_KEY = "savedAccounts";
+
+export const getAccountId = (u) => {
+  if (!u || typeof u !== "object") return "";
+  const raw = u._id?.$oid || u._id || u.id || u.email || u.mobile || "";
+  return raw ? String(raw) : "";
+};
+
+const toAccountEntry = (u, token) => {
+  const id = getAccountId(u);
+  if (!id || !u || typeof u !== "object") return null;
+  const fullname = String(u.fullname || u.name || "User").trim();
+  const email = u.email || "";
+  const handle =
+    u.username ||
+    (email && email.includes("@") ? email.split("@")[0] : "") ||
+    u.rolename ||
+    u.role ||
+    "";
+  return {
+    id,
+    fullname,
+    name: fullname,
+    handle: String(handle).replace(/^@/, "").toLowerCase(),
+    email,
+    mobile: u.mobile || "",
+    subtext: email || u.mobile || "",
+    role: String(u.role || u.rolename || "").toLowerCase(),
+    rolename: u.rolename || u.role || "",
+    image: u.image || u.avatar || u.profileImage || "",
+    verified: Boolean(u.isOtpVerified ?? u.verified),
+    website: u.website || "",
+    token: token ?? (typeof window !== "undefined" ? localStorage.getItem("token") : "") ?? "",
+    user: u,
+  };
+};
+
+export const getSavedAccounts = () => {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(SAVED_ACCOUNTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((a) => a && a.id) : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeSavedAccounts = (list) => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(SAVED_ACCOUNTS_KEY, JSON.stringify(list));
+  } catch { /* ignore storage quota */ }
+};
+
+export const upsertSavedAccount = (user, token) => {
+  if (typeof window === "undefined" || !user) return [];
+  const activeToken = token ?? localStorage.getItem("token");
+  if (!activeToken) return getSavedAccounts();
+  const entry = toAccountEntry(user, activeToken);
+  if (!entry) return getSavedAccounts();
+  const list = getSavedAccounts();
+  const idx = list.findIndex((a) => String(a.id) === String(entry.id));
+  const next =
+    idx >= 0
+      ? list.map((a, i) => (i === idx ? { ...a, ...entry, token: activeToken || a.token } : a))
+      : [...list, entry];
+  writeSavedAccounts(next);
+  return next;
+};
+
 export const setCurrentUser = (userData) => {
   if (typeof window === "undefined") return;
   try {
+    if (userData === null) {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+      localStorage.removeItem("appState");
+      window.dispatchEvent(new Event("auth-user-changed"));
+      return;
+    }
     const prev = getCurrentUser() || {};
     const unwrapped =
       typeof userData === "function" ? userData(prev) : userData;
@@ -771,6 +849,52 @@ export const setCurrentUser = (userData) => {
     }
     const next = { ...prev, ...payload };
     try { localStorage.setItem("user", JSON.stringify(next)); } catch { /* ignore storage quota */ }
+    upsertSavedAccount(next);
+    window.dispatchEvent(new Event("auth-user-changed"));
+  } catch { /* ignore */ }
+};
+
+export const switchAccountSession = (accountId) => {
+  if (typeof window === "undefined") return null;
+  const list = getSavedAccounts();
+  const target = list.find((a) => String(a.id) === String(accountId));
+  if (!target?.user || !target?.token) return null;
+  try {
+    localStorage.setItem("token", target.token);
+    localStorage.setItem("user", JSON.stringify(target.user));
+    localStorage.removeItem("appState");
+    window.dispatchEvent(new Event("auth-user-changed"));
+  } catch { /* ignore */ }
+  return target.user;
+};
+
+export const signOutCurrentAccount = () => {
+  if (typeof window === "undefined") return { switchedTo: null };
+  const currentId = getAccountId(getCurrentUser());
+  const remaining = getSavedAccounts().filter((a) => String(a.id) !== currentId);
+  writeSavedAccounts(remaining);
+  const next = remaining.find((a) => a.token && a.user) || null;
+  try {
+    localStorage.removeItem("appState");
+    if (next) {
+      localStorage.setItem("token", next.token);
+      localStorage.setItem("user", JSON.stringify(next.user));
+    } else {
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
+    }
+    window.dispatchEvent(new Event("auth-user-changed"));
+  } catch { /* ignore */ }
+  return { switchedTo: next?.user || null };
+};
+
+export const signOutAllAccounts = () => {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.removeItem(SAVED_ACCOUNTS_KEY);
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    localStorage.removeItem("appState");
     window.dispatchEvent(new Event("auth-user-changed"));
   } catch { /* ignore */ }
 };
