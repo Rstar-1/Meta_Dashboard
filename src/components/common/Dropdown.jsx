@@ -89,12 +89,11 @@ const MenuRow = React.memo(({ item, onClose }) => {
   return (
     <div
       onClick={handleClick}
-      className={`flex items-center justify-between gap-12 px-10 py-9 ${
-        item.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
-      }`}
+      className={`flex items-center justify-between gap-12 px-10 py-9 ${item.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
+        }`}
       style={{
         boxSizing: "border-box",
-        borderRadius: 8,
+        borderRadius: 5,
         backgroundColor: item.active ? "#f4f4f5" : "transparent",
         transition: "background-color 0.15s ease",
         whiteSpace: "nowrap",
@@ -139,7 +138,7 @@ const AccountRow = React.memo(({ account, onSelectAccount, onClose }) => {
       className="flex items-center justify-between gap-10 px-10 py-8 cursor-pointer"
       style={{
         boxSizing: "border-box",
-        borderRadius: 10,
+        borderRadius: 5,
         backgroundColor: account.active ? "#f4f4f5" : "transparent",
         transition: "background-color 0.15s ease",
       }}
@@ -237,11 +236,9 @@ const Dropdown = React.memo(
         zIndex: 1000,
         minWidth: align === "full" ? "100%" : minWidth,
         padding: resolvedPadding,
-        borderRadius: "14px",
-        border: "1px solid #e2e8f0",
+        borderRadius: "5px",
         boxSizing: "border-box",
         overflow: "hidden",
-        boxShadow: "0 12px 32px -4px rgba(15, 23, 42, 0.12), 0 4px 12px -4px rgba(15, 23, 42, 0.06)",
         ...(ALIGN_STYLES[align] || ALIGN_STYLES.left),
         ...style,
       }),
@@ -251,7 +248,7 @@ const Dropdown = React.memo(
     if (!isOpen) return null;
 
     return (
-      <div ref={dropdownRef} className={`bg-white ${className}`.trim()} style={menuStyle} {...props}>
+      <div ref={dropdownRef} className={`bg-white b-shadow ${className}`.trim()} style={menuStyle} {...props}>
         {hasStructuredContent ? (
           <div className="grid-cols-1" style={{ boxSizing: "border-box" }}>
             {items?.map((item, idx) =>
@@ -269,13 +266,12 @@ const Dropdown = React.memo(
                 )}
                 {switchLabel && (
                   <p
-                    className="text-gray font-600 uppercase"
-                    style={{ fontSize: 11, letterSpacing: "0.05em", padding: "4px 10px 6px" }}
+                    className="text-gray font-500 mini-text uppercase"
                   >
                     {switchLabel}
                   </p>
                 )}
-                <div className="flex flex-column gap-4">
+                <div className="grid-cols-1 mt-4 gap-4">
                   {accounts.map((acc, idx) => (
                     <AccountRow
                       key={acc.id || acc.subtext || idx}
@@ -297,7 +293,7 @@ const Dropdown = React.memo(
                 className="flex items-center justify-center gap-8 px-12 py-10 cursor-pointer"
                 style={{
                   marginTop: 8,
-                  borderRadius: 10,
+                  borderRadius: 5,
                   backgroundColor: "#f4f4f5",
                   transition: "background-color 0.15s ease",
                 }}

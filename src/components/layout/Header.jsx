@@ -312,8 +312,7 @@ const Header = () => {
     () => [
       { label: "My profile", subtext: profile.handle, icon: "Users", onClick: () => navigate("/settings/profile") },
       { label: "Go to store", icon: "Bag", onClick: handleGoToStore },
-      { label: "Account settings", icon: "Settings", onClick: () => navigate("/settings/profile") },
-      { label: "Sign out", icon: "Logout", onClick: handleLogout },
+      { label: "System Users", icon: "Settings", onClick: () => navigate("/settings/users") },
     ],
     [profile.handle, navigate, handleGoToStore, handleLogout],
   );
@@ -324,14 +323,14 @@ const Header = () => {
     const hasCurrentInSaved = Boolean(userKey && saved.some((acc) => String(acc.id) === userKey));
     const currentFallback = user
       ? [
-          {
-            id: userKey || "current",
-            name: profile.name,
-            subtext: user?.email || user?.mobile || profile.subtext,
-            image: user?.image || user?.avatar || user?.profileImage || "",
-            verified: Boolean(user?.isOtpVerified ?? user?.verified),
-          },
-        ]
+        {
+          id: userKey || "current",
+          name: profile.name,
+          subtext: user?.email || user?.mobile || profile.subtext,
+          image: user?.image || user?.avatar || user?.profileImage || "",
+          verified: Boolean(user?.isOtpVerified ?? user?.verified),
+        },
+      ]
       : [];
     const entries = hasCurrentInSaved ? saved : [...currentFallback, ...saved];
     return entries.map((acc) => {
@@ -428,7 +427,7 @@ const Header = () => {
               onClose={closeMenu}
               triggerRef={profileTriggerRef}
               align="right"
-              minWidth="280px"
+              minWidth="260px"
               style={{ maxWidth: "calc(100vw - 24px)" }}
               items={profileMenuItems}
               accounts={accountSwitcherList}
