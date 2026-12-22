@@ -635,17 +635,19 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     return r;
   }, [activeSlice, activeTab, activeSection, total, refreshTabCounts, onMutationSuccess]);
 
-  const handleBulkUpload = React.useCallback(async (fileOrCsv) => {
+  const handleBulkUpload = React.useCallback(async (fileOrCsv, vendorBy = "") => {
     lastMutationAtRef.current = Date.now();
     const apiFn = BULK_UPLOAD_APIS[activeSection];
     if (!apiFn || !isPrivilegedAdmin) return null;
+    const cleanVendor = String(vendorBy || "").trim();
     const payload = typeof File !== "undefined" && (fileOrCsv instanceof File || (typeof Blob !== "undefined" && fileOrCsv instanceof Blob))
       ? (() => {
           const fd = new FormData();
           fd.append("file", fileOrCsv);
+          if (cleanVendor) fd.append("vendorBy", cleanVendor);
           return fd;
         })()
-      : { csv: String(fileOrCsv || "") };
+      : { csv: String(fileOrCsv || ""), ...(cleanVendor ? { vendorBy: cleanVendor } : {}) };
     const res = await apiFn(payload);
     const summary = res?.data || res || {};
     const created = Number(summary.createdCount ?? 0);
@@ -806,6 +808,7 @@ export const useCatalogSection = ({ activeSection, activeTab, activeTabCfg = {},
     handleDelete,
     handleBulkDelete,
     handleBulkUpload,
+    bulkVendorOptions: isPrivilegedAdmin ? [{ label: "Default (Use CSV / Unassigned)", value: "" }, ...vendorOptions] : [],
     bulkUploadFormat: BULK_UPLOAD_FORMATS[activeSection] || null,
     handleExportCsv,
     exportingCsv,

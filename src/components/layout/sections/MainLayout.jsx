@@ -96,7 +96,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
     hasActiveFilters: controlledHasActiveFilters, onClearAllFilters: controlledOnClearAllFilters, entityName, itemName = "items",
     data = [], columns = [], loading = false, tableTitle, tableSubtitle, searchPlaceholder, maxVisibleColumns = 5,
     minWidth = "1050px", collapsible = true, showTable = true, showCards = false, defaultDescription = "", renderCardBody,
-    onCardClick, showModal = true, showAddButton = true, showBulkAdd, addBtnText, onBulkUpload, bulkUploadFormat = null,
+    onCardClick, showModal = true, showAddButton = true, showBulkAdd, addBtnText, onBulkUpload, bulkUploadFormat = null, bulkVendorOptions = [],
     onExportCsv, exportCsvText = "Export CSV", exportingCsv = false,
     formFields = [], onFormChange, onSubmitForm,
     onDelete, onBulkDelete, customModal, children, modalsize = "sm",
@@ -149,6 +149,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const [bulkModalOpen, setBulkModalOpen] = React.useState(false);
   const [formatModalOpen, setFormatModalOpen] = React.useState(false);
   const [bulkFile, setBulkFile] = React.useState(null);
+  const [bulkVendorId, setBulkVendorId] = React.useState("");
   const [bulkUploading, setBulkUploading] = React.useState(false);
 
   const hasSidebar = showSidebar ?? derivedSidebar.length > 0;
@@ -211,16 +212,17 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
     setBulkUploading(true);
     setSubmitting(true);
     try {
-      await onBulkUpload(bulkFile);
+      await onBulkUpload(bulkFile, bulkVendorId);
       setBulkModalOpen(false);
       setBulkFile(null);
+      setBulkVendorId("");
     } catch (err) {
       showToast(err?.message || `Failed to upload ${resolvedEntity} CSV`, "error");
     } finally {
       setBulkUploading(false);
       setSubmitting(false);
     }
-  }, [onBulkUpload, bulkFile, bulkUploading, resolvedEntity]);
+  }, [onBulkUpload, bulkFile, bulkVendorId, bulkUploading, resolvedEntity]);
   const handleDownloadSampleCsv = React.useCallback(() => {
     const csv = buildSampleCsv(bulkUploadFormat);
     if (!csv) return;
@@ -262,13 +264,14 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const resolvedHeaderSub = headerSub ?? (activeSidebarItem.description || activeSection.description || pageConfig.description);
 
   const canExportCsv = Boolean(isAdmin && onExportCsv);
-  const canBulkAdd = Boolean(isAdmin && !isTrashTab && onBulkUpload && (showBulkAdd ?? canAddHere));
-  const canViewFormat = Boolean(isAdmin && !isTrashTab && bulkUploadFormat && (showBulkAdd ?? canAddHere));
+  const isHiddenBulkTab = isTrashTab || lower(activeTab) === "manual" || lower(activeTab) === "orders";
+  const canBulkAdd = Boolean(isAdmin && !isHiddenBulkTab && onBulkUpload && (showBulkAdd ?? canAddHere));
+  const canViewFormat = Boolean(isAdmin && !isHiddenBulkTab && bulkUploadFormat && (showBulkAdd ?? canAddHere));
   const isExportDisabled = exportingCsv || filteredData.length === 0;
   const resolvedQuickAction = quickAction || ((selectedIds.length > 0 && onBulkDelete) || canExportCsv || canBulkAdd || canViewFormat || canAddHere ? (
     <div className="flex items-center gap-8">
       {canBulkAdd && (
-        <Button text="Bulk Deploy" version="v2" bg="primary" border="primary" color="white" onClick={() => { setBulkFile(null); setBulkModalOpen(true); }} />
+        <Button text="Bulk Deploy" version="v2" bg="primary" border="primary" color="white" onClick={() => { setBulkFile(null); setBulkVendorId(""); setBulkModalOpen(true); }} />
       )}
       {canAddHere && (
         <Button text={addBtnText || `Add ${resolvedEntity}`} version="v2" bg="primary" variant="outline" border="primary" color="white" onClick={() => handleOpenAdd(null)} />
@@ -415,12 +418,22 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
             {canBulkAdd && bulkModalOpen && (
               <Modal
                 isOpen={bulkModalOpen}
-                onClose={() => { if (!bulkUploading) { setBulkModalOpen(false); setBulkFile(null); } }}
+                onClose={() => { if (!bulkUploading) { setBulkModalOpen(false); setBulkFile(null); setBulkVendorId(""); } }}
                 title={`Bulk Add ${resolvedEntity}`}
                 size="md"
                 footer={null}
               >
                 <div className="p-16 flex flex-column gap-12">
+                  {Array.isArray(bulkVendorOptions) && bulkVendorOptions.length > 0 && (
+                    <Fields
+                      type="select"
+                      label="Select Vendor"
+                      placeholder="Select vendor (Optional)"
+                      value={bulkVendorId}
+                      options={bulkVendorOptions}
+                      onChange={(val) => setBulkVendorId(readValue(val))}
+                    />
+                  )}
                   <Fields
                     type="dragfile"
                     label={`Upload ${resolvedEntity} CSV (.csv exported from Excel)`}
@@ -442,7 +455,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
                     </div>
                   )}
                   <div className="flex items-center justify-end gap-8 mt-6">
-                    <Button text="Cancel" version="v2" bg="forth" color="gray" disabled={bulkUploading} onClick={() => { setBulkModalOpen(false); setBulkFile(null); }} />
+                    <Button text="Cancel" version="v2" bg="forth" color="gray" disabled={bulkUploading} onClick={() => { setBulkModalOpen(false); setBulkFile(null); setBulkVendorId(""); }} />
                     <Button text={bulkUploading ? "Uploading..." : "Upload CSV"} version="v2" bg="primary" color="white" icon="Upload" disabled={!bulkFile || bulkUploading} onClick={handleBulkUploadSubmit} />
                   </div>
                 </div>

@@ -270,15 +270,13 @@ const AdminDash = () => {
   return (
     <Container
       version="v0"
-      className="flex flex-column justify-between"
+      className="relative"
       style={{
         minHeight: "calc(100vh - 64px)",
         background: "radial-gradient(circle at 88% 12%, rgba(206, 214, 255, 0.55) 0%, transparent 45%), radial-gradient(circle at 12% 85%, rgba(249, 212, 236, 0.6) 0%, transparent 45%), #ffffff",
-        padding: "24px 20px 18px",
-        position: "relative",
       }}
     >
-      <div className="w-full flex flex-column" style={{ maxWidth: 760, margin: "0 auto", flex: 1, justifyContent: hasChat ? "space-between" : "center" }}>
+      <div className="w-full py-20" style={{ maxWidth: 760, margin: "0 auto", flex: 1, justifyContent: hasChat ? "space-between" : "center" }}>
         {!hasChat ? (
           <div className="flex flex-column items-center text-center" style={{ marginBottom: 42 }}>
             <h1

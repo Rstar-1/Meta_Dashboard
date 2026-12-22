@@ -15,6 +15,7 @@ const RoleVendorModule = React.memo(({ page }) => {
       : vendorCrud.tabs.filter((tab) => String(tab.value || tab.name).toLowerCase() !== "trash")),
     [isAdmin, vendorCrud.tabs],
   );
+  const isManualOrOrders = ["manual", "orders"].includes(String(vendorCrud.activeTab || "").toLowerCase());
 
   return (
     <MainLayout
@@ -24,6 +25,9 @@ const RoleVendorModule = React.memo(({ page }) => {
       pageConfig={page}
       showSidebar={false}
       showAddButton={page.name !== "leads"}
+      showBulkAdd={isManualOrOrders ? false : undefined}
+      onBulkUpload={isManualOrOrders ? undefined : vendorCrud.onBulkUpload}
+      bulkUploadFormat={isManualOrOrders ? null : vendorCrud.bulkUploadFormat}
       modalsize="sm"
       maxVisibleColumns={5}
     />
