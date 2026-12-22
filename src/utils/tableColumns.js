@@ -19,7 +19,10 @@ const fixedCol = (header, accessor, ui, width, extra = {}) =>
 const checkCol = () => fixedCol("", "checkbox", "checkbox", 40);
 
 const userCol = (header, accessor, minWidth = 160) =>
-  col(header, accessor, "profile", minWidth, { imageKey: "avatar", subKey: "mobile" });
+  col(header, accessor, "profile", minWidth, {
+    imageKey: "avatar",
+    subKey: "mobile",
+  });
 
 const auditCols = (createdW = 160, vendorW = 160) => [
   userCol("Created By", "createdby", createdW),
@@ -44,14 +47,19 @@ export const ROLECOLUMNS = [
   fixedCol("Role Name", "rolename", "badge", 125),
   fixedCol("Permissions", "permissions", "badge-list", 240),
   fixedCol("Pages", "pages", "badge-list", 240),
-  fixedCol("Users Assigned", "usersassigned", "code", 110, { className: "text-center" }),
+  fixedCol("Users Assigned", "usersassigned", "code", 110, {
+    className: "text-center",
+  }),
   ...commonTableColumns,
 ];
 
 export const USERCOLUMNS = [
   checkCol(),
   col("User ID", "id", "code", 80),
-  col("Name", "fullname", "profile", 160, { imageKey: "image", subKey: "mobile" }),
+  col("Name", "fullname", "profile", 160, {
+    imageKey: "image",
+    subKey: "mobile",
+  }),
   col("Email", "email", "text", 200),
   col("Role", "rolename", "badge", 120),
   col("Last Active", "lastActive", "date", 140),
@@ -74,9 +82,29 @@ const leadTailCols = [
   ...leadCommonColumns,
 ];
 
-export const enquiryLeadsColumns = [checkCol(), col("Lead ID", "id", "code", 90), ...auditCols(), ...leadContactCols, ...leadTailCols];
-export const manualLeadsColumns = [checkCol(), col("Lead ID", "id", "code", 90), ...auditCols(), ...leadContactCols, col("Location", "location", "text", 100), ...leadTailCols];
-export const ordersLeadsColumns = [checkCol(), col("Order ID", "id", "code", 90), ...auditCols(), col("Products", "products", "lead-products", 180), col("Quantity", "quantity", "code", 80), ...leadCommonColumns];
+export const enquiryLeadsColumns = [
+  checkCol(),
+  col("Lead ID", "id", "code", 90),
+  ...auditCols(),
+  ...leadContactCols,
+  ...leadTailCols,
+];
+export const manualLeadsColumns = [
+  checkCol(),
+  col("Lead ID", "id", "code", 90),
+  ...auditCols(),
+  ...leadContactCols,
+  col("Location", "location", "text", 100),
+  ...leadTailCols,
+];
+export const ordersLeadsColumns = [
+  checkCol(),
+  col("Order ID", "id", "code", 90),
+  ...auditCols(),
+  col("Products", "products", "lead-products", 180),
+  col("Quantity", "quantity", "code", 80),
+  ...leadCommonColumns,
+];
 
 export const leadsTableColumns = [
   checkCol(),
@@ -108,7 +136,10 @@ export const blogsTableColumns = [
   checkCol(),
   col("Blog ID", "id", "code", 90),
   ...auditCols(140, 140),
-  col("Blogs", "blogName", "profile", 100, { subKey: "description", imageKey: "image" }),
+  col("Blogs", "blogName", "profile", 100, {
+    subKey: "description",
+    imageKey: "image",
+  }),
   col("Category", "category", "badge", 240),
   col("Tags", "badges", "badge-list", 180),
   col("Comments", "comments", "code", 60, { className: "text-center" }),
@@ -119,7 +150,10 @@ export const reviewsTableColumns = [
   checkCol(),
   col("Review ID", "id", "code", 100),
   userCol("Created By", "createdby", 150),
-  col("Product / Article", "itemName", "profile", 180, { subKey: "subText", imageKey: "image" }),
+  col("Product / Article", "itemName", "profile", 180, {
+    subKey: "subText",
+    imageKey: "image",
+  }),
   col("Rating", "ratingDisplay", "code", 110),
   col("Comment", "comment", "desc", 260),
   fixedCol("Status", "isActive", "status", 80),
@@ -131,7 +165,10 @@ export const productCategoriesTableColumns = [
   checkCol(),
   col("Category ID", "id", "code", 80),
   ...auditCols(140, 140),
-  col("Product Category", "categoryName", "profile", 100, { imageKey: "avatar", subKey: "description" }),
+  col("Product Category", "categoryName", "profile", 100, {
+    imageKey: "avatar",
+    subKey: "description",
+  }),
   col("Icon Name", "iconName", "code", 80, { className: "text-center" }),
   col("Products", "count", "code", 80, { className: "text-center" }),
   ...commonTableColumns,
@@ -141,7 +178,10 @@ export const productsTableColumns = [
   checkCol(),
   col("Product ID", "id", "code", 100),
   ...auditCols(200, 160),
-  col("Product", "productName", "profile", 240, { subKey: "description", imageKey: "image" }),
+  col("Product", "productName", "profile", 240, {
+    subKey: "description",
+    imageKey: "image",
+  }),
   col("Category", "category", "badge", 140),
   col("Price", "price", "code", 110),
   col("Stock", "stock", "text", 100),
@@ -171,7 +211,10 @@ export const locationTableColumns = [
   checkCol(),
   col("Location ID", "id", "code", 90),
   ...auditCols(),
-  col("Location", "title", "profile", 180, { imageKey: "image", subKey: "pinLabel" }),
+  col("Location", "title", "profile", 180, {
+    imageKey: "image",
+    subKey: "pinLabel",
+  }),
   col("City", "city", "text", 120),
   col("Address", "address", "desc", 220),
   col("Latitude", "lat", "code", 100),
@@ -217,7 +260,12 @@ export const githubTableColumns = {
     { header: "Forks", accessor: "forks_count" },
     { header: "Open Issues", accessor: "open_issues_count" },
     { header: "Pushed", accessor: "pushedLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+    {
+      header: "Actions",
+      accessor: "actions",
+      ui: "actions",
+      allowAllRoleActions: true,
+    },
   ],
   pulls: [
     { header: "#", accessor: "number", ui: "code" },
@@ -258,21 +306,36 @@ export const hostingerTableColumns = {
     { header: "Username", accessor: "username" },
     { header: "Status", accessor: "statusLabel", ui: "status" },
     { header: "Created", accessor: "createdLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+    {
+      header: "Actions",
+      accessor: "actions",
+      ui: "actions",
+      allowAllRoleActions: true,
+    },
   ],
   domains: [
     { header: "Domain", accessor: "domain", style: { fontWeight: 600 } },
     { header: "Type", accessor: "type", ui: "badge" },
     { header: "Status", accessor: "status", ui: "status" },
     { header: "Expires", accessor: "expiryLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+    {
+      header: "Actions",
+      accessor: "actions",
+      ui: "actions",
+      allowAllRoleActions: true,
+    },
   ],
   vps: [
     { header: "Hostname", accessor: "hostname", style: { fontWeight: 600 } },
     { header: "Plan", accessor: "plan" },
     { header: "State", accessor: "state", ui: "status" },
     { header: "Specs", accessor: "specsLabel" },
-    { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+    {
+      header: "Actions",
+      accessor: "actions",
+      ui: "actions",
+      allowAllRoleActions: true,
+    },
   ],
   subscriptions: [
     { header: "Plan", accessor: "name", style: { fontWeight: 600 } },
@@ -303,18 +366,41 @@ export const hostingerTableColumns = {
 
 export const socialPostsTableColumns = [
   { header: "Post ID", accessor: "id", ui: "code" },
-  { header: "Created By", accessor: "createdBy", ui: "profile", imageKey: "avatar", subKey: "mobile" },
+  {
+    header: "Created By",
+    accessor: "createdBy",
+    ui: "profile",
+    imageKey: "avatar",
+    subKey: "mobile",
+  },
   { header: "Title", accessor: "titleDisplay", style: { fontWeight: 500 } },
   { header: "Type", accessor: "contentTypeLabel", ui: "badge" },
   { header: "Publish State", accessor: "statusLabel", ui: "status" },
   { header: "Date", accessor: "dateLabel" },
   { header: "Status", accessor: "isActive", ui: "status", collapsed: true },
-  { header: "Created Date", accessor: "createdAt", ui: "date", collapsed: true },
-  { header: "Updated Date", accessor: "updatedAt", ui: "date", collapsed: true },
-  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true },
+  {
+    header: "Created Date",
+    accessor: "createdAt",
+    ui: "date",
+    collapsed: true,
+  },
+  {
+    header: "Updated Date",
+    accessor: "updatedAt",
+    ui: "date",
+    collapsed: true,
+  },
+  {
+    header: "Actions",
+    accessor: "actions",
+    ui: "actions",
+    allowAllRoleActions: true,
+  },
 ];
 
-export const getSocialAnalyticsColumns = (metricColumns = ["Views", "Engagement"]) => [
+export const getSocialAnalyticsColumns = (
+  metricColumns = ["Views", "Engagement"],
+) => [
   { header: "Content", accessor: "title", style: { fontWeight: 500 } },
   { header: metricColumns[0], accessor: "metric1" },
   { header: metricColumns[1], accessor: "metric2" },
@@ -322,14 +408,29 @@ export const getSocialAnalyticsColumns = (metricColumns = ["Views", "Engagement"
 
 export const hrDetailColumns = [
   { header: "Status", accessor: "isActive", ui: "status", collapsed: true },
-  { header: "Created Date", accessor: "createdAt", ui: "date", collapsed: true },
-  { header: "Updated Date", accessor: "updatedAt", ui: "date", collapsed: true },
+  {
+    header: "Created Date",
+    accessor: "createdAt",
+    ui: "date",
+    collapsed: true,
+  },
+  {
+    header: "Updated Date",
+    accessor: "updatedAt",
+    ui: "date",
+    collapsed: true,
+  },
 ];
 
 export const hrCompanyTrashColumns = [
   checkCol(),
   { header: "ID", accessor: "id", ui: "code", width: 90 },
-  { header: "Company", accessor: "companyName", style: { fontWeight: 600 }, width: 200 },
+  {
+    header: "Company",
+    accessor: "companyName",
+    style: { fontWeight: 600 },
+    width: 200,
+  },
   { header: "Industry", accessor: "industry", width: 130 },
   { header: "Email", accessor: "email", width: 180 },
   { header: "Phone", accessor: "phone", width: 130 },
@@ -339,7 +440,13 @@ export const hrCompanyTrashColumns = [
 
 const hrCandidateBaseColumns = [
   checkCol(),
-  { header: "Candidate", accessor: "employeeName", ui: "profile", subKey: "contactLine", width: 230 },
+  {
+    header: "Candidate",
+    accessor: "employeeName",
+    ui: "profile",
+    subKey: "contactLine",
+    width: 230,
+  },
   { header: "Company", accessor: "companyName", width: 170 },
   { header: "Position", accessor: "position", width: 150 },
 ];
@@ -355,7 +462,12 @@ export const getHrOfferColumns = (renderOfferAction) => [
   ...hrCandidateBaseColumns,
   { header: "Salary", accessor: "salaryLabel", ui: "code", width: 130 },
   { header: "Status", accessor: "stage", ui: "badge", width: 120 },
-  { header: "Offer Letter", accessor: "offerAction", width: 150, render: renderOfferAction },
+  {
+    header: "Offer Letter",
+    accessor: "offerAction",
+    width: 150,
+    render: renderOfferAction,
+  },
   ...hrDetailColumns,
   { header: "Actions", accessor: "actions", ui: "actions", width: 110 },
 ];
@@ -372,36 +484,114 @@ export const getHrRecruitmentColumns = ({ renderStage, renderOffer } = {}) => [
 export const accountCompanyTrashColumns = [
   checkCol(),
   { header: "ID", accessor: "id", ui: "code", width: 95 },
-  { header: "Company", accessor: "companyName", style: { fontWeight: 600 }, width: 200 },
+  {
+    header: "Company",
+    accessor: "companyName",
+    style: { fontWeight: 600 },
+    width: 200,
+  },
   { header: "PAN / VAT", accessor: "panVat", ui: "code", width: 130 },
   { header: "Email", accessor: "email", width: 180 },
   { header: "Phone", accessor: "phone", width: 130 },
   ...hrDetailColumns,
-  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true, width: 110 },
+  {
+    header: "Actions",
+    accessor: "actions",
+    ui: "actions",
+    allowAllRoleActions: true,
+    width: 110,
+  },
 ];
 
 export const accountTransactionColumns = [
   checkCol(),
   { header: "ID", accessor: "id", ui: "code", width: 95 },
   { header: "Date", accessor: "dateLabel", width: 120 },
-  { header: "Company", accessor: "companyName", style: { fontWeight: 500 }, width: 175 },
+  {
+    header: "Company",
+    accessor: "companyName",
+    style: { fontWeight: 500 },
+    width: 175,
+  },
   { header: "Category", accessor: "category", width: 140 },
-  { header: "Party", accessor: "party", style: { fontWeight: 500 }, width: 190 },
+  {
+    header: "Party",
+    accessor: "party",
+    style: { fontWeight: 500 },
+    width: 190,
+  },
   { header: "Type", accessor: "type", ui: "badge", width: 105 },
   { header: "Amount", accessor: "amountLabel", ui: "code", width: 140 },
   ...hrDetailColumns,
-  { header: "Actions", accessor: "actions", ui: "actions", allowAllRoleActions: true, width: 110 },
+  {
+    header: "Actions",
+    accessor: "actions",
+    ui: "actions",
+    allowAllRoleActions: true,
+    width: 110,
+  },
 ];
 
-export const getAccountInvoiceColumns = ({ renderStatus, renderInvoiceActions } = {}) => [
+export const getAccountInvoiceColumns = ({
+  renderStatus,
+  renderInvoiceActions,
+} = {}) => [
   checkCol(),
   { header: "Invoice No.", accessor: "invoiceNo", ui: "code", width: 115 },
-  { header: "Company", accessor: "companyName", style: { fontWeight: 500 }, width: 175 },
-  { header: "Client", accessor: "client", style: { fontWeight: 500 }, width: 180 },
+  {
+    header: "Company",
+    accessor: "companyName",
+    style: { fontWeight: 500 },
+    width: 175,
+  },
+  {
+    header: "Client",
+    accessor: "client",
+    style: { fontWeight: 500 },
+    width: 180,
+  },
   { header: "Date", accessor: "dateLabel", width: 115 },
   { header: "Due", accessor: "dueDateLabel", width: 115 },
   { header: "Total", accessor: "totalLabel", ui: "code", width: 130 },
   { header: "Status", accessor: "status", width: 100, render: renderStatus },
-  { header: "Manage", accessor: "manage", width: 220, render: renderInvoiceActions },
+  {
+    header: "Manage",
+    accessor: "manage",
+    width: 220,
+    render: renderInvoiceActions,
+  },
   ...hrDetailColumns,
+];
+
+export const cmsTableColumns = [
+  checkCol(),
+  col("ID", "id", "code", 85),
+  ...auditCols(),
+  col("Page", "pageName", "text", 150, { style: { fontWeight: 600 } }),
+  fixedCol("Text", "textCount", "code", 75),
+  fixedCol("Images", "imageCount", "code", 85),
+  fixedCol("Arrays", "arrayCount", "code", 85),
+  ...commonTableColumns,
+];
+
+export const getCmsTableColumns = (onOpenContent, renderPageLink) => [
+  checkCol(),
+  col("ID", "id", "code", 85),
+  ...auditCols(),
+  {
+    header: "Page",
+    accessor: "pageName",
+    style: { fontWeight: 600, minWidth: "150px" },
+    render: renderPageLink,
+  },
+  {
+    header: "Content",
+    accessor: "manageContent",
+    style: { minWidth: "130px" },
+    render: onOpenContent,
+  },
+  fixedCol("Text", "textCount", "code", 75),
+  fixedCol("Images", "imageCount", "code", 85),
+  fixedCol("Arrays", "arrayCount", "code", 85),
+  ...commonTableColumns,
 ];

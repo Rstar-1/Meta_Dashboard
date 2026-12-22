@@ -23,6 +23,7 @@ import {
   accountTransactionReducer,
   accountInvoiceReducer,
 } from "./accountSlice.js";
+import cmsReducer from "./cmsSlice.js";
 
 // Re-export individual reducers
 export {
@@ -43,6 +44,7 @@ export {
   accountCompanyReducer,
   accountTransactionReducer,
   accountInvoiceReducer,
+  cmsReducer,
   reviewReducer,
 };
 
@@ -65,6 +67,7 @@ export {
   accountTransactionSlice,
   accountInvoiceSlice,
 } from "./accountSlice.js";
+export { cmsSlice } from "./cmsSlice.js";
 
 // Combined reducer map for Redux store configuration
 export const featureReducers = {
@@ -85,6 +88,7 @@ export const featureReducers = {
   accountCompanies: accountCompanyReducer,
   accountTransactions: accountTransactionReducer,
   accountInvoices: accountInvoiceReducer,
+  cmsPages: cmsReducer,
   reviews: reviewReducer,
 };
 
@@ -103,6 +107,7 @@ export * from "./locationSlice.js";
 export * from "./schedulerSlice.js";
 export * from "./hrSlice.js";
 export * from "./accountSlice.js";
+export * from "./cmsSlice.js";
 
 // Disambiguate shared exports between authSlice and userSlice
 export { resetPassword, useResetPasswordMutation } from "./authSlice.js";

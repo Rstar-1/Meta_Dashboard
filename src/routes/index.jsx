@@ -49,6 +49,7 @@ const AppRoutes = () => {
             <Route path="overview/blog-category" element={<Vendor />} />
             <Route path="overview/seo" element={<Vendor />} />
             <Route path="overview/leads" element={<Vendor />} />
+            <Route path="overview/cms" element={<Vendor />} />
             <Route path="management/manager" element={<Manager />} />
             <Route path="overview/manager" element={<Manager />} />
             <Route path="management/hr" element={<HR />} />

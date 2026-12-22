@@ -3,6 +3,7 @@ import React from "react";
 import Icon from "./../common/Icon";
 import Button from "./../common/Button";
 import Tab from "./../common/Tab";
+import { Image } from "./../common/Image";
 import { resolveImagePath } from "../../utils/imageResolver";
 import {
   MONTH_NAMES,
@@ -692,12 +693,21 @@ const QuantityField = React.memo(({ value, defaultValue, onChange, version, erro
 });
 QuantityField.displayName = "QuantityField";
 
+const FILE_BLOB_CACHE = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+const isBlobLike = (item) =>
+  (typeof File !== "undefined" && item instanceof File) ||
+  (typeof Blob !== "undefined" && item instanceof Blob);
+
 const getPreviewSrc = (item) => {
   if (!item) return "";
   if (typeof item === "string") return resolveImagePath(item);
-  if (item instanceof File || item instanceof Blob) {
+  if (isBlobLike(item)) {
+    const cached = FILE_BLOB_CACHE?.get(item);
+    if (cached) return cached;
     try {
-      return URL.createObjectURL(item);
+      const url = URL.createObjectURL(item);
+      FILE_BLOB_CACHE?.set(item, url);
+      return url;
     } catch {
       return "";
     }
@@ -782,6 +792,31 @@ const BulkImageField = React.memo(({ value, onChange, cols = 3, max = 5, helperT
 });
 BulkImageField.displayName = "BulkImageField";
 
+const isSwitchTrue = (v) => v === true || v === "true" || v === 1 || v === "1";
+
+const SwitchToggle = ({ checked, onToggle }) => {
+  const isChecked = Boolean(checked);
+  return (
+    <div
+      onClick={() => onToggle?.(!isChecked)}
+      className={`relative cursor-pointer rounded-20 ${isChecked ? "bg-success" : "bg-gray"}`}
+      style={{ display: "inline-block", width: "45px", height: "23px", transition: "background-color 0.2s ease-in-out", marginTop: "4px" }}
+    >
+      <span
+        className="absolute bg-white rounded-full"
+        style={{
+          top: "3px",
+          left: isChecked ? "25px" : "3px",
+          width: "17px",
+          height: "17px",
+          boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
+          transition: "left 0.2s ease-in-out",
+        }}
+      />
+    </div>
+  );
+};
+
 const BulkInputsField = React.memo(
   ({
     value,
@@ -798,22 +833,35 @@ const BulkInputsField = React.memo(
     secondInputMin,
     secondInputPlaceholder = "",
     addText = "Add Item",
+    cols = 1,
+    showAdd = true,
+    showHeaders = true,
+    showRemove = true,
     tabs = [],
     className = "",
     clsInput = "text-gray w-full mini-text",
     style = {},
   }) => {
-    const defaultSecond = secondInputType === "number" ? 1 : "";
+    const defaultSecond = secondInputType === "number" ? 1 : secondInputType === "switch" ? false : "";
 
     const items = React.useMemo(() => {
-      if (!Array.isArray(value) || !value.length) return [{ [firstInputName]: "", [secondInputName]: defaultSecond }];
+      if (!Array.isArray(value) || !value.length) {
+        return showAdd ? [{ [firstInputName]: "", [secondInputName]: defaultSecond }] : [];
+      }
       return value.map((it) => {
         if (typeof it === "string") {
           const idx = it.indexOf(":");
           const second = idx !== -1 ? it.slice(idx + 1).trim() : "";
           return {
             [firstInputName]: (idx !== -1 ? it.slice(0, idx) : it).trim(),
-            [secondInputName]: idx !== -1 ? (secondInputType === "number" ? Number(second) || 1 : second) : defaultSecond,
+            [secondInputName]:
+              idx !== -1
+                ? secondInputType === "switch"
+                  ? isSwitchTrue(second)
+                  : secondInputType === "number"
+                    ? Number(second) || 1
+                    : second
+                : defaultSecond,
           };
         }
         if (it && typeof it === "object") {
@@ -822,12 +870,17 @@ const BulkInputsField = React.memo(
           const secondVal = it[secondInputName] ?? defaultSecond;
           return {
             [firstInputName]: firstVal != null ? String(firstVal) : "",
-            [secondInputName]: secondInputType === "number" ? Number(secondVal) || 1 : String(secondVal || ""),
+            [secondInputName]:
+              secondInputType === "switch"
+                ? isSwitchTrue(secondVal)
+                : secondInputType === "number"
+                  ? Number(secondVal) || 1
+                  : String(secondVal || ""),
           };
         }
         return { [firstInputName]: "", [secondInputName]: defaultSecond };
       });
-    }, [value, firstInputName, secondInputName, secondInputType, defaultSecond]);
+    }, [value, firstInputName, secondInputName, secondInputType, defaultSecond, showAdd]);
 
     const [activeGroup, setActiveGroup] = React.useState("");
 
@@ -868,6 +921,20 @@ const BulkInputsField = React.memo(
     }, [items, hasTabs, currentTabCfg, tabs, firstInputName, getTabVal]);
 
     const renderCell = (cfg, itemVal, idx, width) => {
+      if (cfg.type === "label") {
+        return (
+          <span className="small-text font-500 text-dark flex-1" style={{ width }}>
+            {itemVal || "—"}
+          </span>
+        );
+      }
+      if (cfg.type === "switch") {
+        return (
+          <div className="flex items-center" style={{ width }}>
+            <SwitchToggle checked={Boolean(itemVal)} onToggle={(next) => handleSpecChange(idx, cfg.name, next)} />
+          </div>
+        );
+      }
       if (cfg.type === "select") {
         return (
           <SelectMenu
@@ -905,44 +972,63 @@ const BulkInputsField = React.memo(
       );
     };
 
+    const isGrid = cols > 1;
+    const isLabelList = firstInputType === "label" && !isGrid;
+    const gridClass = isGrid
+      ? `grid-cols-${cols} md-grid-cols-2 sm-grid-cols-1 gap-10`
+      : isLabelList
+        ? "grid-cols-1"
+        : "grid-cols-1 gap-8";
+
     return (
-      <div className={`border-tertiary rounded-5 bg-white p-14 ${className}`.trim()}>
+      <div className={`${isLabelList ? "bg-white rounded-5 border-ec px-15" : ""} ${className}`.trim()}>
         {hasTabs && (
           <Tab version="v1" tabs={tabs} activeTab={currentGroup} onChange={setActiveGroup} className="mb-12" />
         )}
-        <div className="grid-cols-1 gap-8 mb-12">
-          <div className="flex items-center gap-8 mini-text text-gray font-600">
-            <div className="w-50">{firstInputLabel}</div>
-            <div className="w-50">{secondInputLabel}</div>
-            <div style={{ width: 30 }} />
-          </div>
-          {visibleEntries.map(({ item, origIdx }, viewIdx) => (
-            <div key={origIdx} className="flex items-center gap-8 relative" style={{ zIndex: visibleEntries.length + 10 - viewIdx }}>
-              {renderCell(
-                { name: firstInputName, label: firstInputLabel, type: firstInputType, options: firstInputOptions, placeholder: firstInputPlaceholder },
-                item[firstInputName],
-                origIdx,
-                firstInputType === "select" ? "100%" : "50%",
-              )}
-              {renderCell(
-                { name: secondInputName, label: secondInputLabel, type: secondInputType, options: secondInputOptions, min: secondInputMin, placeholder: secondInputPlaceholder },
-                item[secondInputName],
-                origIdx,
-                "50%",
-              )}
-              <Button
-                type="button"
-                version="icon"
-                icon="Trash"
-                bg="white"
-                onClick={() => onChange?.(items.filter((_, i) => i !== origIdx))}
-                style={{ color: "var(--danger)" }}
-                title="Remove Item"
-              />
-            </div>
-          ))}
+        <div className={`${gridClass}${showAdd ? " mb-12" : ""}`}>
+          {visibleEntries.length === 0 ? (
+            <p className="mini-text text-gray py-10">No config entries found.</p>
+          ) : (
+            visibleEntries.map(({ item, origIdx }, viewIdx) => (
+              <div
+                key={origIdx}
+                className={
+                  isLabelList
+                    ? `flex items-center justify-between gap-8 relative py-12${viewIdx < visibleEntries.length - 1 ? " bordb" : ""}`
+                    : "flex items-center gap-8 relative bg-forth p-8 rounded-5 border-ec"
+                }
+                style={{ zIndex: visibleEntries.length + 10 - viewIdx }}
+              >
+                {renderCell(
+                  { name: firstInputName, label: firstInputLabel, type: firstInputType, options: firstInputOptions, placeholder: firstInputPlaceholder },
+                  item[firstInputName],
+                  origIdx,
+                  firstInputType === "select" || isGrid ? "100%" : isLabelList ? "auto" : "50%",
+                )}
+                {renderCell(
+                  { name: secondInputName, label: secondInputLabel, type: secondInputType, options: secondInputOptions, min: secondInputMin, placeholder: secondInputPlaceholder },
+                  item[secondInputName],
+                  origIdx,
+                  secondInputType === "switch" && (isGrid || isLabelList) ? "auto" : "100%",
+                )}
+                {showRemove && (
+                  <Button
+                    type="button"
+                    version="icon"
+                    icon="Trash"
+                    bg="white"
+                    onClick={() => onChange?.(items.filter((_, i) => i !== origIdx))}
+                    style={{ color: "var(--danger)", flexShrink: 0 }}
+                    title="Remove Item"
+                  />
+                )}
+              </div>
+            ))
+          )}
         </div>
-        <Button text={addText} type="button" variant="outline" bg="primary" version="v2" icon="Plus" onClick={handleSpecAdd} />
+        {showAdd && (
+          <Button text={addText} type="button" variant="outline" bg="primary" version="v2" icon="Plus" onClick={handleSpecAdd} />
+        )}
       </div>
     );
   },
@@ -1005,22 +1091,47 @@ const BulkBadgeField = React.memo(({ value, onChange, label, placeholder, addTex
 });
 BulkBadgeField.displayName = "BulkBadgeField";
 
+const getFileLabel = (file) => {
+  if (isBlobLike(file)) return file.name || "Uploaded file";
+  if (typeof file === "string") {
+    return file.startsWith("data:") ? "Cover Image" : file.split("/").pop()?.split("?")[0] || "Cover Image";
+  }
+  return "Selected File";
+};
+
+const getListSignature = (list) =>
+  list.map((f) => (isBlobLike(f) ? `${f.name}:${f.size}:${f.lastModified}` : String(f))).join("|");
+
 const DragFileField = React.memo(({ value, onChange, multiple = true, accept, label, style }) => {
   const [isDragging, setIsDragging] = React.useState(false);
+  const [pending, setPending] = React.useState(null);
   const fileInputRef = React.useRef(null);
-  const filesList = React.useMemo(() => cleanItemList(value), [value]);
 
-  const emitFiles = (list) => {
+  const externalFiles = React.useMemo(() => cleanItemList(value), [value]);
+  const propSig = React.useMemo(() => getListSignature(externalFiles), [externalFiles]);
+  const isOptimistic = Boolean(pending && pending.fromSig === propSig);
+  const filesList = isOptimistic ? pending.files : externalFiles;
+
+  const emitFiles = React.useCallback((list) => {
     if (!list?.length) return;
-    const arr = [...list];
-    onChange?.(multiple ? arr : arr.slice(0, 1));
-  };
+    const arr = Array.from(list);
+    const picked = multiple ? arr : arr.slice(0, 1);
+    setPending({ fromSig: propSig, files: picked });
+    onChange?.(picked);
+  }, [multiple, onChange, propSig]);
 
-  const handleDrag = (e, state) => {
+  const handleDrag = React.useCallback((e, state) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(state);
-  };
+  }, []);
+
+  const handleRemove = React.useCallback((index) => {
+    const next = filesList.filter((_, i) => i !== index);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setPending({ fromSig: propSig, files: next });
+    onChange?.(multiple ? next : next.length ? next : "");
+  }, [filesList, multiple, onChange, propSig]);
 
   return (
     <div
@@ -1059,16 +1170,8 @@ const DragFileField = React.memo(({ value, onChange, multiple = true, accept, la
             {multiple ? `Selected Files (${filesList.length})` : "Cover Image"}
           </div>
           {filesList.map((file, index) => {
-            const isFileObj = file instanceof File || (typeof Blob !== "undefined" && file instanceof Blob);
+            const isFileObj = isBlobLike(file);
             const previewUrl = getPreviewSrc(file);
-            const displayName = isFileObj
-              ? file.name || "Uploaded file"
-              : typeof file === "string"
-                ? file.startsWith("data:")
-                  ? "Cover Image"
-                  : file.split("/").pop()?.split("?")[0] || "Cover Image"
-                : "Selected File";
-
             return (
               <div
                 key={index}
@@ -1076,31 +1179,24 @@ const DragFileField = React.memo(({ value, onChange, multiple = true, accept, la
                 style={{ border: "1px solid #e5e7eb", borderRadius: "8px", padding: "8px 12px", color: "#1f2937" }}
               >
                 <div className="flex items-center gap-8" style={{ overflow: "hidden" }}>
-                  {previewUrl && (isFileObj ? file.type?.startsWith("image/") : true) ? (
-                    <img
+                  {previewUrl && (!isFileObj || file.type?.startsWith("image/")) ? (
+                    <Image
                       src={previewUrl}
                       alt="Cover preview"
-                      referrerPolicy="no-referrer"
+                      loading="eager"
                       style={{ width: "36px", height: "36px", borderRadius: "5px", objectFit: "cover", flexShrink: 0 }}
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
                     />
                   ) : (
                     <Icon name="File" width="16" height="16" stroke="currentColor" style={{ color: "#6b7280", flexShrink: 0 }} />
                   )}
-                  <span style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>{displayName}</span>
+                  <span style={{ textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>{getFileLabel(file)}</span>
                   {isFileObj && file.size ? (
                     <span style={{ color: "#9ca3af", fontSize: "11px", flexShrink: 0 }}>({(file.size / 1024).toFixed(1)} KB)</span>
                   ) : null}
                 </div>
                 <button
                   type="button"
-                  onClick={() => {
-                    const next = filesList.filter((_, i) => i !== index);
-                    if (fileInputRef.current) fileInputRef.current.value = "";
-                    onChange?.(multiple ? next : next.length ? next : "");
-                  }}
+                  onClick={() => handleRemove(index)}
                   className="flex items-center justify-center cursor-pointer border-0"
                   style={{ background: "none", color: "#9ca3af", padding: "4px", borderRadius: "4px" }}
                   title="Remove file"
@@ -1563,28 +1659,8 @@ const Fields = React.memo(
         case "radio":
           return <SelectionGroup type={type} options={options} value={value} onChange={onChange} position={position} />;
 
-        case "switch": {
-          const isChecked = Boolean(value);
-          return (
-            <div
-              onClick={() => onChange?.(!isChecked)}
-              className={`relative cursor-pointer rounded-20 ${isChecked ? "bg-success" : "bg-gray"}`}
-              style={{ display: "inline-block", width: "45px", height: "23px", transition: "background-color 0.2s ease-in-out", marginTop: "4px" }}
-            >
-              <span
-                className="absolute bg-white rounded-full"
-                style={{
-                  top: "3px",
-                  left: isChecked ? "25px" : "3px",
-                  width: "17px",
-                  height: "17px",
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
-                  transition: "left 0.2s ease-in-out",
-                }}
-              />
-            </div>
-          );
-        }
+        case "switch":
+          return <SwitchToggle checked={Boolean(value)} onToggle={onChange} />;
 
         case "file": {
           const hasFile = Boolean(value?.length);
@@ -1735,6 +1811,10 @@ const Fields = React.memo(
               secondInputMin={props.secondInputMin}
               secondInputPlaceholder={props.secondInputPlaceholder}
               addText={props.addText}
+              cols={props.cols}
+              showAdd={props.showAdd}
+              showHeaders={props.showHeaders}
+              showRemove={props.showRemove}
               tabs={props.tabs}
               clsInput={clsInput}
               className={className}

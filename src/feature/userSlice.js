@@ -34,6 +34,20 @@ export {
   useUpdateProfileMutation,
 };
 
+const normalizeUserConfig = (raw) => {
+  if (Array.isArray(raw)) {
+    return raw
+      .filter((c) => c && typeof c === "object" && String(c.name || c.key || "").trim())
+      .map((c) => ({ name: String(c.name || c.key).trim(), value: Boolean(c.value === true || c.value === "true" || c.value === 1 || c.value === "1") }));
+  }
+  if (raw && typeof raw === "object") {
+    return Object.entries(raw)
+      .filter(([k]) => String(k).trim())
+      .map(([k, v]) => ({ name: String(k).trim(), value: Boolean(v) }));
+  }
+  return [];
+};
+
 export const normalizeUser = (u) => {
   if (!u || typeof u !== "object") return u;
   const id = u.id || (u._id?.$oid ? u._id.$oid : u._id) || "";
@@ -47,6 +61,8 @@ export const normalizeUser = (u) => {
     email: (u.email || "").toLowerCase().trim(),
     mobile: u.mobile || u.phone || "",
     image: u.image || u.avatar || "",
+    alternatelogo: u.alternatelogo || u.alternateLogo || "",
+    config: normalizeUserConfig(u.config),
     roleId: u.roleId?._id || u.roleId || "",
     rolename,
     roleName: rolename,

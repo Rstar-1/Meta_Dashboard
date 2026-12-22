@@ -175,6 +175,9 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
   const handleSidebarClick = React.useCallback((item) => {
     setCurrentPage(1);
     setSelectedIds([]);
+    setSearchQuery("");
+    setStatusFilter("all");
+    setFilterValues({});
     if (onSidebarItemClick) return onSidebarItemClick(item);
     const nextKey = item?.key || item?.name || "";
     const nextSec = findMatch(sections, nextKey, ["name", "layoutSidebar"]);

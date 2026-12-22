@@ -13,6 +13,7 @@ import {
   reviewsTableColumns,
   scheduleTableColumns,
   seoTableColumns,
+  cmsTableColumns,
 } from "./tableColumns";
 
 const locationTabs = [
@@ -474,6 +475,31 @@ export const DEFAULT_PAGE = [
             table: true,
             filter: [],
             columns: seoTableColumns,
+          },
+        ],
+      },
+      {
+        layoutSidebar: "CMS",
+        name: "cms",
+        icon: "Box",
+        title: "CMS",
+        description: "Manage CMS information",
+        tabs: [
+          {
+            name: "cms",
+            icon: "Box",
+            title: "CMS",
+            table: true,
+            filter: ["status", "id"],
+            columns: cmsTableColumns,
+          },
+          {
+            name: "trash",
+            icon: "Box",
+            title: "Trash",
+            table: true,
+            filter: [],
+            columns: cmsTableColumns,
           },
         ],
       },
@@ -995,6 +1021,28 @@ export const VENDOR_PAGE = [
             table: true,
             filter: ["status", "id"],
             columns: ordersLeadsColumns,
+          },
+        ],
+      },
+    ],
+  },
+  {
+    name: "cms",
+    path: "/overview/cms",
+    icon: "CMS",
+    title: "CMS",
+    description: "Manage CMS pages and dynamic content",
+    category: "Overview",
+    layout: [
+      {
+        layoutTabs: [
+          {
+            name: "cms",
+            icon: "CMS",
+            title: "Pages",
+            table: true,
+            filter: ["status", "id"],
+            columns: cmsTableColumns,
           },
         ],
       },

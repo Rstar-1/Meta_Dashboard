@@ -16,6 +16,8 @@ import { getBlogCategoriesApi } from "../../../api/endpoints/blogCategoryApi";
 import { getProductsApi } from "../../../api/endpoints/productApi";
 import { bulkUploadEmployeesApi, exportEmployeesCsvApi, getCompaniesApi, getEmployeesApi, sendCandidateOfferApi } from "../../../api/endpoints/hrApi";
 import { useCompanies, useEmployees } from "../../../feature/hrSlice";
+import { useCmsPages } from "../../../feature/cmsSlice";
+import { getCmsTableColumns } from "../../../utils/tableColumns";
 import { BULK_UPLOAD_FORMATS } from "../../../utils/apiData";
 import {
   applyAuditFields,
@@ -318,6 +320,11 @@ export const useUserCrud = () => {
     const id = getId(editingItem);
     const matchedRole = visibleRoles.find((r) => low(r.rolename || r.name) === low(fd.role));
     const payload = { ...fd, ...(matchedRole?._id ? { roleId: matchedRole._id } : {}) };
+    if (Array.isArray(payload.config)) {
+      payload.config = payload.config
+        .filter((c) => c && String(c.name || "").trim())
+        .map((c) => ({ name: String(c.name).trim(), value: Boolean(c.value) }));
+    }
     if (id && !payload.password) delete payload.password;
 
     const rawImg = Array.isArray(payload.image) ? payload.image[0] : payload.image;
@@ -469,19 +476,77 @@ export const useVendorCrud = (initialSectionKey, { withSidebarCounts = true } = 
   React.useEffect(() => { refreshSidebarCounts(); }, [refreshSidebarCounts]);
 
   const { handleFetch, page, setLeadCategory, setSelectedVendor, setSelectedCategoryId } = catalog;
+  const isCms = sectionKey === "cms";
+  const {
+    pages: rawCmsPages = [],
+    loading: cmsLoading,
+    getCmsPages,
+    addCmsPage,
+    editCmsPage,
+    removeCmsPage,
+    bulkRemoveCmsPages,
+  } = useCmsPages();
+  const [cmsPageId, setCmsPageId] = React.useState(null);
+  const [cmsSaving, setCmsSaving] = React.useState(false);
+  const [cmsVendorFilter, setCmsVendorFilter] = React.useState("all");
+  const [cmsBlockModal, setCmsBlockModal] = React.useState({ open: false, field: null });
+  const { vendorOptions: cmsVendorOptions } = useUserLookup(currentUser);
+
+  const loadCmsPages = React.useCallback(() => {
+    getCmsPages({ limit: "all", isDeleted: "all" }).catch(() => {});
+  }, [getCmsPages]);
+
   React.useEffect(() => {
+    loadCmsPages();
+    const onRealtime = (e) => {
+      if (e?.detail?.entityType === "CmsPage") loadCmsPages();
+    };
+    window.addEventListener("realtime-entity-updated", onRealtime);
+    window.addEventListener("notification-action-completed", loadCmsPages);
+    return () => {
+      window.removeEventListener("realtime-entity-updated", onRealtime);
+      window.removeEventListener("notification-action-completed", loadCmsPages);
+    };
+  }, [loadCmsPages]);
+
+  const scopedCmsPages = React.useMemo(
+    () => (isAdmin ? rawCmsPages : rawCmsPages.filter((p) => isOwnerOrAssignedVendor(p, currentUser))),
+    [rawCmsPages, isAdmin, currentUser],
+  );
+  const activeCmsPages = React.useMemo(() => scopedCmsPages.filter((p) => !p.isDeleted), [scopedCmsPages]);
+  const trashCmsPages = React.useMemo(() => scopedCmsPages.filter((p) => p.isDeleted), [scopedCmsPages]);
+  const selectedCmsPage = React.useMemo(
+    () => activeCmsPages.find((p) => String(getId(p)) === String(cmsPageId)) || null,
+    [activeCmsPages, cmsPageId],
+  );
+
+  React.useEffect(() => {
+    if (isCms) {
+      loadCmsPages();
+      return;
+    }
     handleFetch({ page, limit: 100, isDeleted: catalogTab === "trash" });
-  }, [handleFetch, catalogSection, catalogTab, page]);
+  }, [isCms, loadCmsPages, handleFetch, catalogSection, catalogTab, page]);
 
   const sidebarItems = React.useMemo(
-    () => sections.map((s) => ({ key: s.name, name: s.layoutSidebar || s.title, title: s.title, description: s.description, icon: s.icon || "Box", count: sidebarCounts[s.name] ?? 0 })),
-    [sections, sidebarCounts],
+    () =>
+      sections.map((s) => ({
+        key: s.name,
+        name: s.layoutSidebar || s.title,
+        title: s.title,
+        description: s.description,
+        icon: s.icon || "Box",
+        count: s.name === "cms" ? activeCmsPages.length : (sidebarCounts[s.name] ?? 0),
+      })),
+    [sections, sidebarCounts, activeCmsPages.length],
   );
 
   const onSidebarItemClick = React.useCallback((item) => {
     const next = sections.find((s) => low(s.name) === low(item?.key || item?.name)) || sections[0];
     setSectionKey(next?.name || "product");
     setActiveTab(next?.tabs?.[0]?.name || "all");
+    setCmsPageId(null);
+    setCmsBlockModal({ open: false, field: null });
     setLeadCategory(null);
     setSelectedVendor(null);
     setSelectedCategoryId(null);
@@ -490,6 +555,8 @@ export const useVendorCrud = (initialSectionKey, { withSidebarCounts = true } = 
   const onTabChange = React.useCallback((nextTab) => {
     const rawKey = activeSection.tabs?.find((t) => (TAB_MAP[low(t.name)] || low(t.name)) === low(nextTab))?.name || nextTab;
     setActiveTab(rawKey);
+    setCmsPageId(null);
+    setCmsBlockModal({ open: false, field: null });
     setLeadCategory(null);
     setSelectedVendor(null);
     setSelectedCategoryId(null);
@@ -542,6 +609,242 @@ export const useVendorCrud = (initialSectionKey, { withSidebarCounts = true } = 
       showToast(err?.message || "Failed to delete items", "error");
     }
   }, [catalog, handleFetch, page, catalogTab]);
+
+  const cmsIsTrash = low(catalogTab) === "trash";
+  const cmsRows = React.useMemo(
+    () =>
+      (cmsIsTrash ? trashCmsPages : activeCmsPages).filter((p) => {
+        if (isAdmin && cmsVendorFilter !== "all") {
+          const vid = String(p.vendorBy?._id || p.vendorBy?.id || p.vendorBy || "");
+          if (vid !== String(cmsVendorFilter)) return false;
+        }
+        return true;
+      }),
+    [cmsIsTrash, trashCmsPages, activeCmsPages, isAdmin, cmsVendorFilter],
+  );
+
+  const openCmsPage = React.useCallback((row) => {
+    setCmsPageId(String(getId(row)));
+    setCmsBlockModal((p) => ({ open: true, field: null, key: (p?.key || 0) + 1 }));
+  }, []);
+
+  const closeCmsPage = React.useCallback(() => {
+    setCmsPageId(null);
+    setCmsBlockModal({ open: false, field: null, key: 0 });
+  }, []);
+
+  const onOpenCmsAdd = React.useCallback(() => setCmsBlockModal((p) => ({ open: true, field: null, key: (p?.key || 0) + 1 })), []);
+  const onOpenCmsEdit = React.useCallback((field) => setCmsBlockModal((p) => ({ open: true, field, key: (p?.key || 0) + 1 })), []);
+  const onCloseCmsModal = React.useCallback(() => setCmsBlockModal((p) => ({ open: true, field: null, key: (p?.key || 0) + 1 })), []);
+
+  const onCmsRestore = React.useCallback(async (row) => {
+    const id = getId(row);
+    if (!id) return;
+    try {
+      await editCmsPage(id, { isDeleted: false });
+      showToast("Page restored!", "success");
+      loadCmsPages();
+    } catch (err) {
+      showToast(err?.message || "Failed to restore page", "error");
+    }
+  }, [editCmsPage, loadCmsPages]);
+
+  const cmsColumns = React.useMemo(() => {
+    const cols = getCmsTableColumns(
+      (row) =>
+        cmsIsTrash ? (
+          <Button text="Restore" icon="Refresh" version="v0" variant="outline" border="#cbd5e1" color="dark" onClick={() => onCmsRestore(row)} />
+        ) : (
+          <Button text="Edit content" version="v0" variant="outline" border="#cbd5e1" color="dark" onClick={() => openCmsPage(row)} />
+        ),
+      (row) =>
+        cmsIsTrash ? (
+          <span className="small-text font-600 text-dark">{row.pageName}</span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => openCmsPage(row)}
+            className="small-text font-600 text-primary cursor-pointer"
+            style={{ background: "transparent", border: "none", padding: 0, textAlign: "left" }}
+          >
+            {row.pageName}
+          </button>
+        ),
+    );
+    return isAdmin
+      ? cols
+      : cols.filter((c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && low(c?.header) !== "vendor");
+  }, [cmsIsTrash, openCmsPage, onCmsRestore, isAdmin]);
+
+  const cmsFormFields = React.useCallback(({ editingItem } = {}) => {
+    const vendorVal = String(editingItem?.vendorBy?._id || editingItem?.vendorBy?.id || editingItem?.vendorBy || "");
+    const list = [
+      {
+        name: "pageName",
+        label: "Page Name",
+        type: "text",
+        required: true,
+        defaultValue: editingItem?.pageName || editingItem?.name || "",
+        placeholder: "e.g. Home, About, Contact",
+      },
+    ];
+    if (isAdmin && cmsVendorOptions.length > 0) {
+      list.push({
+        name: "vendorBy",
+        label: "Vendor (Optional)",
+        type: "select",
+        defaultValue: vendorVal,
+        options: [{ label: "Select", value: "" }, ...cmsVendorOptions],
+      });
+    }
+    if (isAdmin) {
+      list.push({
+        name: "isActive",
+        label: "Published Status",
+        type: "switch",
+        defaultValue: editingItem?.isActive !== undefined ? Boolean(editingItem.isActive) : true,
+      });
+    }
+    return list;
+  }, [isAdmin, cmsVendorOptions]);
+
+  const cmsFilterFields = React.useMemo(() => {
+    if (!isAdmin || cmsVendorOptions.length === 0) return [];
+    const pick = (fn) => (val) => fn(typeof val === "string" ? val : val?.target?.value ?? val?.value ?? "all");
+    return [
+      {
+        name: "cmsVendor",
+        type: "select",
+        label: "Vendor",
+        value: cmsVendorFilter,
+        onChange: pick(setCmsVendorFilter),
+        options: [{ label: "All Vendors", value: "all" }, ...cmsVendorOptions],
+      },
+    ];
+  }, [isAdmin, cmsVendorOptions, cmsVendorFilter]);
+
+  const handleSaveCmsFields = React.useCallback(async (nextFields) => {
+    if (!selectedCmsPage) return;
+    setCmsSaving(true);
+    try {
+      await editCmsPage(String(getId(selectedCmsPage)), { fields: nextFields });
+      showToast("Page content saved", "success");
+    } catch (err) {
+      showToast(err?.message || "Failed to save page content", "error");
+    } finally {
+      setCmsSaving(false);
+    }
+  }, [selectedCmsPage, editCmsPage]);
+
+  const onCmsSubmit = React.useCallback(async (fd, editingItem) => {
+    const id = getId(editingItem);
+    try {
+      const payload = {
+        ...fd,
+        isActive: isAdmin
+          ? fd.isActive !== undefined
+            ? Boolean(fd.isActive)
+            : true
+          : Boolean(editingItem?.isActive),
+        ...(!id && currentUserId ? { createdBy: currentUserId } : {}),
+        ...(isAdmin ? {} : { vendorBy: null }),
+      };
+      await (id ? editCmsPage(id, payload) : addCmsPage(payload));
+      showToast(`Page ${id ? "updated" : "created"} successfully!`, "success");
+      loadCmsPages();
+    } catch (err) {
+      showToast(err?.message || "Failed to save page", "error");
+    }
+  }, [isAdmin, currentUserId, addCmsPage, editCmsPage, loadCmsPages]);
+
+  const onCmsDelete = React.useCallback(async (row) => {
+    const id = getId(row);
+    if (!id) return;
+    try {
+      await removeCmsPage(id, Boolean(row?.isDeleted || cmsIsTrash));
+      showToast(row?.isDeleted ? "Page removed permanently!" : "Page moved to trash!", "success");
+      loadCmsPages();
+    } catch (err) {
+      showToast(err?.message || "Failed to delete page", "error");
+    }
+  }, [removeCmsPage, cmsIsTrash, loadCmsPages]);
+
+  const onCmsBulkDelete = React.useCallback(async (ids, permanent) => {
+    try {
+      await bulkRemoveCmsPages({ ids, permanent: Boolean(permanent) });
+      showToast(`${ids.length} page(s) ${permanent ? "removed permanently" : "moved to trash"}!`, "success");
+      loadCmsPages();
+    } catch (err) {
+      showToast(err?.message || "Bulk delete failed", "error");
+    }
+  }, [bulkRemoveCmsPages, loadCmsPages]);
+
+  const isEditingCmsContent = Boolean(selectedCmsPage && !cmsIsTrash);
+
+  const cmsEditorProps = React.useMemo(
+    () =>
+      isEditingCmsContent
+        ? {
+            page: selectedCmsPage,
+            saving: cmsSaving,
+            modalState: cmsBlockModal,
+            onCloseModal: onCloseCmsModal,
+            onOpenAdd: onOpenCmsAdd,
+            onOpenEdit: onOpenCmsEdit,
+            onSaveFields: handleSaveCmsFields,
+          }
+        : null,
+    [isEditingCmsContent, selectedCmsPage, cmsSaving, cmsBlockModal, onCloseCmsModal, onOpenCmsAdd, onOpenCmsEdit, handleSaveCmsFields],
+  );
+
+  if (isCms) {
+    return {
+      data: cmsRows,
+      loading: cmsLoading,
+      columns: cmsColumns,
+      tabs: [
+        { name: "Pages", value: "cms", count: activeCmsPages.length },
+        ...(isAdmin ? [{ name: "Trash", value: "trash", count: trashCmsPages.length }] : []),
+      ],
+      filterFields: cmsFilterFields,
+      hasActiveFilters: cmsVendorFilter !== "all" ? true : undefined,
+      onClearAllFilters: cmsVendorFilter !== "all" ? () => setCmsVendorFilter("all") : undefined,
+      sidebarItems,
+      selectedSidebarItem: sectionKey,
+      onSidebarItemClick,
+      activeTab: catalogTab,
+      onTabChange,
+      entityName: "Page",
+      addBtnText: "Add page",
+      itemName: "pages",
+      tableTitle: cmsIsTrash ? "Deleted Pages" : `Pages (${cmsRows.length})`,
+      tableSubtitle: cmsIsTrash ? "Restore or permanently remove pages" : "Home, About and other site pages",
+      formFields: cmsFormFields,
+      onFormChange,
+      onSubmitForm: onCmsSubmit,
+      onDelete: onCmsDelete,
+      onBulkDelete: onCmsBulkDelete,
+      showTabControls: !isEditingCmsContent,
+      showTable: !isEditingCmsContent,
+      showAddButton: !isEditingCmsContent,
+      showFilterBar: !isEditingCmsContent,
+      headerTitle: isEditingCmsContent ? selectedCmsPage.pageName : undefined,
+      headerSub: isEditingCmsContent ? (
+        <button
+          type="button"
+          onClick={closeCmsPage}
+          className="mini-text text-primary font-500 cursor-pointer"
+          style={{ background: "transparent", border: "none", padding: 0 }}
+        >
+          ← Back to Pages · {selectedCmsPage.slug}
+        </button>
+      ) : undefined,
+      quickAction: isEditingCmsContent ? (
+        <Button text="+ Add content" version="v2" bg="primary" color="white" onClick={onOpenCmsAdd} />
+      ) : undefined,
+      cmsEditorProps,
+    };
+  }
 
   return {
     data: catalog.rows,

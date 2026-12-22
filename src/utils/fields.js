@@ -286,6 +286,25 @@ export const getUserFormFields = ({
           }),
         ]
       : []),
+    bulkKv(
+      "config",
+      "Config",
+      "name",
+      "Config Name",
+      "value",
+      "Value",
+      "Add Config",
+      Array.isArray(editingUser?.config) && editingUser.config.length
+        ? editingUser.config.map((c) => ({
+            name: c?.name || "",
+            value: Boolean(c?.value === true || c?.value === "true" || c?.value === 1 || c?.value === "1"),
+          }))
+        : [{ name: "", value: false }],
+      {
+        secondInputType: "switch",
+        firstInputPlaceholder: "e.g. Allow Feature",
+      },
+    ),
     selF(
       "role",
       "User Role",

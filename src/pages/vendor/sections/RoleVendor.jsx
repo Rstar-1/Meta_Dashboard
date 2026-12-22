@@ -4,9 +4,10 @@ import MainLayout from "../../../components/layout/sections/MainLayout";
 import { useVendorCrud } from "../../../components/forms/sections/CrudForm";
 import { VENDOR_PAGE } from "../../../utils/sidebar";
 import { isAdminOrDevAdmin, useCurrentUser } from "../../../utils";
+import CmsContentEditor from "./CmsContentEditor";
 
 const RoleVendorModule = React.memo(({ page }) => {
-  const vendorCrud = useVendorCrud(page.name, { withSidebarCounts: false });
+  const { cmsEditorProps, ...vendorCrud } = useVendorCrud(page.name, { withSidebarCounts: false });
   const { user, role } = useCurrentUser();
   const isAdmin = isAdminOrDevAdmin(user || role);
   const tabs = React.useMemo(
@@ -15,22 +16,33 @@ const RoleVendorModule = React.memo(({ page }) => {
       : vendorCrud.tabs.filter((tab) => String(tab.value || tab.name).toLowerCase() !== "trash")),
     [isAdmin, vendorCrud.tabs],
   );
+  const columns = React.useMemo(
+    () => (isAdmin
+      ? vendorCrud.columns
+      : (vendorCrud.columns || []).filter(
+          (c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && String(c?.header || "").trim().toLowerCase() !== "vendor",
+        )),
+    [isAdmin, vendorCrud.columns],
+  );
   const isManualOrOrders = ["manual", "orders"].includes(String(vendorCrud.activeTab || "").toLowerCase());
 
   return (
     <MainLayout
       {...vendorCrud}
-      tabs={tabs}
+      columns={columns}
+      tabs={cmsEditorProps ? [] : tabs}
       pagePath={page.path}
       pageConfig={page}
       showSidebar={false}
-      showAddButton={page.name !== "leads"}
+      showAddButton={cmsEditorProps ? false : page.name !== "leads"}
       showBulkAdd={isManualOrOrders ? false : undefined}
       onBulkUpload={isManualOrOrders ? undefined : vendorCrud.onBulkUpload}
       bulkUploadFormat={isManualOrOrders ? null : vendorCrud.bulkUploadFormat}
       modalsize="sm"
       maxVisibleColumns={5}
-    />
+    >
+      {cmsEditorProps && <CmsContentEditor {...cmsEditorProps} />}
+    </MainLayout>
   );
 });
 

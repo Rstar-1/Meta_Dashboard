@@ -81,13 +81,18 @@ const EMPTY_ADDRESS = { street: "", apt: "", city: "", state: "", pincode: "" };
 
 const isValidUser = (u) => Boolean(u && typeof u === "object" && (u._id || u.id || u.email || u.fullname));
 
-const extractImageValue = (u) => {
-    const raw = u?.image || u?.avatar || u?.profileImage || u?.profilePicture || u?.photo || "";
+const extractMediaField = (raw) => {
     const item = Array.isArray(raw) ? raw[0] : raw;
     if (typeof item === "string") return item.trim();
     if (item && typeof item === "object") return (item.url || item.src || item.path || item.secure_url || item.preview || "").trim();
     return "";
 };
+
+const extractImageValue = (u) =>
+    extractMediaField(u?.image || u?.avatar || u?.profileImage || u?.profilePicture || u?.photo || "");
+
+const extractAlternateLogoValue = (u) =>
+    extractMediaField(u?.alternatelogo || u?.alternateLogo || "");
 
 const unwrapUserPayload = (res) => {
     let data = res?.data !== undefined ? res.data : res;
@@ -192,12 +197,108 @@ const SectionHeader = ({ title, subtitle, action }) => (
     </div>
 );
 
-const AccountSection = React.memo(({ profile, resolvedAvatar, onDeletePhoto, onUpdateAccount, saving, fileInputRef }) => {
+const MediaBannerCard = React.memo(({ src, alt, emptyText, hasValue, uploadTitle, removeTitle, onPick, onDelete }) => {
     const [failedSrc, setFailedSrc] = React.useState("");
-    const avatarFailed = Boolean(resolvedAvatar) && failedSrc === resolvedAvatar;
+    const imgFailed = Boolean(src) && failedSrc === src;
 
+    return (
+        <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
+            {src && !imgFailed ? (
+                <Image
+                    src={src}
+                    alt={alt}
+                    className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
+                    onError={() => setFailedSrc(src)}
+                />
+            ) : (
+                <div className="flex flex-column items-center justify-center gap-6 text-gray">
+                    <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
+                    <p className="mini-text text-gray font-400">{emptyText}</p>
+                </div>
+            )}
+            <Button
+                icon="Upload"
+                type="button"
+                onClick={onPick}
+                title={uploadTitle}
+                className="absolute bottom-0 right-0 rounded-30 m-5"
+                version="icon"
+            />
+            {(hasValue || src) && (
+                <Button
+                    icon="Trash"
+                    type="button"
+                    bg="danger"
+                    color="white"
+                    onClick={onDelete}
+                    title={removeTitle}
+                    className="absolute top-0 right-0 rounded-30 m-5"
+                    version="icon"
+                />
+            )}
+        </div>
+    );
+});
+MediaBannerCard.displayName = "MediaBannerCard";
+
+const normalizeUserConfig = (raw) => {
+    let list = raw;
+    if (typeof list === "string" && list.trim()) {
+        try {
+            list = JSON.parse(list);
+        } catch {
+            list = [];
+        }
+    }
+    if (Array.isArray(list)) {
+        return list
+            .filter((c) => c && typeof c === "object" && String(c.name || c.key || "").trim())
+            .map((c) => ({
+                name: String(c.name || c.key).trim(),
+                value: Boolean(c.value === true || c.value === "true" || c.value === 1 || c.value === "1"),
+            }));
+    }
+    if (list && typeof list === "object") {
+        return Object.entries(list)
+            .filter(([k]) => String(k).trim())
+            .map(([k, v]) => ({ name: String(k).trim(), value: Boolean(v) }));
+    }
+    return [];
+};
+
+const AccountSection = React.memo(({
+    profile,
+    resolvedAvatar,
+    resolvedAlternateLogo,
+    onDeletePhoto,
+    onDeleteAlternateLogo,
+    onUpdateAccount,
+    saving,
+    fileInputRef,
+    altLogoInputRef,
+}) => {
     const accountFields = React.useMemo(
-        () => toFields(ACCOUNT_FIELD_DEFS, { ...profile, roleName: profile.roleName || "Admin" }),
+        () => [
+            ...toFields(ACCOUNT_FIELD_DEFS, { ...profile, roleName: profile.roleName || "Admin" }),
+            {
+                name: "config",
+                label: "Config",
+                type: "bulk-inputs",
+                colSpan: "full",
+                cols: "3",
+                showAdd: false,
+                showHeaders: false,
+                showRemove: false,
+                firstInputName: "name",
+                firstInputLabel: "Config Name",
+                firstInputType: "label",
+                secondInputName: "value",
+                secondInputLabel: "Value",
+                secondInputType: "switch",
+                defaultValue: Array.isArray(profile.config) ? profile.config : [],
+            },
+        ],
         [profile]
     );
 
@@ -208,41 +309,27 @@ const AccountSection = React.memo(({ profile, resolvedAvatar, onDeletePhoto, onU
                 subtitle="Manage your personal details and keep your account up to date."
             />
             <div className="mt-8 bg-white p-15 rounded-5">
-                <div className="w-full h-200 rounded-5 overflow-hidden relative bg-forth border-ec flex items-center justify-center">
-                    {resolvedAvatar && !avatarFailed ? (
-                        <Image
-                            src={resolvedAvatar}
-                            alt={profile.fullname || "User Profile"}
-                            className="w-full h-full object-cover"
-                            referrerPolicy="no-referrer"
-                            onError={() => setFailedSrc(resolvedAvatar)}
-                        />
-                    ) : (
-                        <div className="flex flex-column items-center justify-center gap-6 text-gray">
-                            <Icon name="Users" width="42" height="42" stroke="#94a3b8" />
-                            <p className="mini-text text-gray font-400">No profile photo uploaded</p>
-                        </div>
-                    )}
-                    <Button
-                        icon="Upload"
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        title="Upload photo"
-                        className="absolute bottom-0 right-0 rounded-30 m-5"
-                        version="icon"
+                <div className="grid-cols-2 sm-grid-cols-1 gap-12">
+                    <MediaBannerCard
+                        src={resolvedAvatar}
+                        alt={profile.fullname || "User Profile"}
+                        emptyText="No profile photo uploaded"
+                        hasValue={Boolean(profile.image)}
+                        uploadTitle="Upload profile photo"
+                        removeTitle="Remove profile photo"
+                        onPick={() => fileInputRef.current?.click()}
+                        onDelete={onDeletePhoto}
                     />
-                    {(profile.image || resolvedAvatar) && (
-                        <Button
-                            icon="Trash"
-                            type="button"
-                            bg="danger"
-                            color="white"
-                            onClick={onDeletePhoto}
-                            title="Remove photo"
-                            className="absolute top-0 right-0 rounded-30 m-5"
-                            version="icon"
-                        />
-                    )}
+                    <MediaBannerCard
+                        src={resolvedAlternateLogo}
+                        alt={`${profile.fullname || "User"} Alternate Logo`}
+                        emptyText="No alternate logo uploaded"
+                        hasValue={Boolean(profile.alternatelogo)}
+                        uploadTitle="Upload alternate logo"
+                        removeTitle="Remove alternate logo"
+                        onPick={() => altLogoInputRef.current?.click()}
+                        onDelete={onDeleteAlternateLogo}
+                    />
                 </div>
 
                 <div className="mt-15 bg-forth p-20 rounded-5">
@@ -653,8 +740,10 @@ const Profile = () => {
     const [saving, setSaving] = React.useState(false);
     const [activeTab, setActiveTab] = React.useState("account");
     const [previewImage, setPreviewImage] = React.useState("");
+    const [previewAlternateLogo, setPreviewAlternateLogo] = React.useState("");
 
     const fileInputRef = React.useRef(null);
+    const altLogoInputRef = React.useRef(null);
     const rolesRef = React.useRef(roles);
     const authUserRef = React.useRef(authUser);
 
@@ -670,6 +759,8 @@ const Profile = () => {
         email: "",
         mobile: "",
         image: "",
+        alternatelogo: "",
+        config: [],
         address: ["", ""],
         social: [],
         roleId: "",
@@ -699,6 +790,8 @@ const Profile = () => {
             email: (u.email || "").toLowerCase().trim(),
             mobile: u.mobile || "",
             image: extractImageValue(u),
+            alternatelogo: extractAlternateLogoValue(u),
+            config: normalizeUserConfig(u.config),
             address: normalizeAddressList(u.address),
             social: normalizeSocialList(u.social),
             roleId: u.roleId?._id || u.roleId || matchedRole?._id || "",
@@ -725,7 +818,7 @@ const Profile = () => {
                 const validRemote = isValidUser(remoteUser) ? remoteUser : null;
                 let byIdUser = null;
                 const lookupId = validRemote?._id || validRemote?.id || cached?._id || cached?.id || reduxUser?._id || reduxUser?.id;
-                if (lookupId && (!validRemote || !extractImageValue(validRemote))) {
+                if (lookupId && (!validRemote || !extractImageValue(validRemote) || !extractAlternateLogoValue(validRemote))) {
                     try {
                         const parsed = unwrapUserPayload(await getUserByIdApi(lookupId));
                         if (isValidUser(parsed)) byIdUser = parsed;
@@ -738,6 +831,10 @@ const Profile = () => {
                 const resolvedImage = avatarCleared
                     ? ""
                     : extractImageValue(validRemote) || extractImageValue(byIdUser) || extractImageValue(cached) || extractImageValue(reduxUser) || "";
+                const altLogoCleared = Boolean(cached?._altLogoCleared && !extractAlternateLogoValue(validRemote) && !extractAlternateLogoValue(byIdUser));
+                const resolvedAltLogo = altLogoCleared
+                    ? ""
+                    : extractAlternateLogoValue(validRemote) || extractAlternateLogoValue(byIdUser) || extractAlternateLogoValue(cached) || extractAlternateLogoValue(reduxUser) || "";
 
                 const normalized = normalizeUserData({
                     ...(cached || {}),
@@ -745,11 +842,13 @@ const Profile = () => {
                     ...(byIdUser || {}),
                     ...(validRemote || {}),
                     image: resolvedImage,
+                    alternatelogo: resolvedAltLogo,
                 });
                 if (active && normalized) {
                     setProfile(normalized);
                     setPreviewImage(normalized.image || "");
-                    setCurrentUser({ ...normalized, avatar: normalized.image || "" });
+                    setPreviewAlternateLogo(normalized.alternatelogo || "");
+                    setCurrentUser({ ...normalized, avatar: normalized.image || "", alternatelogo: normalized.alternatelogo || "" });
                 }
             } catch {
                 if (active) showToast("Unable to load latest profile from server", "warning");
@@ -785,7 +884,7 @@ const Profile = () => {
     }, [profile.fullname, profile.email, profile.mobile, profile.image, profile.address, previewImage, parsedSocial]);
 
     const saveProfilePatch = React.useCallback(
-        async (patch, successMessage, failMessage, rawFile = null) => {
+        async (patch, successMessage, failMessage, rawFile = null, fileField = "image") => {
             setSaving(true);
             try {
                 const payload = {
@@ -794,6 +893,8 @@ const Profile = () => {
                     email: profile.email,
                     mobile: profile.mobile,
                     image: profile.image || previewImage || "",
+                    alternatelogo: profile.alternatelogo || previewAlternateLogo || "",
+                    config: normalizeUserConfig(profile.config),
                     address: profile.address || ["", ""],
                     social: profile.social || [],
                     isOtpVerified: Boolean(profile.isOtpVerified),
@@ -804,7 +905,7 @@ const Profile = () => {
                 const buildFormData = (fileObj) => {
                     const fd = new FormData();
                     Object.entries(payload).forEach(([k, v]) => {
-                        if (k === "image" && fileObj) fd.append("image", fileObj);
+                        if (k === fileField && fileObj) fd.append(fileField, fileObj);
                         else if (Array.isArray(v) || (v && typeof v === "object")) fd.append(k, JSON.stringify(v));
                         else if (v !== undefined) fd.append(k, String(v));
                     });
@@ -833,14 +934,24 @@ const Profile = () => {
 
                 const validUpdated = isValidUser(updated) ? updated : null;
                 const isClearingImg = patch?.image === "";
+                const isClearingAlt = patch?.alternatelogo === "";
                 const resolvedImg = isClearingImg ? "" : extractImageValue(validUpdated) || payload.image || "";
-                const normalized = normalizeUserData({ ...profile, ...payload, ...(validUpdated || {}), image: resolvedImg });
+                const resolvedAlt = isClearingAlt ? "" : extractAlternateLogoValue(validUpdated) || payload.alternatelogo || "";
+                const normalized = normalizeUserData({
+                    ...profile,
+                    ...payload,
+                    ...(validUpdated || {}),
+                    image: resolvedImg,
+                    alternatelogo: resolvedAlt,
+                });
                 const merged = normalized
                     ? {
                         ...normalized,
                         image: resolvedImg,
+                        alternatelogo: resolvedAlt,
                         avatar: resolvedImg,
                         _avatarCleared: isClearingImg,
+                        _altLogoCleared: isClearingAlt,
                         rolename: normalized.roleName || profile.roleName || "Admin",
                         role: String(normalized.roleName || profile.roleName || "Admin").toLowerCase(),
                     }
@@ -849,6 +960,7 @@ const Profile = () => {
                 if (merged) {
                     setProfile(merged);
                     setPreviewImage(isClearingImg ? "" : resolvedImg);
+                    setPreviewAlternateLogo(isClearingAlt ? "" : resolvedAlt);
                     setCurrentUser(merged);
                     dispatch?.(setAuthUser(merged));
                     dispatch?.(userApi.util.invalidateTags(["User", "Auth"]));
@@ -861,7 +973,7 @@ const Profile = () => {
                                     const uIds = [u._id, u.id].filter(Boolean).map(String);
                                     const uEmail = String(u.email || "").toLowerCase().trim();
                                     const isSame = uIds.some((id) => mIds.includes(id)) || (mEmail && uEmail === mEmail);
-                                    return isSame ? { ...u, ...merged, image: resolvedImg, avatar: resolvedImg } : u;
+                                    return isSame ? { ...u, ...merged, image: resolvedImg, alternatelogo: resolvedAlt, avatar: resolvedImg } : u;
                                 })
                             )
                         );
@@ -874,18 +986,26 @@ const Profile = () => {
                 setSaving(false);
             }
         },
-        [profile, previewImage, normalizeUserData, dispatch, users]
+        [profile, previewImage, previewAlternateLogo, normalizeUserData, dispatch, users]
     );
 
-    const handlePhotoUpload = React.useCallback(
-        async (e) => {
+    const handleMediaUpload = React.useCallback(
+        async (field, e) => {
             const file = e.target.files?.[0];
             if (!file) return;
+            const isAlt = field === "alternatelogo";
             try {
                 const base64 = await fileToBase64(file);
-                setPreviewImage(base64);
-                setProfile((prev) => ({ ...prev, image: base64 }));
-                await saveProfilePatch({ image: base64 }, "Profile photo updated!", "Failed to save profile photo", file);
+                if (isAlt) setPreviewAlternateLogo(base64);
+                else setPreviewImage(base64);
+                setProfile((prev) => ({ ...prev, [field]: base64 }));
+                await saveProfilePatch(
+                    { [field]: base64 },
+                    isAlt ? "Alternate logo updated!" : "Profile photo updated!",
+                    isAlt ? "Failed to save alternate logo" : "Failed to save profile photo",
+                    file,
+                    field
+                );
             } catch {
                 showToast("Failed to process image file", "danger");
             }
@@ -893,12 +1013,26 @@ const Profile = () => {
         [saveProfilePatch]
     );
 
-    const handleDeletePhoto = React.useCallback(async () => {
-        setPreviewImage("");
-        setProfile((prev) => ({ ...prev, image: "" }));
-        if (fileInputRef.current) fileInputRef.current.value = "";
-        await saveProfilePatch({ image: "" }, "Profile photo removed!", "Failed to remove profile photo");
-    }, [saveProfilePatch]);
+    const handleMediaDelete = React.useCallback(
+        async (field, inputRef) => {
+            const isAlt = field === "alternatelogo";
+            if (isAlt) setPreviewAlternateLogo("");
+            else setPreviewImage("");
+            setProfile((prev) => ({ ...prev, [field]: "" }));
+            if (inputRef.current) inputRef.current.value = "";
+            await saveProfilePatch(
+                { [field]: "" },
+                isAlt ? "Alternate logo removed!" : "Profile photo removed!",
+                isAlt ? "Failed to remove alternate logo" : "Failed to remove profile photo"
+            );
+        },
+        [saveProfilePatch]
+    );
+
+    const handlePhotoUpload = React.useCallback((e) => handleMediaUpload("image", e), [handleMediaUpload]);
+    const handleAlternateLogoUpload = React.useCallback((e) => handleMediaUpload("alternatelogo", e), [handleMediaUpload]);
+    const handleDeletePhoto = React.useCallback(() => handleMediaDelete("image", fileInputRef), [handleMediaDelete]);
+    const handleDeleteAlternateLogo = React.useCallback(() => handleMediaDelete("alternatelogo", altLogoInputRef), [handleMediaDelete]);
 
     const handleUpdateAccount = React.useCallback(
         (formData) =>
@@ -907,6 +1041,7 @@ const Profile = () => {
                     fullname: (formData.fullname || "").trim(),
                     email: (formData.email || "").toLowerCase().trim(),
                     mobile: (formData.mobile || "").trim(),
+                    config: normalizeUserConfig(formData.config),
                 },
                 "Account details updated successfully!",
                 "Failed to update account details"
@@ -985,12 +1120,17 @@ const Profile = () => {
 
     const accountProfile = React.useMemo(() => ({ ...profile, roleName: resolvedRoleName }), [profile, resolvedRoleName]);
     const resolvedAvatar = React.useMemo(() => resolveImagePath(previewImage || profile.image || ""), [previewImage, profile.image]);
+    const resolvedAlternateLogo = React.useMemo(
+        () => resolveImagePath(previewAlternateLogo || profile.alternatelogo || ""),
+        [previewAlternateLogo, profile.alternatelogo]
+    );
 
     if (loading) return <ProfileSkeleton />;
 
     return (
         <Container version="v0" className="bg-forth" style={{ height: "calc(100vh - 60px)" }}>
             <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: "none" }} />
+            <input ref={altLogoInputRef} type="file" accept="image/*" onChange={handleAlternateLogoUpload} style={{ display: "none" }} />
 
             <div className="flex items-start gap-12 p-12">
                 <div className="grid-cols-1 gap-12 w-25">
@@ -1034,10 +1174,13 @@ const Profile = () => {
                         <AccountSection
                             profile={accountProfile}
                             resolvedAvatar={resolvedAvatar}
+                            resolvedAlternateLogo={resolvedAlternateLogo}
                             onDeletePhoto={handleDeletePhoto}
+                            onDeleteAlternateLogo={handleDeleteAlternateLogo}
                             onUpdateAccount={handleUpdateAccount}
                             saving={saving}
                             fileInputRef={fileInputRef}
+                            altLogoInputRef={altLogoInputRef}
                         />
                     )}
                     {activeTab === "social" && (

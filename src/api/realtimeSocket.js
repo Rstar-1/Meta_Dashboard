@@ -23,6 +23,7 @@ const ENTITY_TAGS = {
   AccountCompany: ["AccountCompany"],
   AccountTransaction: ["AccountTransaction", "AccountCompany"],
   AccountInvoice: ["AccountInvoice", "AccountCompany", "AccountTransaction"],
+  CmsPage: ["CmsPage"],
   Review: ["Review", "Product"],
 };
 

@@ -26,6 +26,7 @@ export const ROLE_CONFIGS = {
     Blogs: crud("blogs"),
     SEO: crud("seo"),
     Leads: crud("leads"),
+    CMS: crud("cms"),
   }),
   manager: withBaseAccess({
     Whatsapp: crud("whatsapp"),
