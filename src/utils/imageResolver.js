@@ -63,6 +63,9 @@ export const resolveImagePath = (path) => {
   }
 
   const normalized = normalizedUrl.replace(/\\/g, "/");
+  if (/^\/(?:src\/)?assets\//i.test(normalized)) {
+    return normalized;
+  }
   if (/^\/?api\//i.test(normalized)) {
     return `${API_BASE_URL}/${normalized.replace(/^\/+/, "")}`;
   }

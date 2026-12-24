@@ -5,7 +5,7 @@ import { useSchedulerCrud } from "../../components/forms/sections/CrudForm";
 
 const Scheduler = () => {
   const layoutRef = React.useRef(null);
-  const scheduler = useSchedulerCrud();
+  const { resolveFullSchedule, ensureLookups, ...scheduler } = useSchedulerCrud();
   const categories = React.useMemo(() => {
     const list = scheduler.categoriesForRole || [];
     return !scheduler.isAdmin && scheduler.activeRole === "Vendor"
@@ -14,11 +14,17 @@ const Scheduler = () => {
   }, [scheduler.categoriesForRole, scheduler.activeRole, scheduler.isAdmin]);
 
   const onDayAdd = React.useCallback((date) => {
+    void ensureLookups?.();
     const selectedCategory = scheduler.categoryFilter !== "all"
       ? scheduler.categoryFilter
       : categories?.[0];
     layoutRef.current?.openAdd({ role: scheduler.activeRole, category: selectedCategory, scheduledDate: date, scheduledTime: "10:00" });
-  }, [scheduler.activeRole, scheduler.categoryFilter, categories]);
+  }, [ensureLookups, scheduler.activeRole, scheduler.categoryFilter, categories]);
+
+  const onItemEdit = React.useCallback(async (item) => {
+    const fullItem = resolveFullSchedule ? await resolveFullSchedule(item) : item;
+    layoutRef.current?.openEdit(fullItem);
+  }, [resolveFullSchedule]);
 
   return (
     <MainLayout
@@ -32,11 +38,12 @@ const Scheduler = () => {
         <Fields
           type="schedule-calendar"
           items={scheduler.data}
+          loading={scheduler.loading}
           categoryFilter={scheduler.categoryFilter}
           categories={categories}
           onCategoryChange={scheduler.setCategoryFilter}
           onDayAdd={onDayAdd}
-          onItemEdit={(item) => layoutRef.current?.openEdit(item)}
+          onItemEdit={onItemEdit}
           maxVisible={2}
         />
       )}

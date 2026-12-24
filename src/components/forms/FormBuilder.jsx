@@ -39,6 +39,7 @@ const FormBuilder = React.memo(
     backText = "Back",
     isSubmitting = false,
     buttonColor = "white",
+    buttonStyle,
     children,
   }) => {
     const activeVersion = fieldVersion || version;
@@ -177,6 +178,7 @@ const FormBuilder = React.memo(
               version={buttonVersion}
               bg={buttonBg}
               color={buttonColor}
+              style={buttonStyle}
               disabled={isSubmitting}
             >
               {submitText}

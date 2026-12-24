@@ -423,7 +423,7 @@ const Header = () => {
               switchLabel="Switch Account"
               onSelectAccount={handleSelectAccount}
               addAccount={accountSwitcherList.length < 3 ? { label: "Add account", icon: "Plus", onClick: handleAddAccount } : null}
-              footerAction={{ label: "Sign out of all accounts", icon: "Logout", onClick: handleSignOutAll }}
+              footerAction={{ label: "Sign Out", icon: "Logout", onClick: handleSignOutAll }}
             />
           </div>
         </div>

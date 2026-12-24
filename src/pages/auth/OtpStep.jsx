@@ -31,7 +31,7 @@ const OtpStep = ({ otp, onChange, onSubmit, onBack, onResend, loading = false })
     <form onSubmit={onSubmit} className="flex flex-column gap-14">
       <Fields
         type="otp"
-        version="v1"
+        version="v5"
         align="left"
         label="Enter OTP"
         otpCount={4}
@@ -54,23 +54,21 @@ const OtpStep = ({ otp, onChange, onSubmit, onBack, onResend, loading = false })
         </p>
       )}
 
-      <div className="flex items-center justify-between gap-10 mt-6">
+      <div className="flex items-center justify-between gap-10 mt-20">
         <Button
           type="button"
           version="v2"
-          variant="outline"
-          bg="primary"
+          bg="forth"
+          color="dark"
           text="Back"
-          className="rounded-5"
           disabled={loading}
           onClick={onBack}
         />
         <Button
           type="submit"
           version="v2"
-          bg="#11181b"
-          className="rounded-5"
-          style={{ opacity: isReady ? 1 : 0.65 }}
+          bg="primary"
+          style={{ borderRadius: "8px", opacity: isReady ? 1 : 0.65 }}
           disabled={!isReady}
           text={loading ? "Verifying..." : "Verify OTP"}
         />

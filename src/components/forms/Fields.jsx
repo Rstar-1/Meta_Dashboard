@@ -133,18 +133,52 @@ const SelectMenu = React.memo(
 
     const isBulk = variant === "bulk";
     const isBox = variant === "box";
+    const isV5 = isBox && normalizeVersion(boxConfig?.version) === "v5";
+    const hasSelection = multiple
+      ? Array.isArray(value) && value.length > 0
+      : Boolean(selectedOption) || (value !== undefined && value !== null && String(value) !== "");
+    const isFloating = isV5 && (isOpen || hasSelection);
+    const v5Label = boxConfig?.label || placeholder;
     const isDarkValue = isBulk && Boolean(value && !MONGO_ID_RE.test(String(value)));
 
     return (
       <div ref={ref} className={`dropdown-box ${isBox ? "" : "relative"} ${className}`.trim()} style={containerStyle}>
+        {isV5 && v5Label && (
+          <label
+            style={{
+              position: "absolute",
+              left: "16px",
+              top: isFloating ? "8px" : "50%",
+              transform: isFloating ? "translateY(0)" : "translateY(-50%)",
+              fontSize: isFloating ? "11.5px" : "14px",
+              lineHeight: 1.2,
+              fontWeight: 500,
+              color: boxConfig?.error ? "var(--danger)" : isOpen ? "var(--primary)" : "#64748b",
+              pointerEvents: "none",
+              transition: "all 0.16s ease",
+              zIndex: 2,
+            }}
+          >
+            {v5Label}
+          </label>
+        )}
         <div
-          className={`flex items-center justify-between h-full cursor-pointer text-left ${variant === "calendar" ? "px-10" : "px-14"}`}
-          style={isBulk ? { userSelect: "none" } : undefined}
+          className={`flex items-center justify-between h-full cursor-pointer text-left ${isV5 ? "" : variant === "calendar" ? "px-10" : "px-14"}`}
+          style={{
+            ...(isBulk ? { userSelect: "none" } : {}),
+            ...(isV5 ? { padding: isFloating ? "21px 16px 6px" : "14px 16px", boxSizing: "border-box" } : {}),
+          }}
           onClick={toggle}
         >
-          <p className={`mini-text line-clamp1 flex items-center gap-8 ${isDarkValue ? "text-dark font-500" : "text-gray"} ${variant === "calendar" ? "font-500" : ""}`} style={isBulk ? { margin: 0 } : undefined}>
+          <p
+            className={`${isV5 ? "text-dark font-500" : isDarkValue ? "mini-text text-dark font-500" : "mini-text text-gray"} line-clamp1 flex items-center gap-8 ${variant === "calendar" ? "font-500" : ""}`}
+            style={{
+              ...(isBulk ? { margin: 0 } : {}),
+              ...(isV5 ? { fontSize: "14px", lineHeight: 1.3 } : {}),
+            }}
+          >
             {selectedOption?.icon && <Icon name={selectedOption.icon} width="15" height="15" style={{ flexShrink: 0 }} />}
-            <span className="truncate">{displayValue}</span>
+            <span className="truncate">{isV5 ? (hasSelection ? displayValue : "\u00A0") : displayValue}</span>
           </p>
           {multiple && value?.length ? (
             <Icon
@@ -835,7 +869,6 @@ const BulkInputsField = React.memo(
     addText = "Add Item",
     cols = 1,
     showAdd = true,
-    showHeaders = true,
     showRemove = true,
     tabs = [],
     className = "",
@@ -1274,6 +1307,7 @@ export const ScheduleCalendar = React.memo(({
   onDayAdd,
   onItemEdit,
   maxVisible = 4,
+  loading = false,
   className = "",
   style = {},
 }) => {
@@ -1328,6 +1362,9 @@ export const ScheduleCalendar = React.memo(({
           />
         </div>
         <div className="flex items-center gap-8">
+          {loading && items.length === 0 && (
+            <span className="mini-text text-gray font-500">Loading schedules...</span>
+          )}
           <Button type="button" icon="ChevronLeft" version="icon" bg="transparent" color="gray" border="gray" onClick={() => shiftMonth(-1)} aria-label="Previous month" />
           <p className="px-18 py-8 rounded-5 small-text bg-white border-ec">{MONTH_NAMES[monthIndex]} {year}</p>
           <Button type="button" icon="ChevronRight" version="icon" bg="transparent" color="gray" border="gray" onClick={() => shiftMonth(1)} aria-label="Next month" />
@@ -1486,8 +1523,13 @@ const Fields = React.memo(
       return classes.join(" ").trim();
     }, [colSpan, fullWidth, wrapperClassName, fieldClassName]);
 
-    const commonProps = React.useMemo(
-      () => ({
+    const normVersion = normalizeVersion(version);
+    const isV5 = normVersion === "v5";
+    const hasFieldValue = value !== undefined && value !== null && String(value).length > 0;
+    const isFloating = isFocused || hasFieldValue || type === "date" || type === "datetime-local";
+
+    const commonProps = React.useMemo(() => {
+      const next = {
         value: value ?? "",
         onChange: handleChange,
         onFocus: handleFocus,
@@ -1495,17 +1537,52 @@ const Fields = React.memo(
         style: { ...computedInputStyle, ...style },
         "aria-label": props["aria-label"] || label || undefined,
         ...props,
-      }),
-      [value, handleChange, handleFocus, handleBlur, computedInputStyle, style, props, label],
-    );
+      };
+      if (isV5 && label) delete next.placeholder;
+      return next;
+    }, [value, handleChange, handleFocus, handleBlur, computedInputStyle, style, props, label, isV5]);
 
-    const clsInput = `text-gray w-full mini-text ${getFieldInputClass(version)} ${className}`.trim();
+    const clsInput = `${isV5 ? "text-dark font-500" : "text-gray mini-text"} w-full ${getFieldInputClass(version)} ${className}`.trim();
+
+    const v5LabelNode =
+      isV5 && label ? (
+        <label
+          style={{
+            position: "absolute",
+            left: icon && iconPosition === "left" ? "38px" : "16px",
+            top: isFloating ? "8px" : type === "textarea" ? "18px" : "50%",
+            transform: isFloating || type === "textarea" ? "translateY(0)" : "translateY(-50%)",
+            fontSize: isFloating ? "11.5px" : "14px",
+            lineHeight: 1.2,
+            fontWeight: 500,
+            color: error ? "var(--danger)" : isFocused ? "var(--primary)" : "#64748b",
+            pointerEvents: "none",
+            transition: "all 0.16s ease",
+            zIndex: 2,
+          }}
+        >
+          {label}
+        </label>
+      ) : null;
 
     const renderAdornedInput = (inputType, extraStyle, rightAdornment) => {
       const hasLeft = Boolean(icon && iconPosition === "left");
       const hasRight = Boolean((icon && iconPosition !== "left") || rightAdornment);
+      const v5InputStyle = isV5
+        ? {
+            fontSize: "14px",
+            fontWeight: 500,
+            color: "var(--dark)",
+            textIndent: "0px",
+            paddingTop: isFloating ? "21px" : "14px",
+            paddingBottom: isFloating ? "6px" : "14px",
+            paddingLeft: hasLeft ? "38px" : "16px",
+            paddingRight: hasRight ? "42px" : "16px",
+          }
+        : {};
       return (
         <div className="relative w-full flex items-center overflow-hidden">
+          {v5LabelNode}
           {hasLeft && (
             <div className="absolute left-0 text-gray flex items-center pointer-events-none p-10 mx-2 rounded-5">
               <Icon name={icon} width="16" height="16" stroke="var(--gray)" />
@@ -1518,6 +1595,7 @@ const Fields = React.memo(
               ...commonProps.style,
               ...(hasLeft ? { paddingLeft: "38px", textIndent: "0" } : {}),
               ...(hasRight ? { paddingRight: "38px" } : {}),
+              ...v5InputStyle,
               ...extraStyle,
             }}
             className={clsInput}
@@ -1535,20 +1613,24 @@ const Fields = React.memo(
     const renderField = () => {
       if (TEXT_INPUT_TYPES.has(type)) {
         const inputType = type === "input" ? "text" : type;
-        return icon ? renderAdornedInput(inputType) : <input type={inputType} {...commonProps} className={clsInput} />;
+        return icon || isV5 ? renderAdornedInput(inputType) : <input type={inputType} {...commonProps} className={clsInput} />;
       }
 
       switch (type) {
         case "password":
           return renderAdornedInput(
             showPassword ? "text" : "password",
-            { paddingRight: "38px", ...style },
+            isV5 ? style : { paddingRight: "38px", ...style },
             <div
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-0 top-0 h-full flex items-center pr-14 cursor-pointer text-gray"
-              style={{ background: "transparent" }}
+              className="absolute right-0 top-0 h-full flex items-center cursor-pointer"
+              style={{
+                background: "transparent",
+                paddingRight: isV5 ? "16px" : "14px",
+                color: isV5 ? "var(--dark)" : "var(--gray)",
+              }}
             >
-              <Icon name={showPassword ? "Eye" : "EyeOff"} width="15" height="15" />
+              <Icon name={showPassword ? "Eye" : "EyeOff"} width={isV5 ? "18" : "15"} height={isV5 ? "18" : "15"} />
             </div>,
           );
 
@@ -1616,7 +1698,7 @@ const Fields = React.memo(
               placeholder={props.placeholder}
               className={className}
               style={style}
-              boxConfig={{ version, error: Boolean(error), isFocused, outline, border }}
+              boxConfig={{ version, error: Boolean(error), isFocused, outline, border, label }}
             />
           );
 
@@ -1638,8 +1720,8 @@ const Fields = React.memo(
           );
         }
 
-        case "textarea":
-          return (
+        case "textarea": {
+          const areaEl = (
             <textarea
               {...commonProps}
               className={clsInput}
@@ -1647,13 +1729,25 @@ const Fields = React.memo(
                 ...computedInputStyle,
                 ...style,
                 resize: "vertical",
-                minHeight: "90px",
-                padding: "10px 10px",
+                minHeight: isV5 ? "104px" : "90px",
+                padding: isV5 ? "26px 16px 10px" : "10px 10px",
+                fontSize: isV5 ? "14px" : undefined,
+                fontWeight: isV5 ? 500 : undefined,
+                color: isV5 ? "var(--dark)" : undefined,
                 textIndent: "0px",
-                borderRadius: normalizeVersion(version) === "v4" ? "0px" : style?.borderRadius || "6px",
+                borderRadius: normVersion === "v4" ? "0px" : isV5 ? computedInputStyle.borderRadius : style?.borderRadius || "6px",
               }}
             />
           );
+          return isV5 ? (
+            <div className="relative w-full">
+              {v5LabelNode}
+              {areaEl}
+            </div>
+          ) : (
+            areaEl
+          );
+        }
 
         case "checkbox":
         case "radio":
@@ -1848,6 +1942,7 @@ const Fields = React.memo(
               onDayAdd={props.onDayAdd}
               onItemEdit={props.onItemEdit}
               maxVisible={props.maxVisible}
+              loading={props.loading}
               className={className}
               style={style}
             />
@@ -1862,9 +1957,18 @@ const Fields = React.memo(
       return renderField();
     }
 
+    const isV5Floating =
+      isV5 &&
+      (TEXT_INPUT_TYPES.has(type) ||
+        type === "password" ||
+        type === "url" ||
+        type === "select" ||
+        type === "multiselect" ||
+        type === "textarea");
+
     return (
       <div className={computedWrapperClass} style={computedWrapperStyle}>
-        {label && (
+        {!isV5Floating && label && (
           <label className={`mini-text font-500 text-gray mb-4 block ${type === "otp" && align !== "left" ? "text-center" : ""}`}>
             {label}
           </label>

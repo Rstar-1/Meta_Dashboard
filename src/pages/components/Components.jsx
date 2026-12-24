@@ -499,7 +499,7 @@ const TableSection = React.memo(() => {
 });
 TableSection.displayName = "TableSection";
 
-const FIELD_VERSIONS = ["v1", "v2", "v3", "v4"];
+const FIELD_VERSIONS = ["v1", "v2", "v3", "v4", "v5"];
 
 const INITIAL_FIELD_VALUES = {
     searchText: "Meta Dashboard",

@@ -878,7 +878,7 @@ export const useSchedulerCrud = () => {
   const userRole = currentUser || currentRole;
   const isAdmin = isAdminOrDevAdmin(userRole);
   const roleName = SCHEDULE_ROLES.find((role) => low(role) === low(currentRole)) || "Vendor";
-  const { schedules, loading, getSchedules, addSchedule, editSchedule, removeSchedule, bulkRemoveSchedules } = useSchedules();
+  const { schedules, loading, getSchedules, getScheduleById, addSchedule, editSchedule, removeSchedule, bulkRemoveSchedules } = useSchedules();
   const { vendorOptions, usersMap } = useUserLookup(currentUser);
   const pageConfig = React.useMemo(() => DEFAULT_PAGE.find((page) => page.path === "/scheduler") || {}, []);
   const sections = React.useMemo(() => pageConfig.layout || [], [pageConfig]);
@@ -890,6 +890,8 @@ export const useSchedulerCrud = () => {
   const [schedVendor, setSchedVendor] = React.useState(null);
   const [schedCategoryId, setSchedCategoryId] = React.useState(null);
   const activeCatRef = React.useRef("Products");
+  const lookupsLoadedRef = React.useRef(false);
+  const lookupsPromiseRef = React.useRef(null);
   const [lookups, setLookups] = React.useState({ productCategories: [], blogCategories: [], products: [] });
   const [roleCounts, setRoleCounts] = React.useState({});
   const activeRole = isAdmin
@@ -907,82 +909,102 @@ export const useSchedulerCrud = () => {
   }, [activeRole, isAdmin]);
   const isTrashTab = activeTab === "trash";
 
-  React.useEffect(() => {
-    let active = true;
-    Promise.allSettled([
+  const ensureLookups = React.useCallback(() => {
+    if (lookupsLoadedRef.current) return Promise.resolve();
+    if (lookupsPromiseRef.current) return lookupsPromiseRef.current;
+    lookupsPromiseRef.current = Promise.allSettled([
       getProductCategoriesApi({ page: 1, limit: 500, isDeleted: false }),
       getBlogCategoriesApi({ page: 1, limit: 500, isDeleted: false }),
       getProductsApi({ page: 1, limit: 100, isDeleted: false, isActive: true }),
-    ]).then((results) => {
-      if (!active) return;
-      const readRows = (result) => (result.status === "fulfilled" ? extractRows(result.value).rows : []);
-      const readOptions = (result, key) =>
-        readRows(result)
-          .map((item) => ({
-            label: item[key] || item.title || item.name || item.id || "Item",
-            value: String(item._id?.$oid || item._id || item.id || ""),
-            id: item._id?.$oid || item._id || item.id,
-            _id: item._id?.$oid || item._id || item.id,
-          }))
-          .filter((option) => option.value);
-      setLookups({
-        productCategories: readRows(results[0]),
-        blogCategories: readRows(results[1]),
-        products: readOptions(results[2], "productName"),
+    ])
+      .then((results) => {
+        const readRows = (result) => (result.status === "fulfilled" ? extractRows(result.value).rows : []);
+        const readOptions = (result, key) =>
+          readRows(result)
+            .map((item) => ({
+              label: item[key] || item.title || item.name || item.id || "Item",
+              value: String(item._id?.$oid || item._id || item.id || ""),
+              id: item._id?.$oid || item._id || item.id,
+              _id: item._id?.$oid || item._id || item.id,
+            }))
+            .filter((option) => option.value);
+        setLookups({
+          productCategories: readRows(results[0]),
+          blogCategories: readRows(results[1]),
+          products: readOptions(results[2], "productName"),
+        });
+        lookupsLoadedRef.current = true;
+      })
+      .finally(() => {
+        lookupsPromiseRef.current = null;
       });
-      if (results.some((result) => result.status === "rejected")) {
-        showToast("Some scheduler form options could not be loaded", "error");
-      }
-    });
-    return () => { active = false; };
+    return lookupsPromiseRef.current;
   }, []);
 
   const refreshRoleCounts = React.useCallback(() => {
     if (!isAdmin) return;
-    Promise.allSettled([
-      getSchedulesApi({ page: 1, limit: 500, isDeleted: false }),
-      getSchedulesApi({ page: 1, limit: 500, isDeleted: true }),
-    ]).then(([activeResult, trashResult]) => {
-      const activeRows = activeResult.status === "fulfilled" ? extractRows(activeResult.value).rows : [];
-      const trashRows = trashResult.status === "fulfilled" ? extractRows(trashResult.value).rows : [];
-      if (activeResult.status === "rejected" || trashResult.status === "rejected") {
-        showToast("Some scheduler counts could not be refreshed", "error");
-      }
-      const counts = {};
-      SCHEDULE_ROLES.forEach((role) => {
-        const key = role.toLowerCase();
-        counts[key] = {
-          active: activeRows.filter((item) => low(item.role) === key).length,
-          trash: trashRows.filter((item) => low(item.role) === key).length,
-        };
-      });
-      setRoleCounts(counts);
-    });
+    getSchedulesApi({ countsOnly: true })
+      .then((res) => {
+        const rawCounts = res?.data?.counts || res?.counts || {};
+        const counts = {};
+        SCHEDULE_ROLES.forEach((role) => {
+          const key = role.toLowerCase();
+          counts[key] = {
+            active: Number(rawCounts[key]?.active || 0),
+            trash: Number(rawCounts[key]?.trash || 0),
+          };
+        });
+        setRoleCounts(counts);
+      })
+      .catch(() => {});
   }, [isAdmin]);
 
   React.useEffect(() => { refreshRoleCounts(); }, [refreshRoleCounts]);
 
   const fetchSchedules = React.useCallback(() => {
-    getSchedules({
+    const isCalendar = activeTab === "scheduler";
+    return getSchedules({
       page: 1,
-      limit: !isAdmin || activeTab === "documents" || isTrashTab ? 500 : 200,
+      limit: !isAdmin || !isCalendar ? 500 : 200,
       isDeleted: isTrashTab,
       role: activeRole,
-    }).catch((err) => showToast(err?.message || "Failed to load scheduler items", "error"));
-  }, [getSchedules, isAdmin, activeTab, isTrashTab, activeRole]);
+      ...(isCalendar ? { lite: true } : {}),
+    })
+      .then(() => { void ensureLookups(); })
+      .catch((err) => showToast(err?.message || "Failed to load scheduler items", "error"));
+  }, [getSchedules, ensureLookups, isAdmin, activeTab, isTrashTab, activeRole]);
 
   React.useEffect(() => { fetchSchedules(); }, [fetchSchedules]);
 
   React.useEffect(() => {
+    let timer = null;
     const onRealtime = (event) => {
       const entity = event?.detail?.entityType;
       if (entity && entity !== "Schedule") return;
-      fetchSchedules();
-      refreshRoleCounts();
+      if (timer) window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        fetchSchedules();
+        refreshRoleCounts();
+      }, 120);
     };
     window.addEventListener("realtime-entity-updated", onRealtime);
-    return () => window.removeEventListener("realtime-entity-updated", onRealtime);
+    return () => {
+      if (timer) window.clearTimeout(timer);
+      window.removeEventListener("realtime-entity-updated", onRealtime);
+    };
   }, [fetchSchedules, refreshRoleCounts]);
+
+  const resolveFullSchedule = React.useCallback(async (item) => {
+    void ensureLookups();
+    const id = getId(item);
+    if (!id || !item?.__lite) return item;
+    try {
+      const full = await getScheduleById(id);
+      return full || item;
+    } catch {
+      return item;
+    }
+  }, [ensureLookups, getScheduleById]);
 
   const data = React.useMemo(
     () => (Array.isArray(schedules) ? schedules : [])
@@ -1265,6 +1287,8 @@ export const useSchedulerCrud = () => {
     categoriesForRole,
     isAdmin,
     refreshRoleCounts,
+    resolveFullSchedule,
+    ensureLookups,
   };
 };
 

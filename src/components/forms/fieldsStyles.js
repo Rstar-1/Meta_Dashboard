@@ -201,6 +201,8 @@ const VERSION_ALIASES = {
   v3: "v3",
   4: "v4",
   v4: "v4",
+  5: "v5",
+  v5: "v5",
 };
 
 export const normalizeVersion = (version) =>
@@ -270,6 +272,22 @@ const FIELD_VERSIONS = {
           ? "#94a3b8"
           : "#cbd5e1",
   },
+  v5: {
+    height: "56px",
+    borderRadius: "8px",
+    color: "var(--dark)",
+    activeBg: "var(--white)",
+    idleBg: "var(--white)",
+    activeBorder: "var(--primary)",
+    textIndent: "0px",
+    transition: "border-color 0.2s ease, box-shadow 0.2s ease",
+    idleBorder: ({ border, outline }) =>
+      border
+        ? resolveBorder(border, "var(--tertiary)")
+        : outline
+          ? "var(--tertiary)"
+          : "var(--forth)",
+  },
 };
 
 const resolveFieldStyle = (
@@ -285,7 +303,7 @@ const resolveFieldStyle = (
       : cfg.idleBorder({ border, outline, isBox });
 
   return {
-    height: "45px",
+    height: cfg.height || "45px",
     borderRadius: cfg.borderRadius,
     backgroundColor: active ? cfg.activeBg : cfg.idleBg,
     transition: cfg.transition || "all 0.2s ease",
@@ -373,6 +391,12 @@ const OTP_OVERRIDES = {
     color: "var(--dark)",
     underline: true,
   },
+  v5: {
+    radius: "8px",
+    idleBg: "var(--white)",
+    idleBorder: "var(--tertiary)",
+    color: "var(--dark)",
+  },
 };
 
 export const getOtpBoxStyle = (
@@ -408,7 +432,10 @@ export const getOtpBoxStyle = (
           ? "0 0 0 3px rgba(37, 99, 235, 0.15)"
           : "0 1px 2px rgba(15, 23, 42, 0.04)",
     transform: focused && norm !== "v4" ? "translateY(-1px)" : "none",
-    backgroundColor: norm === "v4" ? "transparent" : cfg.bg || (focused ? "var(--white)" : cfg.idleBg),
+    backgroundColor:
+      norm === "v4"
+        ? "transparent"
+        : cfg.bg || (focused ? "var(--white)" : cfg.idleBg),
     color: cfg.color,
     ...(cfg.underline
       ? { border: "none", borderBottom: `2px solid ${borderColor}` }

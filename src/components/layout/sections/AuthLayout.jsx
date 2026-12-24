@@ -1,78 +1,47 @@
 import React from "react";
-
 import Container from "../../common/Container";
-
-/* ---------- static decorations (built once, never re-render) ---------- */
-
-const RING_RADII = [140, 220, 300, 380, 460];
-const LOGO_LINES = [
-  [20, 4, 20, 36],
-  [6, 12, 34, 28],
-  [34, 12, 6, 28],
-];
-
-const RINGS_STYLE = {
-  position: "absolute",
-  right: "-120px",
-  bottom: "-80px",
-  width: "540px",
-  height: "640px",
-  pointerEvents: "none",
-};
-
-const BackgroundRings = (
-  <svg viewBox="0 0 600 700" fill="none" aria-hidden="true" style={RINGS_STYLE}>
-    {RING_RADII.map((r) => (
-      <circle key={r} cx="500" cy="600" r={r} stroke="rgba(255, 255, 255, 0.08)" strokeWidth="1.5" />
-    ))}
-  </svg>
-);
-
-const BrandLogo = (
-  <svg width="44" height="44" viewBox="0 0 40 40" fill="none" aria-hidden="true">
-    {LOGO_LINES.map(([x1, y1, x2, y2]) => (
-      <line key={`${x1}-${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#ffffff" strokeWidth="4" strokeLinecap="round" />
-    ))}
-  </svg>
-);
-
-/* ---------- layout ---------- */
+import Image from "../../common/Image";
+import digitalVideo from "../../../assets/digital.mp4";
 
 const AuthLayout = React.memo(
   ({
     brandName = "BARASINGHA",
-    heroTitle = "Join Scrum!",
-    heroSubtitle = "Skip repetitive and manual workflow tasks. Get highly productive through automation and save tons of time!",
     title = "Welcome Back!",
     subtitle,
     children,
     footer,
+    videoSrc,
+    centered = false,
   }) => (
     <Container version="v0">
-      <div className="flex bg-white" style={{ minHeight: "100vh" }}>
-        <section className="bg-primary w-55 relative overflow-hidden flex flex-column justify-between px-40 py-44">
-          {BackgroundRings}
-          <div className="relative z-10">{BrandLogo}</div>
-          <div className="relative z-10 w-90">
-            <h1 className="font-400 largemid-text text-white">
-              Hello<br />{heroTitle}
-            </h1>
-            <p className="text-white text-muted font-300 headpara-text mt-20">{heroSubtitle}</p>
-            <p className="text-white text-muted font-300 para-text mt-80">
-              © {new Date().getFullYear()} {brandName}. All rights reserved.
-            </p>
-          </div>
+      <div className="flex overflow-hidden" style={{ height: "calc(100vh - 0px)" }}>
+        <section className="bg-primary w-55 sm-hidden relative overflow-hidden" style={{ height: "100%" }}>
+          <Image
+            src={videoSrc || digitalVideo}
+            alt={brandName}
+            className="w-full h-full object-cover"
+            style={{ objectPosition: "70% 0%" }}
+          />
         </section>
 
-        <div className="bg-white w-45 flex justify-center items-center">
-          <div className="w-70">
-            <p className="font-600 para-text text-dark">{brandName}</p>
-            <div className="mt-50">
-              <h2 className="font-600 head-text text-dark">{title}</h2>
-              {subtitle && <p className="small-text text-gray mt-8">{subtitle}</p>}
+        <div
+          className="bg-white w-45 sm-w-full flex justify-center items-center"
+          style={{ height: "100%" }}
+        >
+          <div className="w-75 sm-w-full" style={{ maxWidth: 480 }}>
+            <div>
+              <p
+                className={centered ? "font-500 text-dark para-text uppercase" : "font-500 para-text text-dark"}
+              >
+                {brandName}
+              </p>
+              <div className={centered ? "mt-22" : "mt-20"}>
+                <h2 className="font-500 head-text text-primary capitalize">{title}</h2>
+                {subtitle && <p className="small-text text-dark mt-6">{subtitle}</p>}
+              </div>
             </div>
-            <div className="mt-24">{children}</div>
-            {footer && <div className="mt-7">{footer}</div>}
+            <div className="mt-20">{children}</div>
+            {footer && <div className="mt-20">{footer}</div>}
           </div>
         </div>
       </div>

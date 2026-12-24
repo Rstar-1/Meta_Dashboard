@@ -16,9 +16,6 @@ const STEP_FIELDS = {
       name: "mobile",
       label: "Registered Mobile Number",
       type: "tel",
-      icon: "Phone",
-      iconPosition: "left",
-      placeholder: "Enter 10-digit mobile number",
       validation: { required: true, mobile: true },
     },
   ],
@@ -27,18 +24,12 @@ const STEP_FIELDS = {
       name: "newPassword",
       label: "New Password",
       type: "password",
-      icon: "Lock",
-      iconPosition: "left",
-      placeholder: "Minimum 6 characters",
       validation: { required: true, minLength: 6 },
     },
     {
       name: "confirmPassword",
       label: "Confirm Password",
       type: "password",
-      icon: "Lock",
-      iconPosition: "left",
-      placeholder: "Re-enter new password",
       validation: { required: true, minLength: 6 },
     },
   ],
@@ -139,7 +130,6 @@ const ForgotPassword = () => {
 
   return (
     <AuthLayout
-      heroTitle="Reset Access!"
       title={step === 1 ? "Forgot Password?" : step === 2 ? "Verify OTP" : "Reset Password"}
       subtitle={subtitle}
       footer={footer}
@@ -159,7 +149,7 @@ const ForgotPassword = () => {
         <FormBuilder
           key={`forgot-step-${step}`}
           fields={STEP_FIELDS[step]}
-          version="v1"
+          version="v5"
           submitType="json"
           submitText={
             step === 1
@@ -167,7 +157,7 @@ const ForgotPassword = () => {
               : submitting ? "Updating..." : "Reset Password"
           }
           buttonVersion="v3"
-          buttonBg="#11181b"
+          buttonBg="primary"
           isSubmitting={submitting}
           onSubmit={step === 1 ? (d) => sendOtp(d.mobile) : handleResetPassword}
         />
