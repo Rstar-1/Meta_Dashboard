@@ -99,7 +99,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
     onCardClick, showModal = true, showAddButton = true, showBulkAdd, addBtnText, onBulkUpload, bulkUploadFormat = null, bulkVendorOptions = [],
     onExportCsv, exportCsvText = "Export CSV", exportingCsv = false,
     formFields = [], onFormChange, onSubmitForm,
-    onDelete, onBulkDelete, customModal, children, modalsize = "sm",
+    onDelete, onBulkDelete, customModal, children, modalsize = "sm", cols = '1'
   } = props;
 
   const { role, isAdmin } = useCurrentUser();
@@ -415,6 +415,7 @@ const MainLayout = React.memo(React.forwardRef((props, ref) => {
                 onFormChange={onFormChange}
                 onSubmit={handleFormSubmit}
                 size={modalsize}
+                col={cols}
               />
             )}
 

@@ -201,6 +201,8 @@ const Dropdown = React.memo(
     accounts,
     switchLabel = "Switch Account",
     onSelectAccount,
+    addAccount,
+    onAddAccount,
     footerAction,
     ...props
   }) => {
@@ -280,6 +282,32 @@ const Dropdown = React.memo(
                       onClose={onClose}
                     />
                   ))}
+                  {(addAccount || onAddAccount) && (
+                    <div
+                      onClick={(e) => {
+                        addAccount?.onClick?.(e);
+                        onAddAccount?.(e);
+                        onClose?.();
+                      }}
+                      className="flex items-center gap-10 px-10 py-8 cursor-pointer"
+                      style={{
+                        boxSizing: "border-box",
+                        borderRadius: 5,
+                        transition: "background-color 0.15s ease",
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.backgroundColor = "#f8fafc";
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.backgroundColor = "transparent";
+                      }}
+                    >
+                      {renderMenuIcon(addAccount?.icon || "Plus", false)}
+                      <span className="small-text font-500 text-dark">
+                        {addAccount?.label || "Add account"}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </>
             )}

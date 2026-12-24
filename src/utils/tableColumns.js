@@ -135,7 +135,7 @@ export const blogCategoriesTableColumns = [
 export const blogsTableColumns = [
   checkCol(),
   col("Blog ID", "id", "code", 90),
-  ...auditCols(140, 140),
+  ...auditCols(180, 140),
   col("Blogs", "blogName", "profile", 100, {
     subKey: "description",
     imageKey: "image",
@@ -164,12 +164,12 @@ export const reviewsTableColumns = [
 export const productCategoriesTableColumns = [
   checkCol(),
   col("Category ID", "id", "code", 80),
-  ...auditCols(140, 140),
-  col("Product Category", "categoryName", "profile", 100, {
+  ...auditCols(190, 140),
+  col("Product Category", "categoryName", "profile", 150, {
     imageKey: "avatar",
     subKey: "description",
   }),
-  col("Icon Name", "iconName", "code", 80, { className: "text-center" }),
+  col("Icon Name", "iconName", "code", 140),
   col("Products", "count", "code", 80, { className: "text-center" }),
   ...commonTableColumns,
 ];
@@ -182,8 +182,8 @@ export const productsTableColumns = [
     subKey: "description",
     imageKey: "image",
   }),
-  col("Category", "category", "badge", 140),
-  col("Price", "price", "code", 110),
+  col("Category", "category", "badge", 200),
+  col("Price", "price", "code", 90),
   col("Stock", "stock", "text", 100),
   col("Unit", "unit", "badge", 90),
   col("Severity", "severity", "severity", 110),

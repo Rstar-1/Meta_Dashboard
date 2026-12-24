@@ -6,8 +6,11 @@ import { VENDOR_PAGE } from "../../../utils/sidebar";
 import { isAdminOrDevAdmin, useCurrentUser } from "../../../utils";
 import CmsContentEditor from "./CmsContentEditor";
 
+const TWO_COL_SECTIONS = new Set(["product", "blog", "seo"]);
+
 const RoleVendorModule = React.memo(({ page }) => {
   const { cmsEditorProps, ...vendorCrud } = useVendorCrud(page.name, { withSidebarCounts: false });
+  const isTwoCol = TWO_COL_SECTIONS.has(String(page.name || "").toLowerCase());
   const { user, role } = useCurrentUser();
   const isAdmin = isAdminOrDevAdmin(user || role);
   const tabs = React.useMemo(
@@ -20,8 +23,8 @@ const RoleVendorModule = React.memo(({ page }) => {
     () => (isAdmin
       ? vendorCrud.columns
       : (vendorCrud.columns || []).filter(
-          (c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && String(c?.header || "").trim().toLowerCase() !== "vendor",
-        )),
+        (c) => !["vendorBy", "VendorBy"].includes(c?.accessor) && String(c?.header || "").trim().toLowerCase() !== "vendor",
+      )),
     [isAdmin, vendorCrud.columns],
   );
   const isManualOrOrders = ["manual", "orders"].includes(String(vendorCrud.activeTab || "").toLowerCase());
@@ -38,7 +41,8 @@ const RoleVendorModule = React.memo(({ page }) => {
       showBulkAdd={isManualOrOrders ? false : undefined}
       onBulkUpload={isManualOrOrders ? undefined : vendorCrud.onBulkUpload}
       bulkUploadFormat={isManualOrOrders ? null : vendorCrud.bulkUploadFormat}
-      modalsize="sm"
+      modalsize={isTwoCol ? "lg" : "sm"}
+      cols={isTwoCol ? "2" : "1"}
       maxVisibleColumns={5}
     >
       {cmsEditorProps && <CmsContentEditor {...cmsEditorProps} />}

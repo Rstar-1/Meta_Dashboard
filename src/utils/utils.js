@@ -819,7 +819,7 @@ export const upsertSavedAccount = (user, token) => {
   return next;
 };
 
-export const setCurrentUser = (userData) => {
+export const setCurrentUser = (userData, replace = false) => {
   if (typeof window === "undefined") return;
   try {
     if (userData === null) {
@@ -829,7 +829,7 @@ export const setCurrentUser = (userData) => {
       window.dispatchEvent(new Event("auth-user-changed"));
       return;
     }
-    const prev = getCurrentUser() || {};
+    const prev = replace ? {} : (getCurrentUser() || {});
     const unwrapped =
       typeof userData === "function" ? userData(prev) : userData;
     let payload = unwrapped;
@@ -847,7 +847,7 @@ export const setCurrentUser = (userData) => {
     ) {
       payload = payload.user;
     }
-    const next = { ...prev, ...payload };
+    const next = replace ? { ...payload } : { ...prev, ...payload };
     try { localStorage.setItem("user", JSON.stringify(next)); } catch { /* ignore storage quota */ }
     upsertSavedAccount(next);
     window.dispatchEvent(new Event("auth-user-changed"));

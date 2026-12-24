@@ -90,7 +90,7 @@ export const login = createAsyncThunk("auth/login", async (creds, { rejectWithVa
     if (token && typeof window !== "undefined") localStorage.setItem("token", token);
     const normalized = normalizeAuthUser(user, token);
     if (normalized) {
-      setCurrentUser(normalized);
+      setCurrentUser(normalized, true);
       upsertSavedAccount(normalized, token);
     }
     return { user: normalized, token };
@@ -109,7 +109,7 @@ export const oauthLogin = createAsyncThunk(
       if (token && typeof window !== "undefined") localStorage.setItem("token", token);
       const normalized = normalizeAuthUser(user, token);
       if (normalized) {
-      setCurrentUser(normalized);
+      setCurrentUser(normalized, true);
       upsertSavedAccount(normalized, token);
     }
       return { user: normalized, token };
@@ -127,7 +127,7 @@ export const verifyOtp = createAsyncThunk("auth/verifyOtp", async (data, { rejec
     const { user, token } = payload || {};
     const normalized = user ? normalizeAuthUser(user, token) : null;
     if (normalized) {
-      setCurrentUser(normalized);
+      setCurrentUser(normalized, true);
       upsertSavedAccount(normalized, token);
     }
     return { message: payload?.message || "Verified successfully", user: normalized };
@@ -180,7 +180,7 @@ export const authSlice = createSlice({
       if (token && typeof window !== "undefined") localStorage.setItem("token", token);
       const normalized = user ? normalizeAuthUser(user, token) : state.user;
       if (normalized) {
-      setCurrentUser(normalized);
+      setCurrentUser(normalized, true);
       upsertSavedAccount(normalized, token);
     }
       state.user = normalized;

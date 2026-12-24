@@ -8,7 +8,6 @@ import {
   resolveImagePath,
   showToast,
   signOutAllAccounts,
-  signOutCurrentAccount,
   switchAccountSession,
   upsertSavedAccount,
   useCurrentUser,
@@ -267,20 +266,6 @@ const Header = () => {
     navigate("/management/vendor");
   }, [profile.website, navigate]);
 
-  const handleLogout = React.useCallback(() => {
-    const { switchedTo } = signOutCurrentAccount();
-    dispatch(apiSlice.util.resetApiState());
-    dispatch(setAuthUser(switchedTo));
-    setSavedTick((t) => t + 1);
-    if (switchedTo) {
-      showToast(`Signed out. Switched to ${switchedTo.fullname || switchedTo.name || "next account"}.`, "info");
-      navigate("/dashboard");
-    } else {
-      showToast("You have been logged out.", "info");
-      navigate("/login");
-    }
-  }, [dispatch, navigate]);
-
   const handleSignOutAll = React.useCallback(() => {
     signOutAllAccounts();
     dispatch(apiSlice.util.resetApiState());
@@ -289,6 +274,10 @@ const Header = () => {
     showToast("Signed out of all accounts.", "info");
     navigate("/login");
   }, [dispatch, navigate]);
+
+  const handleAddAccount = React.useCallback(() => {
+    navigate("/login");
+  }, [navigate]);
 
   const handleSelectAccount = React.useCallback(
     (account) => {
@@ -314,7 +303,7 @@ const Header = () => {
       { label: "Go to store", icon: "Bag", onClick: handleGoToStore },
       { label: "System Users", icon: "Settings", onClick: () => navigate("/settings/users") },
     ],
-    [profile.handle, navigate, handleGoToStore, handleLogout],
+    [profile.handle, navigate, handleGoToStore],
   );
 
   const accountSwitcherList = React.useMemo(() => {
@@ -433,6 +422,7 @@ const Header = () => {
               accounts={accountSwitcherList}
               switchLabel="Switch Account"
               onSelectAccount={handleSelectAccount}
+              addAccount={accountSwitcherList.length < 3 ? { label: "Add account", icon: "Plus", onClick: handleAddAccount } : null}
               footerAction={{ label: "Sign out of all accounts", icon: "Logout", onClick: handleSignOutAll }}
             />
           </div>
