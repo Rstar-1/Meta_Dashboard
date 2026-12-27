@@ -35,12 +35,12 @@ const AuthLayout = React.memo(
               >
                 {brandName}
               </p>
-              <div className={centered ? "mt-22" : "mt-20"}>
-                <h2 className="font-500 head-text text-primary capitalize">{title}</h2>
-                {subtitle && <p className="small-text text-dark mt-6">{subtitle}</p>}
+              <div className={centered ? "mt-32" : "mt-25"}>
+                <h2 className="font-500 large-text text-primary capitalize">{title}</h2>
+                {subtitle && <p className="small-text text-gray font-400 mt-4">{subtitle}</p>}
               </div>
             </div>
-            <div className="mt-20">{children}</div>
+            <div className="mt-25">{children}</div>
             {footer && <div className="mt-20">{footer}</div>}
           </div>
         </div>

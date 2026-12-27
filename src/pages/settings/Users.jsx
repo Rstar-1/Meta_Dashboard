@@ -1,8 +1,10 @@
 import React from "react";
 import MainLayout from "../../components/layout/sections/MainLayout";
 import { useUserCrud } from "../../components/forms/sections/CrudForm";
+import { useCurrentUser } from "../../utils";
 
 const Users = () => {
+    const { isAdmin } = useCurrentUser();
     const userCrud = useUserCrud();
 
     return (
@@ -13,6 +15,7 @@ const Users = () => {
             modalsize="sm"
             maxVisibleColumns={5}
             {...userCrud}
+            showAddButton={isAdmin}
         />
     );
 };
